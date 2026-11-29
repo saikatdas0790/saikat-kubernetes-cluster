@@ -10,6 +10,7 @@ spec:
     name: flux-system
   path: ./kubernetes/infrastructure/rustfs/storj-disk-migration
   prune: true
+  suspend: false
   decryption:
     provider: sops
     secretRef:
