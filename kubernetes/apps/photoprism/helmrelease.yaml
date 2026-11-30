@@ -75,7 +75,7 @@ spec:
                             value: crypt
                           - name: RCLONE_CONFIG_DISK_REMOTE
                             # ! The trailing slash prevents rclone from probing the bucket root when this prefix is empty.
-                            value: rustfs:saikat-personal-disk/i1prq6ib4cnf9mlekib3reabr668okauh8o1anuj36s9uhju60b0/
+                            value: rustfs:saikat-personal-disk/n5k3sl2g60cvrheo0erp9ul140/
                         command: [/bin/sh, -ec]
                         args:
                           - |

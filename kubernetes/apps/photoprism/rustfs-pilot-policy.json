@@ -7,7 +7,7 @@
       "Resource": ["arn:aws:s3:::saikat-personal-disk"],
       "Condition": {
         "StringLike": {
-          "s3:prefix": ["i1prq6ib4cnf9mlekib3reabr668okauh8o1anuj36s9uhju60b0/*"]
+          "s3:prefix": ["n5k3sl2g60cvrheo0erp9ul140/*"]
         }
       }
     },
@@ -20,7 +20,7 @@
         "s3:ListMultipartUploadParts",
         "s3:PutObject"
       ],
-      "Resource": ["arn:aws:s3:::saikat-personal-disk/i1prq6ib4cnf9mlekib3reabr668okauh8o1anuj36s9uhju60b0/*"]
+      "Resource": ["arn:aws:s3:::saikat-personal-disk/n5k3sl2g60cvrheo0erp9ul140/*"]
     }
   ]
 }

@@ -1,7 +1,7 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: photoprism-pilot-access-v1
+  name: photoprism-pilot-access-v2
   namespace: rustfs
 spec:
   activeDeadlineSeconds: 240
