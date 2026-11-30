@@ -81,27 +81,28 @@ spec:
                           - |
                             : "${RCLONE_CONFIG_RUSTFS_SECRET_ACCESS_KEY:?missing RustFS secret key}"
                             : "${RCLONE_CONFIG_DISK_PASSWORD:?missing rclone crypt password}"
-                            if mountpoint -q /originals/library; then
-                              fusermount3 -u /originals/library
+                            if mountpoint -q /mnt/originals/library; then
+                              fusermount3 -u /mnt/originals/library
                             fi
                             # ! The mountpoint must remain inaccessible to PhotoPrism if FUSE goes away.
-                            mkdir -p -m 000 /originals/library
+                            mkdir -p -m 000 /mnt/originals/library
                             rclone lsf disk: --config /dev/null --max-depth 1 > /dev/null
-                            exec rclone mount disk: /originals/library \
+                            exec rclone mount disk: /mnt/originals/library \
                               --config /dev/null --allow-other --uid 1000 --gid 1000 --umask 007 \
                               --cache-dir /cache --vfs-cache-mode full --vfs-cache-max-size 5Gi \
                               --vfs-cache-min-free-space 2Gi
                         startupProbe:
                           exec:
-                            command: [mountpoint, -q, /originals/library]
+                            command: [mountpoint, -q, /mnt/originals/library]
                           periodSeconds: 5
                           failureThreshold: 36
                         readinessProbe:
                           exec:
-                            command: [mountpoint, -q, /originals/library]
+                            command: [mountpoint, -q, /mnt/originals/library]
                         volumeMounts:
                           - name: originals-mount
-                            mountPath: /originals
+                            # ! Ubuntu's fusermount3 AppArmor profile permits /mnt, not arbitrary container paths.
+                            mountPath: /mnt/originals
                             mountPropagation: Bidirectional
                           - name: rclone-cache
                             mountPath: /cache
