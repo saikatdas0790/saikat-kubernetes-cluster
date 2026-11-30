@@ -11,6 +11,12 @@ Service routing in [google-authorization.yaml](google-authorization.yaml).
 Validate real login and administrator reads before retiring the old route,
 listener and callback. Update the dashboard shortcut only after that verification.
 
+Set the lifetime of new Console OIDC sessions with
+[`RUSTFS_CONSOLE_OIDC_SESSION_DURATION`](https://github.com/rustfs/rustfs/blob/1.0.6/docs/operations/oidc-console-integration.md)
+in seconds (maximum seven days). `RUSTFS_CONSOLE_AUTH_TIMEOUT` only controls
+individual HTTP requests. After rollout, sign in again to receive credentials
+with the new lifetime.
+
 S3 signatures bind the hostname and request path. Add a TLS alias without Host
 rewrites, path rewrites, redirects, or browser-auth proxies. Verify native signed
 object reads and a fresh [AWS CLI presigned GET](https://docs.aws.amazon.com/cli/latest/reference/s3/presign.html)

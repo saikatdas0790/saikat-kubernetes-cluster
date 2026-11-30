@@ -45,6 +45,8 @@ spec:
             key: RUSTFS_SSE_S3_MASTER_KEY
       - name: RUSTFS_BROWSER_REDIRECT_URL
         value: https://rust-fs.saikat.dev
+      - name: RUSTFS_CONSOLE_OIDC_SESSION_DURATION
+        value: "604800"
       - name: RUSTFS_IDENTITY_OPENID_CONFIG_URL_google
         value: https://accounts.google.com/.well-known/openid-configuration
       - name: RUSTFS_IDENTITY_OPENID_CLIENT_ID_google
