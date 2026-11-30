@@ -33,6 +33,7 @@ spec:
       PHOTOPRISM_ORIGINALS_PATH: /photoprism/originals/library
       PHOTOPRISM_DISABLE_MCP: true
       PHOTOPRISM_DISABLE_WEBDAV: true
+      PHOTOPRISM_INDEX_SCHEDULE: "@every 5m"
       PHOTOPRISM_INDEX_WORKERS: "1"
   postRenderers:
     - kustomize:
@@ -133,6 +134,7 @@ spec:
                             rclone lsf disk: --config /dev/null --max-depth 1 > /dev/null
                             exec rclone mount disk: /mnt/originals/library \
                               --config /dev/null --allow-other --uid 1000 --gid 1000 --umask 007 \
+                              --dir-cache-time 30s --poll-interval 0 \
                               --cache-dir /cache --vfs-cache-mode full --vfs-cache-max-size 5Gi \
                               --vfs-cache-min-free-space 2Gi
                         startupProbe:
