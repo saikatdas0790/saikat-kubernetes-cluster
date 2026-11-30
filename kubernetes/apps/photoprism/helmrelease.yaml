@@ -51,6 +51,50 @@ spec:
                     automountServiceAccountToken: false
                     terminationGracePeriodSeconds: 120
                     initContainers:
+                      - name: provision-google-superadmin
+                        image: docker.io/photoprism/photoprism:261029
+                        securityContext:
+                          allowPrivilegeEscalation: false
+                          capabilities:
+                            drop: [ALL]
+                          runAsNonRoot: true
+                          runAsUser: 1000
+                          runAsGroup: 1000
+                          seccompProfile:
+                            type: RuntimeDefault
+                        env:
+                          - name: PHOTOPRISM_DATABASE_DRIVER
+                            value: sqlite
+                          - name: PHOTOPRISM_STORAGE_PATH
+                            value: /photoprism/storage
+                          - name: GOOGLE_SUBJECT
+                            value: "104450819304248676120"
+                        command: [/bin/sh, -ec]
+                        args:
+                          - |
+                            photoprism_binary=/opt/photoprism/bin/photoprism
+                            username=saikat
+                            if account_report=$("$photoprism_binary" users show --tsv "$username" 2>&1); then
+                              printf '%s\n' "$account_report" | awk -F '\t' -v subject="$GOOGLE_SUBJECT" '
+                                $1 == "AuthID" && $2 == "\"\"\"" subject "\"\"\"" { subject_matches = 1 }
+                                $1 == "AuthIssuer" && $2 == "\"\"\"https://accounts.google.com\"\"\"" { issuer_matches = 1 }
+                                $1 == "AuthProvider" && $2 == "\"\"\"oidc\"\"\"" { provider_matches = 1 }
+                                $1 == "SuperAdmin" && $2 == "true" { superadmin_matches = 1 }
+                                END { exit !(subject_matches && issuer_matches && provider_matches && superadmin_matches) }
+                              ' || { printf 'Refusing to modify an unexpected existing PhotoPrism account\n' >&2; exit 1; }
+                              printf 'Google superadmin already provisioned\n'
+                            else
+                              case "$account_report" in
+                                *"user '$username' not found"*) ;;
+                                *) printf '%s\n' "$account_report" >&2; exit 1 ;;
+                              esac
+                              "$photoprism_binary" users add --auth oidc --auth-id "$GOOGLE_SUBJECT" \
+                                --auth-issuer https://accounts.google.com --email saikat@atmz.ai \
+                                --role admin --superadmin --mcp=false "$username"
+                            fi
+                        volumeMounts:
+                          - name: storage
+                            mountPath: /photoprism/storage
                       - name: rclone-originals
                         image: docker.io/rclone/rclone:1.76.0
                         restartPolicy: Always
