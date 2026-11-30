@@ -239,6 +239,10 @@ remains available for a separately reviewed hub recovery or configuration change
 Beszel's host-side systemd agent configuration is not expressible by Kubernetes
 resources. Use `update-beszel-agents.yml` for approved runtime configuration
 changes through the existing agent role, serially and with an explicit target.
+The [Beszel binary agent](https://beszel.dev/guide/additional-disks) uses
+`EXTRA_FILESYSTEMS` for additional mounts. Derive it from each host's
+`rustfs_data_disks` mount paths and verify the additional usage and I/O charts
+on that host's system page; the root disk charts remain separate.
 Flush restart handlers before checking the running process's HUB_URL, keep its
 credential-bearing environment out of logs, and verify hub metrics before moving
 to the next node or retiring the previous endpoint. This does not authorize node

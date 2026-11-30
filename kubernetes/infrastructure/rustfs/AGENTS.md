@@ -20,6 +20,15 @@ backups and Loki continue using Kubernetes Service DNS, not the public Gateway.
 
 ## Object encryption
 
+Create all new RustFS buckets through Flux-managed GitOps, never manually through
+the console or S3 CLI. In the same change, include the bucket in the
+[bucket encryption Job](bucket-encryption.yaml) so it sets SSE-S3 (`AES256`) via
+`PutBucketEncryption` after the bucket exists. RustFS has no cluster-wide upload
+encryption default; configuring the shared master key does not enable encryption
+for new buckets. Before granting writers access or enabling consumers, confirm
+the Job completed, `GetBucketEncryption` reports `AES256`, and a probe upload
+without encryption headers returns `AES256` and reads back successfully.
+
 [RustFS 1.0.5 standalone SSE-S3](https://github.com/rustfs/rustfs/blob/1.0.5/docs/operations/kms-backend-security.md#no-kms-configured-the-sse-s3-local-master-key)
 uses one shared Base64-encoded 32-byte key across all replicas. Flux decrypts
 [sse-s3-master-key.sops.yaml](sse-s3-master-key.sops.yaml); keep the ciphertext and
@@ -28,10 +37,9 @@ or remove the key while any retained object depends on it. Test key recovery
 before relying on encrypted backups. Rolling back a bucket default affects only
 future writes; it does not make the master key safe to remove.
 
-The [bucket encryption Job](bucket-encryption.yaml) gates bucket defaults on an
-encrypted write and a successful read through every replica. Check that Flux and
-the Job are ready, then verify new Longhorn backups, PostgreSQL base backups/WAL,
-and Loki writes and reads. New buckets need their own default and verification.
+The Job gates bucket defaults on encrypted writes and cross-replica reads. When
+changing a bucket used by Longhorn, PostgreSQL, or Loki, also verify the affected
+workload's writes and reads after Flux reconciles.
 SSE-S3 protects object contents, not the full disk or all metadata.
 
 Bucket defaults do not encrypt historical objects. Migrate each workload separately:
