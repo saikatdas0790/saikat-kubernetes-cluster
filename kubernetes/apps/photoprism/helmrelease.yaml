@@ -1,0 +1,130 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: photoprism
+  namespace: photoprism
+spec:
+  interval: 1h
+  chart:
+    spec:
+      chart: photoprism-plus
+      version: "1.1.8"
+      sourceRef:
+        kind: HelmRepository
+        name: photoprism
+  valuesFrom:
+    - kind: Secret
+      name: photoprism-admin
+      valuesKey: password
+      targetPath: adminPassword
+  values:
+    fullnameOverride: photoprism
+    persistence:
+      originals:
+        enabled: false
+      storageClassName: longhorn
+    oidc:
+      PHOTOPRISM_DISABLE_OIDC: false
+      PHOTOPRISM_OIDC_URI: https://accounts.google.com
+      PHOTOPRISM_OIDC_PROVIDER: Google
+      PHOTOPRISM_OIDC_REGISTER: false
+    config:
+      PHOTOPRISM_SITE_URL: https://photoprism.saikat.dev/
+      PHOTOPRISM_ORIGINALS_PATH: /photoprism/originals/library
+      PHOTOPRISM_DISABLE_MCP: true
+      PHOTOPRISM_DISABLE_WEBDAV: true
+      PHOTOPRISM_INDEX_WORKERS: "1"
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: StatefulSet
+              name: photoprism
+            patch: |
+              apiVersion: apps/v1
+              kind: StatefulSet
+              metadata:
+                name: photoprism
+              spec:
+                template:
+                  spec:
+                    automountServiceAccountToken: false
+                    terminationGracePeriodSeconds: 120
+                    initContainers:
+                      - name: rclone-originals
+                        image: docker.io/rclone/rclone:1.76.0
+                        restartPolicy: Always
+                        securityContext:
+                          privileged: true
+                          runAsUser: 0
+                        envFrom:
+                          - secretRef:
+                              name: photoprism-rclone
+                        env:
+                          - name: RCLONE_CONFIG_RUSTFS_TYPE
+                            value: s3
+                          - name: RCLONE_CONFIG_RUSTFS_PROVIDER
+                            value: Other
+                          - name: RCLONE_CONFIG_RUSTFS_ENDPOINT
+                            value: http://rustfs-svc.rustfs.svc.cluster.local:9000
+                          - name: RCLONE_CONFIG_RUSTFS_ACCESS_KEY_ID
+                            value: photoprism-pilot
+                          - name: RCLONE_CONFIG_RUSTFS_NO_CHECK_BUCKET
+                            value: "true"
+                          - name: RCLONE_CONFIG_DISK_TYPE
+                            value: crypt
+                          - name: RCLONE_CONFIG_DISK_REMOTE
+                            value: rustfs:saikat-personal-disk/i1prq6ib4cnf9mlekib3reabr668okauh8o1anuj36s9uhju60b0
+                        command: [/bin/sh, -ec]
+                        args:
+                          - |
+                            : "${RCLONE_CONFIG_RUSTFS_SECRET_ACCESS_KEY:?missing RustFS secret key}"
+                            : "${RCLONE_CONFIG_DISK_PASSWORD:?missing rclone crypt password}"
+                            if mountpoint -q /originals/library; then
+                              fusermount3 -u /originals/library
+                            fi
+                            # ! The mountpoint must remain inaccessible to PhotoPrism if FUSE goes away.
+                            mkdir -p -m 000 /originals/library
+                            rclone lsf disk: --config /dev/null --max-depth 1 > /dev/null
+                            exec rclone mount disk: /originals/library \
+                              --config /dev/null --allow-other --uid 1000 --gid 1000 --umask 007 \
+                              --cache-dir /cache --vfs-cache-mode full --vfs-cache-max-size 5Gi \
+                              --vfs-cache-min-free-space 2Gi
+                        startupProbe:
+                          exec:
+                            command: [mountpoint, -q, /originals/library]
+                          periodSeconds: 5
+                          failureThreshold: 36
+                        readinessProbe:
+                          exec:
+                            command: [mountpoint, -q, /originals/library]
+                        volumeMounts:
+                          - name: originals-mount
+                            mountPath: /originals
+                            mountPropagation: Bidirectional
+                          - name: rclone-cache
+                            mountPath: /cache
+                    containers:
+                      - name: photoprism-plus
+                        env:
+                          - name: PHOTOPRISM_OIDC_CLIENT
+                            valueFrom:
+                              secretKeyRef:
+                                name: atmz-internal-apps-google-oauth
+                                key: client-id
+                          - name: PHOTOPRISM_OIDC_SECRET
+                            valueFrom:
+                              secretKeyRef:
+                                name: atmz-internal-apps-google-oauth
+                                key: client-secret
+                        volumeMounts:
+                          - name: originals-mount
+                            mountPath: /photoprism/originals
+                            mountPropagation: HostToContainer
+                    volumes:
+                      - name: originals-mount
+                        emptyDir:
+                          medium: Memory
+                      - name: rclone-cache
+                        persistentVolumeClaim:
+                          claimName: photoprism-rclone-cache

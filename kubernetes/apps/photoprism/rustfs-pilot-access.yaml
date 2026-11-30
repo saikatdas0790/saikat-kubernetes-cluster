@@ -1,0 +1,58 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: photoprism-pilot-access-v1
+  namespace: rustfs
+spec:
+  activeDeadlineSeconds: 240
+  backoffLimit: 4
+  template:
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      containers:
+        - name: reconcile-pilot-access
+          image: rustfs/rustfs:1.0.6
+          command: [/bin/sh, -ec]
+          args:
+            - |
+              admin_endpoint='http://rustfs-svc:9000/rustfs/admin/v3'
+              access_key='photoprism-pilot'
+              : "${PHOTOPRISM_PILOT_SECRET_KEY:?missing pilot secret key}"
+              case "$PHOTOPRISM_PILOT_SECRET_KEY" in
+                *[!a-zA-Z0-9]*) printf 'Pilot secret key must be alphanumeric\n' >&2; exit 1 ;;
+              esac
+              printf 'Reconciling PhotoPrism pilot prefix policy\n'
+              curl --fail-with-body --show-error --max-time 30 --aws-sigv4 aws:amz:us-east-1:s3 \
+                --variable '%RUSTFS_ACCESS_KEY' --variable '%RUSTFS_SECRET_KEY' \
+                --expand-user '{{RUSTFS_ACCESS_KEY}}:{{RUSTFS_SECRET_KEY}}' \
+                --request PUT --data-binary @/policy/policy.json \
+                "$admin_endpoint/add-canned-policy?name=$access_key"
+              printf 'Reconciling PhotoPrism pilot identity\n'
+              printf '{"secretKey":"%s","status":"enabled"}' "$PHOTOPRISM_PILOT_SECRET_KEY" |
+                curl --fail-with-body --show-error --max-time 30 --aws-sigv4 aws:amz:us-east-1:s3 \
+                  --variable '%RUSTFS_ACCESS_KEY' --variable '%RUSTFS_SECRET_KEY' \
+                  --expand-user '{{RUSTFS_ACCESS_KEY}}:{{RUSTFS_SECRET_KEY}}' \
+                  --request PUT --data-binary @- "$admin_endpoint/add-user?accessKey=$access_key"
+              printf 'Binding PhotoPrism pilot policy\n'
+              curl --fail-with-body --show-error --max-time 30 --aws-sigv4 aws:amz:us-east-1:s3 \
+                --variable '%RUSTFS_ACCESS_KEY' --variable '%RUSTFS_SECRET_KEY' \
+                --expand-user '{{RUSTFS_ACCESS_KEY}}:{{RUSTFS_SECRET_KEY}}' \
+                --request PUT "$admin_endpoint/set-user-or-group-policy?policyName=$access_key&userOrGroup=$access_key&isGroup=false"
+          envFrom:
+            - secretRef:
+                name: rustfs-credentials
+          env:
+            - name: PHOTOPRISM_PILOT_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: photoprism-pilot-provisioning
+                  key: secret-key
+          volumeMounts:
+            - name: policy
+              mountPath: /policy
+              readOnly: true
+      volumes:
+        - name: policy
+          configMap:
+            name: photoprism-pilot-policy

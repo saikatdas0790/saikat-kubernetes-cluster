@@ -1,0 +1,24 @@
+apiVersion: v1
+kind: Secret
+metadata:
+    name: atmz-internal-apps-google-oauth
+    namespace: photoprism
+stringData:
+    client-id: ENC[AES256_GCM,data:521udpcu1grccqcFhsClGNbkCgQ29c8dzrgDlsJOLXu+ThiLe7dGZ+meW3vArlucDRsLKojxRzvs8jykZGiRWz22FQFXew==,iv:ChhZ57G2LPc0WdRmHEo9iXqNyXytGCLm5GGHkxdTWSY=,tag:rTIYLC/l66gytodEa+Sttw==,type:str]
+    client-secret: ENC[AES256_GCM,data:f8kaMMLfkc4RsipcW/4U6VLjZr5NLbuI4v9RitFYMOsltZg=,iv:ZAt6cT3MpRlG7CxkoCDkrnxhY+jMKSEz/lgUEQHKX+s=,tag:Js6L61WIsqjy9V+18/TcJg==,type:str]
+type: Opaque
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBVeCs0UnUvMUtHalBVRDJp
+            US84QW90RzZxWnJTZEJmcXdVOFJoaFpwM3dVCmpCOUh6TnI2SXZKUGp4djVRdEhx
+            VHFwZklmcjlGWGZ4MVVjcXI2ZVorSGsKLS0tIHVyZXJaQnQrc1JIa1Y3dEpoRzVN
+            WVMybGlqZDJ3ampybWcwSXloQkhjZGsKAGIfTTo52+VUKr+PtxBtYP01M0xEepqL
+            XO1A/TkVEddT/8RHppyjOy+cxcivIByEMkaGAHssYXMbLo4SrnMhcQ==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1pdqae3ffmt9rxtmn2758pxjqaaxnytg6mzx3wpepuhs7de2ttfkqk3z7hl
+    encrypted_regex: ^(data|stringData)$
+    lastmodified: "2026-11-30T12:10:37Z"
+    mac: ENC[AES256_GCM,data:jV4PPkHi6jhY4thmkyx/LvXZ1n3V+3j5k277Iei/I7UznRCwn2qunu5rT9QVfjnS7lQEa9xOeCzxvNpn7VydVeTm3nZ/Bmm1ZJQqKncLuyC2hM1FfupYN7Vmi9Z8c7TxAALp/pNZY9rubk0ySQa9KY6waLcrWjMtHocsaoD7E2c=,iv:BxSRvelDV2sDrnOrOf70PlLL0X3twXwaDFDdgHnKBbI=,tag:MsO92Ob4kGzt9wOOOzytUw==,type:str]
+    version: 3.13.3

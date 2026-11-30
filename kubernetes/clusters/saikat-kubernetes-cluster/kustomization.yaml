@@ -4,6 +4,7 @@ resources:
   - flux-system/
   - app-dashboard.yaml
   - app-my-website.yaml
+  - app-photoprism.yaml
   - infrastructure-alloy.yaml
   - infrastructure-beszel.yaml
   - infrastructure-cert-manager-issuers.yaml

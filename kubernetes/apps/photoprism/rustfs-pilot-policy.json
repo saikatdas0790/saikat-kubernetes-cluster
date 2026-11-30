@@ -1,0 +1,26 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": ["s3:ListBucket"],
+      "Resource": ["arn:aws:s3:::saikat-personal-disk"],
+      "Condition": {
+        "StringLike": {
+          "s3:prefix": ["i1prq6ib4cnf9mlekib3reabr668okauh8o1anuj36s9uhju60b0/*"]
+        }
+      }
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "s3:AbortMultipartUpload",
+        "s3:DeleteObject",
+        "s3:GetObject",
+        "s3:ListMultipartUploadParts",
+        "s3:PutObject"
+      ],
+      "Resource": ["arn:aws:s3:::saikat-personal-disk/i1prq6ib4cnf9mlekib3reabr668okauh8o1anuj36s9uhju60b0/*"]
+    }
+  ]
+}

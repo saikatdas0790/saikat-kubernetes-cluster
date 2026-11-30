@@ -1,0 +1,9 @@
+# PhotoPrism Pilot
+
+The upstream chart stores its database and thumbnails on encrypted Longhorn storage. The restartable rclone init sidecar uses Kubernetes [native sidecar ordering](https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/) and a [memory-backed shared mount](https://kubernetes.io/docs/concepts/storage/volumes/#mount-propagation); PhotoPrism remains unprivileged. A separate encrypted Longhorn claim preserves [rclone VFS writeback](https://rclone.org/commands/rclone_mount/#vfs-file-caching) across restarts. Do not discard it while writes are pending.
+
+The writable target is only `disk:photoprism-temporary`. For policy updates, resolve the ciphertext prefix using `rclone backend encode disk: photoprism-temporary`. The [RustFS IAM policy](https://docs.rustfs.com/en/security-compliance/iam/policies) scopes listing and object actions to that prefix. Update the provisioning Job name and its Flux health check when changing its template, policy, or provisioning credentials. Removing the Job does not revoke the identity in RustFS.
+
+Before pointing at real photos, verify a disposable upload and read with a separate rclone process, verify the pilot identity is denied at the bucket root, then archive and permanently delete the disposable asset in PhotoPrism and verify it disappears from the live bucket. Preserve the real library and its recoverable backup until the operator explicitly approves a path and policy change.
+
+[Native Google OIDC](https://docs.photoprism.app/getting-started/advanced/openid-connect/) uses the shared ATMZ Internal Apps OAuth client with callback `https://photoprism.saikat.dev/api/v1/oidc/redirect`. Keep registration disabled; link only explicitly approved Google subjects to PhotoPrism accounts. Retain the independent bootstrap administrator for recovery. Rotate this namespaced SOPS Secret alongside the other consumers of the shared Google client.
