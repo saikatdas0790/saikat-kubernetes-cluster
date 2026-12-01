@@ -1,0 +1,10 @@
+{
+  "name": "workerd-hello-rust",
+  "main": "build/index.js",
+  "compatibility_date": "2026-11-29",
+  "no_bundle": true,
+  "durable_objects": {
+    "bindings": [{ "name": "RUST_HELLO_COUNTER", "class_name": "RustHelloCounter" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RustHelloCounter"] }]
+}
