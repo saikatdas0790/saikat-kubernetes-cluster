@@ -15,6 +15,17 @@ spec:
       allowedRoutes:
         namespaces:
           from: All
+    - name: https-do-it-p-lease
+      port: 443
+      protocol: HTTPS
+      hostname: do-it-p.lease
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: do-it-p-lease-tls
+      allowedRoutes:
+        namespaces:
+          from: Same
     - name: https-saikat-dev
       port: 443
       protocol: HTTPS
