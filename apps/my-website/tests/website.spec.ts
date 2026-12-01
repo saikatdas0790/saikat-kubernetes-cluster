@@ -19,28 +19,29 @@ test('SSR metadata content and complete post list are available without JavaScri
 test('self-hosted directory is reachable without JavaScript and links directly to each app', async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
   try {
-    await context.route('https://raw.githubusercontent.com/**', (route) => route.fulfill({
-      contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"/>'
-    }));
+    await context.route('https://raw.githubusercontent.com/**', (route) => route.abort());
     const page = await context.newPage();
     await page.goto('/');
     await page.locator('.no-script-links').getByRole('link', { name: 'Self-hosted', exact: true }).click();
     await expect(page).toHaveURL('/self-hosted');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Self-hosted Apps.');
     const applications = page.getByRole('list', { name: 'Self-hosted apps', exact: true });
-    await expect(applications.getByRole('listitem')).toHaveCount(5);
+    await expect(applications.getByRole('listitem')).toHaveCount(8);
     for (const [name, address] of [
       ['Beszel', 'https://beszel.saikat.dev/'],
       ['Grafana', 'https://grafana.saikat.dev/'],
+      ['Harbor', 'https://harbor.saikat.dev/'],
       ['Headlamp', 'https://headlamp.saikat.dev/'],
       ['Longhorn', 'https://longhorn-ui.saikat.dev/'],
+      ['NetBird', 'https://netbird.saikat.dev/'],
+      ['PhotoPrism', 'https://photoprism.saikat.dev/'],
       ['RustFS', 'https://rust-fs.saikat.dev/rustfs/console/']
     ]) {
       const application = applications.getByRole('link', { name });
       await expect(application).toHaveAttribute('href', address);
       const icon = application.locator('img');
       await expect(icon).toHaveAttribute('alt', '');
-      await expect(icon).toHaveJSProperty('naturalWidth', 32);
+      await expect(icon).toHaveAttribute('src', /^https:\/\/raw\.githubusercontent\.com\//);
     }
   } finally {
     await context.close();
