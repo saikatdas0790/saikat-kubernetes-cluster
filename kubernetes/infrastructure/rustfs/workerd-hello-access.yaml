@@ -1,7 +1,7 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: workerd-hello-access-v1
+  name: workerd-hello-access-v2
   namespace: rustfs
 spec:
   backoffLimit: 6
@@ -30,7 +30,7 @@ spec:
                 *[!a-f0-9]*) printf 'Workerd secret key must be hexadecimal\n' >&2; exit 1 ;;
               esac
               printf 'Verifying workerd bucket default encryption before granting access\n'
-              encryption=$(s3_admin_request "$service_url/workerd-hello?encryption")
+              encryption=$(s3_admin_request "$service_url/workerd?encryption")
               case "$encryption" in
                 *'<SSEAlgorithm>AES256</SSEAlgorithm>'*) ;;
                 *) printf 'Unexpected bucket encryption: %s\n' "$encryption" >&2; exit 1 ;;
@@ -42,11 +42,13 @@ spec:
               printf '{"secretKey":"%s","status":"enabled"}' "$WORKERD_SECRET_KEY" |
                 s3_admin_request --request PUT --data-binary @- "$admin_url/add-user?accessKey=$access_key"
               s3_admin_request --request PUT "$admin_url/set-user-or-group-policy?policyName=$access_key&userOrGroup=$access_key&isGroup=false"
-              printf 'Verifying workerd can list its cluster prefix\n'
-              curl --fail-with-body --show-error --connect-timeout 10 --max-time 30 \
-                --aws-sigv4 aws:amz:us-east-1:s3 --variable '%WORKERD_SECRET_KEY' \
-                --expand-user 'workerd-hello:{{WORKERD_SECRET_KEY}}' \
-                "$service_url/workerd-hello?list-type=2&prefix=cluster%2F"
+              for deployment in typescript rust; do
+                printf 'Verifying workerd can list the %s prefix\n' "$deployment"
+                curl --fail-with-body --show-error --connect-timeout 10 --max-time 30 \
+                  --aws-sigv4 aws:amz:us-east-1:s3 --variable '%WORKERD_SECRET_KEY' \
+                  --expand-user 'workerd-hello:{{WORKERD_SECRET_KEY}}' \
+                  "$service_url/workerd?list-type=2&prefix=hello%2F$deployment%2F"
+              done
           envFrom:
             - secretRef:
                 name: rustfs-credentials

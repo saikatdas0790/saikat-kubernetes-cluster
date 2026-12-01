@@ -1,7 +1,7 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: rustfs-bucket-sse-s3-3
+  name: rustfs-bucket-sse-s3-4
   namespace: rustfs
 spec:
   backoffLimit: 6
@@ -49,10 +49,10 @@ spec:
 
               printf 'Checking the workerd bucket\n'
               bucket_status=$(s3_request --no-fail-with-body --head --output /dev/null \
-                --write-out '%{http_code}' "$service_url/workerd-hello")
+                --write-out '%{http_code}' "$service_url/workerd")
               case "$bucket_status" in
                 200) printf 'Workerd bucket already exists\n' ;;
-                404) s3_request --request PUT "$service_url/workerd-hello" ;;
+                404) s3_request --request PUT "$service_url/workerd" ;;
                 *) printf 'Workerd bucket check failed with HTTP %s\n' "$bucket_status" >&2; exit 1 ;;
               esac
 
@@ -60,7 +60,8 @@ spec:
                 saikat-kubernetes-cluster-longhorn-volume-snapshot-backups \
                 saikat-kubernetes-cluster-postgresql-base-backups-and-wal \
                 saikat-kubernetes-loki-log-chunks-index-and-rules \
-                workerd-hello
+                workerd-hello \
+                workerd
               do
                 printf 'Enabling SSE-S3 for new writes to %s\n' "$bucket"
                 s3_request --request PUT --header 'Content-Type: application/xml' \
