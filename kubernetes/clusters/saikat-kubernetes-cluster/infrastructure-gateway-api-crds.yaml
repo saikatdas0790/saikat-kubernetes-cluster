@@ -12,6 +12,8 @@ metadata:
   namespace: flux-system
 spec:
   interval: 1h
+  # ! A failed upstream bundle fetch blocks networking; retry sooner than the drift check.
+  retryInterval: 1m
   path: ./kubernetes/infrastructure/gateway-api
   prune: true
   wait: true
