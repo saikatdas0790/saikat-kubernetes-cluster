@@ -1,7 +1,7 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: workerd-hello-access-v2
+  name: workerd-hello-access-v3
   namespace: rustfs
 spec:
   backoffLimit: 6
