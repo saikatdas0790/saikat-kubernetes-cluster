@@ -30,7 +30,6 @@ rg = "latest"
   "rustfmt",
   "clippy",
   "rust-src",
-  "rust-analyzer",
 ] }
 sops = "latest"
 uv = "latest"
