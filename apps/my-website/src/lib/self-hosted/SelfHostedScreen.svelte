@@ -1,9 +1,9 @@
 <script lang="ts">
   import MetadataComponent from '../components/atoms/MetadataComponent.svelte';
 
-  type SelfHostedApplication = { name: string; description: string; address: string };
+  type SelfHostedApplication = { name: string; description: string; address: string; iconSource: string };
 
-  let { applications = [{ name: 'Example App', description: 'An offline directory preview.', address: 'https://example.org/' }] }: { applications?: readonly SelfHostedApplication[] } = $props();
+  let { applications = [{ name: 'Example App', description: 'An offline directory preview.', address: 'https://example.org/', iconSource: '/favicon.png' }] }: { applications?: readonly SelfHostedApplication[] } = $props();
 </script>
 
 <MetadataComponent title="Self-hosted Apps" description="A directory of applications I run on my Kubernetes cluster." />
@@ -18,7 +18,10 @@
       <li class="project-card">
         <a href={application.address}>
           <div class="project-card-body">
-            <h2>{application.name}</h2>
+            <h2 class="application-heading">
+              <img src={application.iconSource} alt="" width="32" height="32" referrerpolicy="no-referrer" />
+              {application.name}
+            </h2>
             <p>{application.description}</p>
           </div>
         </a>
@@ -26,3 +29,8 @@
     {/each}
   </ul>
 </main>
+
+<style>
+  .project-card .application-heading { align-items: center; justify-content: flex-start; gap: 0.75rem; }
+  .application-heading img { flex: none; object-fit: contain; }
+</style>

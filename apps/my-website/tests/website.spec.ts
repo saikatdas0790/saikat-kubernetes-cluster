@@ -19,6 +19,9 @@ test('SSR metadata content and complete post list are available without JavaScri
 test('self-hosted directory is reachable without JavaScript and links directly to each app', async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
   try {
+    await context.route('https://raw.githubusercontent.com/**', (route) => route.fulfill({
+      contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"/>'
+    }));
     const page = await context.newPage();
     await page.goto('/');
     await page.locator('.no-script-links').getByRole('link', { name: 'Self-hosted', exact: true }).click();
@@ -33,7 +36,11 @@ test('self-hosted directory is reachable without JavaScript and links directly t
       ['Longhorn', 'https://longhorn-ui.saikat.dev/'],
       ['RustFS', 'https://rust-fs.saikat.dev/rustfs/console/']
     ]) {
-      await expect(applications.getByRole('link', { name })).toHaveAttribute('href', address);
+      const application = applications.getByRole('link', { name });
+      await expect(application).toHaveAttribute('href', address);
+      const icon = application.locator('img');
+      await expect(icon).toHaveAttribute('alt', '');
+      await expect(icon).toHaveJSProperty('naturalWidth', 32);
     }
   } finally {
     await context.close();
