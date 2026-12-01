@@ -1,25 +1,38 @@
 use worker::{
-    Context, DurableObject, Env, Method, Request, Response, Result, State, durable_object, event,
-    wasm_bindgen,
+    Context, DurableObject, Env, Method, Request, Response, Result, SqlStorageValue, State,
+    durable_object, event, wasm_bindgen,
 };
 
 #[durable_object]
 pub struct RustHelloCounter {
     state: State,
+    environment: Env,
 }
 
 impl DurableObject for RustHelloCounter {
-    fn new(state: State, _environment: Env) -> Self {
-        Self { state }
+    fn new(state: State, environment: Env) -> Self {
+        Self { state, environment }
     }
 
     async fn fetch(&self, request: Request) -> Result<Response> {
-        let storage = self.state.storage();
-        let mut count = storage.get::<u64>("count").await?.unwrap_or(0);
-        if request.method() == Method::Post {
-            count += 1;
-            storage.put("count", count).await?;
-        }
+        let sql = self.state.storage().sql();
+        sql.exec("CREATE TABLE IF NOT EXISTS counter (singleton INTEGER PRIMARY KEY CHECK (singleton = 1), count INTEGER NOT NULL CHECK (count BETWEEN 0 AND 9007199254740991)) STRICT", None)?;
+        sql.exec(
+            "INSERT INTO counter (singleton, count) VALUES (1, ?) ON CONFLICT(singleton) DO NOTHING",
+            vec![SqlStorageValue::String(self.environment.var("INITIAL_COUNTER_VALUE")?.to_string())],
+        )?;
+        let query = if request.method() == Method::Post {
+            "UPDATE counter SET count = count + 1 WHERE singleton = 1 RETURNING count"
+        } else {
+            "SELECT count FROM counter WHERE singleton = 1"
+        };
+        let cursor = sql.exec(query, None)?;
+        let row = cursor.raw().next().transpose()?;
+        let Some([SqlStorageValue::Integer(count)]) = row.as_deref() else {
+            return Err(worker::Error::RustError(
+                "Expected one SQLite counter row".into(),
+            ));
+        };
         Response::ok(format!("Hello from Rust/Wasm! Count: {count}\n"))
     }
 }

@@ -2,13 +2,17 @@ import { DurableObject } from 'cloudflare:workers';
 let processIdentifier;
 const counterMethods = { Allow: 'GET, POST', 'Cache-Control': 'no-store' };
 export class HelloCounter extends DurableObject {
+    constructor(context, environment) {
+        super(context, environment);
+        const { sql } = context.storage;
+        sql.exec('CREATE TABLE IF NOT EXISTS counter (singleton INTEGER PRIMARY KEY CHECK (singleton = 1), count INTEGER NOT NULL CHECK (count BETWEEN 0 AND 9007199254740991)) STRICT');
+        sql.exec('INSERT INTO counter (singleton, count) VALUES (1, ?) ON CONFLICT(singleton) DO NOTHING', environment.INITIAL_COUNTER_VALUE);
+    }
     async fetch(request) {
         processIdentifier ??= crypto.randomUUID();
-        let count = (await this.ctx.storage.get('count')) ?? 0;
-        if (request.method === 'POST') {
-            count += 1;
-            await this.ctx.storage.put('count', count);
-        }
+        const { count } = this.ctx.storage.sql.exec(request.method === 'POST'
+            ? 'UPDATE counter SET count = count + 1 WHERE singleton = 1 RETURNING count'
+            : 'SELECT count FROM counter WHERE singleton = 1').one();
         return Response.json({ count, objectPod: processIdentifier });
     }
 }

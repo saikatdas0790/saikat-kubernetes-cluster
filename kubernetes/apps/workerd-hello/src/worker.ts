@@ -2,19 +2,25 @@ import { DurableObject } from 'cloudflare:workers';
 
 interface WorkerEnvironment {
   HELLO_COUNTER: DurableObjectNamespace<HelloCounter>;
+  INITIAL_COUNTER_VALUE: string;
 }
 
 let processIdentifier: string | undefined;
 const counterMethods = { Allow: 'GET, POST', 'Cache-Control': 'no-store' };
 
 export class HelloCounter extends DurableObject<WorkerEnvironment> {
+  constructor(context: DurableObjectState, environment: WorkerEnvironment) {
+    super(context, environment);
+    const { sql } = context.storage;
+    sql.exec('CREATE TABLE IF NOT EXISTS counter (singleton INTEGER PRIMARY KEY CHECK (singleton = 1), count INTEGER NOT NULL CHECK (count BETWEEN 0 AND 9007199254740991)) STRICT');
+    sql.exec('INSERT INTO counter (singleton, count) VALUES (1, ?) ON CONFLICT(singleton) DO NOTHING', environment.INITIAL_COUNTER_VALUE);
+  }
+
   async fetch(request: Request): Promise<Response> {
     processIdentifier ??= crypto.randomUUID();
-    let count = (await this.ctx.storage.get<number>('count')) ?? 0;
-    if (request.method === 'POST') {
-      count += 1;
-      await this.ctx.storage.put('count', count);
-    }
+    const { count } = this.ctx.storage.sql.exec<{ count: number }>(request.method === 'POST'
+      ? 'UPDATE counter SET count = count + 1 WHERE singleton = 1 RETURNING count'
+      : 'SELECT count FROM counter WHERE singleton = 1').one();
     return Response.json({ count, objectPod: processIdentifier });
   }
 }

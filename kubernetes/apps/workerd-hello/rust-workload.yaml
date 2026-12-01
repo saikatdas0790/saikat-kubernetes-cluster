@@ -50,7 +50,7 @@ spec:
             - name: WORKERD_CLUSTER_KEY_FILE
               value: /etc/workerd/key
             - name: WORKERD_CLUSTER_BUCKET
-              value: s3://workerd-hello/cluster/rust
+              value: s3://workerd/hello/rust
             - name: AWS_ENDPOINT_URL
               value: http://rustfs-svc.rustfs.svc.cluster.local:9000
             - name: AWS_ACCESS_KEY_ID
