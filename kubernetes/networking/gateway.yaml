@@ -38,6 +38,17 @@ spec:
       allowedRoutes:
         namespaces:
           from: All
+    - name: https-do-it-p-lease-objects
+      port: 443
+      protocol: HTTPS
+      hostname: objects.do-it-p.lease
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: objects-do-it-p-lease-tls
+      allowedRoutes:
+        namespaces:
+          from: Same
     - name: https-saikat-dev-apex
       port: 443
       protocol: HTTPS

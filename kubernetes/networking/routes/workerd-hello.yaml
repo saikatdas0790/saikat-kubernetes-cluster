@@ -7,7 +7,7 @@ spec:
   parentRefs:
     - name: web-gateway
       sectionName: http
-  hostnames: [do-it-p.lease]
+  hostnames: [do-it-p.lease, objects.do-it-p.lease]
   rules:
     - filters:
         - type: RequestRedirect
@@ -23,7 +23,9 @@ spec:
   parentRefs:
     - name: web-gateway
       sectionName: https-do-it-p-lease
-  hostnames: [do-it-p.lease]
+    - name: web-gateway
+      sectionName: https-do-it-p-lease-objects
+  hostnames: [do-it-p.lease, objects.do-it-p.lease]
   rules:
     - backendRefs:
         - name: workerd-hello
