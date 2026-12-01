@@ -8,6 +8,30 @@ spec:
     - name: web-gateway
       namespace: kube-system
       sectionName: http
+  hostnames:
+    - dashboard.saikat.dev
+  rules:
+    - matches:
+        - path:
+            type: Exact
+            value: /
+      filters:
+        - type: RequestRedirect
+          requestRedirect:
+            scheme: https
+            hostname: saikat.dev
+            path:
+              type: ReplaceFullPath
+              replaceFullPath: /self-hosted
+            statusCode: 301
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: dashboard-https-redirect
+  namespace: kube-system
+spec:
+  parentRefs:
     - name: web-gateway
       namespace: kube-system
       sectionName: https-saikat-dev
@@ -21,7 +45,6 @@ spec:
       filters:
         - type: RequestRedirect
           requestRedirect:
-            scheme: https
             hostname: saikat.dev
             path:
               type: ReplaceFullPath
