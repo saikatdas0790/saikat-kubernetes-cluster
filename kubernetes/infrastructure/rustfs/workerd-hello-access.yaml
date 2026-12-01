@@ -12,7 +12,7 @@ spec:
       restartPolicy: OnFailure
       containers:
         - name: provision-workerd-access
-          image: rustfs/rustfs:1.0.6
+          image: rustfs/rustfs:1.0.7
           command: [/bin/sh, -ec]
           args:
             - |
