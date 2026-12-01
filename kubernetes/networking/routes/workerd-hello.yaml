@@ -26,22 +26,6 @@ spec:
   hostnames: [objects.do-it-p.lease]
   rules:
     - matches:
-        - method: POST
-          path:
-            type: Exact
-            value: /counter
-        - method: POST
-          path:
-            type: Exact
-            value: /rust/counter
-      filters:
-        - type: RequestRedirect
-          requestRedirect:
-            path:
-              type: ReplaceFullPath
-              replaceFullPath: /
-            statusCode: 302
-    - matches:
         - path:
             type: Exact
             value: /rust/counter
