@@ -36,3 +36,9 @@
 - op: add
   path: /spec/template/spec/containers/0/args/-
   value: --domain-filter=oleole.ai
+- op: add
+  path: /spec/template/spec/containers/0/args/-
+  value: --rfc2136-zone=do-it-p.lease
+- op: add
+  path: /spec/template/spec/containers/0/args/-
+  value: --domain-filter=do-it-p.lease

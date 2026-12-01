@@ -9,8 +9,7 @@
 #   1. RFC2136 (self-hosted DNS): cert-manager sends TSIG-signed dynamic updates
 #      to PowerDNS to create _acme-challenge TXT records. Only usable for zones
 #      PowerDNS actually hosts (see `pdns_zones` in
-#      ansible/inventory/group_vars/all/vars.yml) — currently saikat.dev and
-#      oleole.ai. Supports wildcards.
+#      ansible/inventory/group_vars/all/vars.yml). Supports wildcards.
 #      TSIG key: rfc2136-tsig-secret in cert-manager namespace.
 #
 #   2. Cloudflare: cert-manager calls the Cloudflare API to create
@@ -54,6 +53,7 @@ spec:
           dnsZones:
             - saikat.dev
             - oleole.ai
+            - do-it-p.lease
         dns01:
           rfc2136:
             nameserver: powerdns-dns.external-dns.svc.cluster.local:53
@@ -88,6 +88,7 @@ spec:
           dnsZones:
             - saikat.dev
             - oleole.ai
+            - do-it-p.lease
         dns01:
           rfc2136:
             nameserver: powerdns-dns.external-dns.svc.cluster.local:53

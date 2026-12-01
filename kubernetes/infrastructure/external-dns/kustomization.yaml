@@ -63,6 +63,7 @@ resources:
   # --managed-record-types in external-dns-deployment.yaml first if one is missing.
   - dnsendpoint-saikat-dev.yaml
   - dnsendpoint-oleole-ai.yaml
+  - dnsendpoint-do-it-p-lease.yaml
   - dnsendpoint-oleole-ai-external.yaml
   - pdns-secrets.sops.yaml
   # PowerDNS's PostgreSQL backend (CNPG) and its one-time seed.
@@ -73,11 +74,7 @@ resources:
   #   pdns-zones-config the generated zone list the seed Job reads
   #   pdns-db-seed      seeds zones + TSIG + metadata once the DB exists
   #
-  # The seed Job is safe to list here because pdns.conf says launch=gpgsql, so
-  # pdnsutil in the Job talks to the new backend rather than the old LMDB file. The
-  # Job is idempotent, and Flux keeps a Completed Job rather than re-running it.
-  # For a from-scratch rebuild, delete the Job so Flux recreates it — see the
-  # rebuild note in pdns-db-seed.yaml.
+  # ! Bump the seed Job name in Git when adding a zone or rebuilding the DNS database.
   - cnpg-cluster.yaml
   - postgresql-backups.yaml
   - ../loki/loki-rustfs-credentials.sops.yaml

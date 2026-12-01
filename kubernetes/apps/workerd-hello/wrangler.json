@@ -1,0 +1,10 @@
+{
+  "name": "workerd-hello",
+  "main": "worker.js",
+  "compatibility_date": "2026-11-29",
+  "no_bundle": true,
+  "durable_objects": {
+    "bindings": [{ "name": "HELLO_COUNTER", "class_name": "HelloCounter" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["HelloCounter"] }]
+}

@@ -5,6 +5,7 @@ resources:
   - app-dashboard.yaml
   - app-my-website.yaml
   - app-photoprism.yaml
+  - app-workerd-hello.yaml
   - infrastructure-alloy.yaml
   - infrastructure-beszel.yaml
   - infrastructure-cert-manager-issuers.yaml

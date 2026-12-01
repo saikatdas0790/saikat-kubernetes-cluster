@@ -15,26 +15,14 @@
 # same pdns.conf ConfigMap as the server, then overrides nothing. The connection
 # string comes from the pdns-secrets Secret.
 #
-# Idempotency and REBUILD: the Job is safe to re-run by hand. A completed Job will
-# NOT re-run automatically when Flux re-applies it (Kubernetes keeps Completed Jobs),
-# so if the pdns-db CNPG cluster is ever rebuilt from scratch, re-trigger with:
-#   kubectl -n external-dns delete job pdns-db-seed
-# Flux then recreates it on the next reconcile. This is the disaster-recovery path
-# for the seed step — the table schema is re-applied automatically by CNPG's
-# postInitApplicationSQLRefs, but the zone/TSIG/metadata are not.
-#
-# The same deletion is needed after ANY change to this Job's spec, not just a
-# rebuild: a Job's pod template is immutable, so amending it (a new volume, env var,
-# or command) fails with `field is immutable` and Flux will not patch it in place.
-# Delete the Job and let Flux recreate it. Note Flux reports the failure as a
-# dry-run error against the whole resource set, so one immutable Job blocks every
-# other resource in this kustomization until it is removed.
+# ! Change the Job name in Git when adding a zone or rebuilding the DNS database.
+# ! Never reload a snapshot over an existing zone: zone load replaces its live records.
 #
 # Order matters: the zone must exist before metadata or TSIG mapping is applied to it.
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: pdns-db-seed
+  name: pdns-db-seed-v2
   namespace: external-dns
 spec:
   backoffLimit: 6
@@ -102,28 +90,12 @@ spec:
                 # expected state on re-run — treat that as success.
                 if pdnsutil --config-dir=/tmp/pdns-seed zone list-all 2>/dev/null | grep -qx "$zone"; then
                   echo "Zone $zone already exists."
+                elif [ "$use_snapshot" = "true" ] && [ -s "/seed/$zone.zone" ]; then
+                  echo "Loading initial $zone contents from snapshot..."
+                  pdnsutil --config-dir=/tmp/pdns-seed zone load "$zone" "/seed/$zone.zone"
                 else
                   echo "Creating zone $zone..."
                   pdnsutil --config-dir=/tmp/pdns-seed zone create "$zone"
-                fi
-
-                # Load the record snapshot, for zones that already served records
-                # elsewhere. external-dns would eventually recreate them from its
-                # DNSEndpoint CRDs, but only after its next reconcile — and in the
-                # meantime the zone would answer NODATA, which resolvers cache for the
-                # SOA minimum. Loading the snapshot closes that window, and preserves
-                # the external-dns TXT ownership markers exactly so external-dns
-                # recognises the records as its own rather than treating them as
-                # unmanaged and deleting them under --policy=sync.
-                #
-                # New zones skip this (snapshot=false in pdns_zones): there is nothing
-                # to preserve, and an empty zone is correct until external-dns
-                # populates it.
-                if [ "$use_snapshot" = "true" ] && [ -s "/seed/$zone.zone" ]; then
-                  echo "Loading $zone contents from snapshot..."
-                  pdnsutil --config-dir=/tmp/pdns-seed zone load "$zone" "/seed/$zone.zone"
-                else
-                  echo "No snapshot for $zone — leaving it for external-dns to populate."
                 fi
 
                 # Zone metadata enabling RFC2136 updates, automatic SOA serial bumps,
