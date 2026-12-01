@@ -1,12 +1,16 @@
 import { DurableObject } from 'cloudflare:workers';
 
-let processIdentifier;
+interface WorkerEnvironment {
+  HELLO_COUNTER: DurableObjectNamespace<HelloCounter>;
+}
+
+let processIdentifier: string | undefined;
 const counterMethods = { Allow: 'GET, POST', 'Cache-Control': 'no-store' };
 
-export class HelloCounter extends DurableObject {
-  async fetch(request) {
+export class HelloCounter extends DurableObject<WorkerEnvironment> {
+  async fetch(request: Request): Promise<Response> {
     processIdentifier ??= crypto.randomUUID();
-    let count = (await this.ctx.storage.get('count')) ?? 0;
+    let count = (await this.ctx.storage.get<number>('count')) ?? 0;
     if (request.method === 'POST') {
       count += 1;
       await this.ctx.storage.put('count', count);
@@ -16,7 +20,7 @@ export class HelloCounter extends DurableObject {
 }
 
 export default {
-  async fetch(request, environment) {
+  async fetch(request: Request, environment: WorkerEnvironment): Promise<Response> {
     const { pathname } = new URL(request.url);
     if (pathname === '/') {
       return request.method === 'GET'
@@ -33,6 +37,7 @@ export default {
     const object = environment.HELLO_COUNTER.getByName('hello-world');
     const response = await object.fetch(new Request(request.url, { method: request.method }));
     if (!response.ok) return response;
-    return Response.json({ ...await response.json(), requestPod: processIdentifier }, { headers: counterMethods });
+    const counterResponse = await response.json<{ count: number; objectPod: string }>();
+    return Response.json({ ...counterResponse, requestPod: processIdentifier }, { headers: counterMethods });
   },
-};
+} satisfies ExportedHandler<WorkerEnvironment>;

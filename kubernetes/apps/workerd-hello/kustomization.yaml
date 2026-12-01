@@ -9,4 +9,4 @@ configMapGenerator:
   - name: workerd-hello-project
     files:
       - wrangler.json
-      - worker.js
+      - worker.js=dist/worker.js

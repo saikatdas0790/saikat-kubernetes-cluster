@@ -96,6 +96,11 @@ spec:
         - name: project
           configMap:
             name: workerd-hello-project
+            items:
+              - key: wrangler.json
+                path: wrangler.json
+              - key: worker.js
+                path: dist/worker.js
         - name: cluster-key
           secret:
             secretName: workerd-hello-credentials

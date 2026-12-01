@@ -1,6 +1,6 @@
 {
   "name": "workerd-hello",
-  "main": "worker.js",
+  "main": "dist/worker.js",
   "compatibility_date": "2026-11-29",
   "no_bundle": true,
   "durable_objects": {
