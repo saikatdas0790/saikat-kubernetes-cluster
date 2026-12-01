@@ -7,7 +7,7 @@ spec:
   parentRefs:
     - name: web-gateway
       sectionName: http
-  hostnames: [objects.do-it-p.lease]
+  hostnames: [objects.do-it-p.lease, durable-objects.agentp.lease]
   rules:
     - filters:
         - type: RequestRedirect
@@ -23,7 +23,9 @@ spec:
   parentRefs:
     - name: web-gateway
       sectionName: https-do-it-p-lease-objects
-  hostnames: [objects.do-it-p.lease]
+    - name: web-gateway
+      sectionName: https-agentp-lease-durable-objects
+  hostnames: [objects.do-it-p.lease, durable-objects.agentp.lease]
   rules:
     - matches:
         - path:

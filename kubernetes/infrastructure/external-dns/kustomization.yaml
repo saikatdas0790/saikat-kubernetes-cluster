@@ -65,6 +65,8 @@ resources:
   - dnsendpoint-oleole-ai.yaml
   - dnsendpoint-do-it-p-lease.yaml
   - dnsendpoint-do-it-p-lease-objects.yaml
+  - dnsendpoint-agentp-lease.yaml
+  - dnsendpoint-agentp-lease-durable-objects.yaml
   - dnsendpoint-oleole-ai-external.yaml
   - pdns-secrets.sops.yaml
   # PowerDNS's PostgreSQL backend (CNPG) and its one-time seed.

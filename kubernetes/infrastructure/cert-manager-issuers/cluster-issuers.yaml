@@ -54,6 +54,7 @@ spec:
             - saikat.dev
             - oleole.ai
             - do-it-p.lease
+            - agentp.lease
         dns01:
           rfc2136:
             nameserver: powerdns-dns.external-dns.svc.cluster.local:53
@@ -89,6 +90,7 @@ spec:
             - saikat.dev
             - oleole.ai
             - do-it-p.lease
+            - agentp.lease
         dns01:
           rfc2136:
             nameserver: powerdns-dns.external-dns.svc.cluster.local:53

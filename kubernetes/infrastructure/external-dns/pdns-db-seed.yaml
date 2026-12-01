@@ -22,7 +22,7 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: pdns-db-seed-v2
+  name: pdns-db-seed-v3
   namespace: external-dns
 spec:
   backoffLimit: 6

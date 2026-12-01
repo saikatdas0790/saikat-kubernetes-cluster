@@ -38,6 +38,17 @@ spec:
       allowedRoutes:
         namespaces:
           from: All
+    - name: https-agentp-lease-durable-objects
+      port: 443
+      protocol: HTTPS
+      hostname: durable-objects.agentp.lease
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: durable-objects-agentp-lease-tls
+      allowedRoutes:
+        namespaces:
+          from: Same
     - name: https-do-it-p-lease-objects
       port: 443
       protocol: HTTPS
