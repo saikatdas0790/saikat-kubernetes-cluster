@@ -11,7 +11,8 @@
   const navigationLinks = [
     { href: '/', label: 'About Me' },
     { href: '/blog', label: 'Blog' },
-    { href: '/projects', label: "Things I've built" }
+    { href: '/projects', label: "Things I've built" },
+    { href: '/self-hosted', label: 'Self-hosted' }
   ];
 
   afterNavigate(() => send({ type: 'navigation.completed' }));
@@ -44,6 +45,10 @@
         <a href={navigationLink.href} aria-current={(page.url.pathname === navigationLink.href || (navigationLink.href !== '/' && page.url.pathname.startsWith(`${navigationLink.href}/`))) ? 'page' : undefined} onclick={() => send({ type: 'navigation.completed' })}>{navigationLink.label}</a>
       {/each}
     </nav>
-    <noscript><div class="no-script-links"><a href="/">About Me</a><a href="/blog">Blog</a><a href="/projects">Things I've built</a></div></noscript>
+    <noscript><div class="no-script-links">
+      {#each navigationLinks as navigationLink (navigationLink.href)}
+        <a href={navigationLink.href}>{navigationLink.label}</a>
+      {/each}
+    </div></noscript>
   </div>
 </header>

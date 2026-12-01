@@ -16,6 +16,30 @@ test('SSR metadata content and complete post list are available without JavaScri
   await context.close();
 });
 
+test('self-hosted directory is reachable without JavaScript and links directly to each app', async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
+  try {
+    const page = await context.newPage();
+    await page.goto('/');
+    await page.locator('.no-script-links').getByRole('link', { name: 'Self-hosted', exact: true }).click();
+    await expect(page).toHaveURL('/self-hosted');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Self-hosted Apps.');
+    const applications = page.getByRole('list', { name: 'Self-hosted apps', exact: true });
+    await expect(applications.getByRole('listitem')).toHaveCount(5);
+    for (const [name, address] of [
+      ['Beszel', 'https://beszel.saikat.dev/'],
+      ['Grafana', 'https://grafana.saikat.dev/'],
+      ['Headlamp', 'https://headlamp.saikat.dev/'],
+      ['Longhorn', 'https://longhorn-ui.saikat.dev/'],
+      ['RustFS', 'https://rust-fs.saikat.dev/rustfs/console/']
+    ]) {
+      await expect(applications.getByRole('link', { name })).toHaveAttribute('href', address);
+    }
+  } finally {
+    await context.close();
+  }
+});
+
 test('client-side search matches title description tags and clears without network', async ({ page }) => {
   await page.goto('/blog');
   const search = page.getByRole('textbox', { name: 'Search blog posts' });
@@ -167,7 +191,7 @@ test('device appearance changes live and code blocks remain legible in both them
 test('mobile layouts contain cards media and code without horizontal page overflow', async ({ page }) => {
   for (const width of [320, 390, 768, 1280]) {
     await page.setViewportSize({ width, height: 844 });
-    for (const path of ['/', '/blog', '/projects', '/blog/posts/git-branching', '/projects/entries/the-knotty-tales', '/missing']) {
+    for (const path of ['/', '/blog', '/projects', '/self-hosted', '/blog/posts/git-branching', '/projects/entries/the-knotty-tales', '/missing']) {
       await page.goto(path);
       const geometry = await page.evaluate(() => ({ viewport: document.documentElement.clientWidth, content: document.documentElement.scrollWidth }));
       expect(geometry.content, `${width}px ${path}`).toBeLessThanOrEqual(geometry.viewport);
