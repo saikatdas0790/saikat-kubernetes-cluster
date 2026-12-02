@@ -6,7 +6,6 @@ resources:
   - app-agent-please-web.yaml
   - app-my-website.yaml
   - app-photoprism.yaml
-  - app-workerd-hello.yaml
   - infrastructure-alloy.yaml
   - infrastructure-beszel.yaml
   - infrastructure-cert-manager-issuers.yaml
