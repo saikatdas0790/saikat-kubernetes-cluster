@@ -100,23 +100,15 @@ Select the latest stable release compatible with the cluster. When a deployment 
 
 ### Dependency Update Discovery
 
-Dependabot owns application dependency manifests, Dockerfiles, and GitHub Actions;
-keep its directories aligned with maintained projects. Renovate owns mise tools,
-Ansible dependencies, and the generic infrastructure release/image discovery below.
-Assign each dependency to one bot; disable Renovate managers covered by Dependabot.
+Renovate owns version updates for application dependencies, Dockerfiles, GitHub
+Actions, mise tools, Ansible dependencies, and the infrastructure releases and
+images below. Keep GitHub vulnerability alerts enabled independently of version updates.
 
-Dependabot updates, including majors, are squash-merged only after the Linux/macOS
-infrastructure checks and website type-check, tests, and build pass for the tested
-head against `main`. Enforce this in the merge workflow, not branch-wide rules:
-Flux writes website image tags directly to `main`. The privileged `workflow_run`
-job must not check out or execute pull request code or consume its artifacts.
-[GitHub's native auto-merge](https://docs.github.com/en/code-security/tutorials/secure-your-dependencies/automate-dependabot-with-actions#enabling-automerge-on-a-pull-request)
-waits for branch protection requirements, not workflow-local gates. Use GitHub's
-[privileged follow-up workflow pattern](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_run)
-instead. PR validation names record the head and base at trigger time; GitHub's
-run-list PR metadata can reflect a newer base. Dependabot Recovery dispatches
-read-only checks on GitHub's exact merge commit for stalled PRs, then rechecks
-the head and base before merging. It does not update bot branches or need a PAT.
+[Renovate-managed auto-merge](https://docs.renovatebot.com/key-concepts/automerge/)
+squash-merges updates after reported CI checks pass and refreshes branches behind
+`main`. Infrastructure Releases (Linux and macOS) and Website Checks run on PRs.
+GitHub does not independently require those checks: a missing check is not a
+failure. Flux continues writing image tags directly to `main`.
 
 **New image declarations must be automatically discoverable without per-image changes to `renovate.json`.** Prefer built-in managers and generic structured-data discovery. Use complete `image: repository:tag` references, or declare `repository` alongside `tag`/`version` in Helm image objects; never leave a tag-only override whose repository exists only in chart defaults. Do not add image-specific extractors. Validate additions with `mise run renovate-configuration-checks`. Flux retains ownership of internally built application image updates.
 

@@ -1,21 +1,14 @@
 name: Website Checks
-run-name: >-
-  ${{ github.event_name == 'pull_request' && format('PR #{0} at {1} against {2}', github.event.pull_request.number, github.event.pull_request.head.sha, github.event.pull_request.base.sha) || '' }}
 
 on:
   pull_request:
     branches: [main]
-  workflow_call:
-    inputs:
-      merge_commit:
-        type: string
-        required: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: website-checks-${{ github.ref }}-${{ inputs.merge_commit }}
+  group: website-checks-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -27,13 +20,11 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v7
         with:
-          ref: ${{ inputs.merge_commit || github.sha }}
           persist-credentials: false
       - name: Set up website tooling
         uses: jdx/mise-action@v5
         with:
           install_args: node python
-          cache: ${{ inputs.merge_commit == '' }}
       - name: Validate website
         run: mise run --skip-tools my-website-checks
       - name: Validate Agent Please web
