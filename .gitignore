@@ -10,5 +10,5 @@ ansible/collections/
 target/
 tailwind.config.js
 video-generation/
-/kubernetes/apps/workerd-hello/node_modules/
+/apps/workerd-hello-typescript/node_modules/
 /apps/workerd-hello-rust/build/

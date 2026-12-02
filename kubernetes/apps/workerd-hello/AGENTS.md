@@ -4,7 +4,7 @@ Use the [Durable Objects SQLite SQL API](https://developers.cloudflare.com/durab
 
 The [upstream Kubernetes sample](https://github.com/cloudflare/workerd/blob/v1.20261129.1/samples/kubernetes/README.md) documents experimental cluster mode. The official image reads `/app/wrangler.json`; a generated ConfigMap rolls the pods when the code changes. Keep Wrangler project names, SQLite migration identities, and the `s3://workerd/hello/typescript` and `s3://workerd/hello/rust` prefixes stable. The local `emptyDir` is not authoritative storage.
 
-Author Durable Objects in TypeScript. Run `npm ci && npm run build` in this directory and commit the regenerated `dist/worker.js` with its source. Flux reads the compiled module because the upstream no-bundle runtime does not transpile TypeScript.
+The TypeScript demo lives in [`apps/workerd-hello-typescript`](../../../apps/workerd-hello-typescript/). Run `npm ci && npm run build` there and commit the regenerated `dist/worker.js` here with its source. Flux reads the compiled module because the upstream no-bundle runtime does not transpile TypeScript.
 
 `GET /` serves the greeting. `GET /counter` reads the shared counter and `POST /counter` increments it. Only one fixed Durable Object is addressable. Responses report the ingress and object-owner process identifiers; during verification, confirm multiple ingress processes read the same count and ownership can move without resetting it.
 

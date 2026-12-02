@@ -6,7 +6,7 @@
     "lib": ["ES2024"],
     "types": ["@cloudflare/workers-types"],
     "rootDir": "src",
-    "outDir": "dist",
+    "outDir": "../../kubernetes/apps/workerd-hello/dist",
     "strict": true,
     "noEmitOnError": true
   },
