@@ -29,3 +29,5 @@ jobs:
         run: mise run --skip-tools my-website-checks
       - name: Validate Agent Please web
         run: mise run --skip-tools agent-please-web-checks
+      - name: Validate Agent Please Durable Object
+        run: mise run --skip-tools agent-please-durable-object-checks

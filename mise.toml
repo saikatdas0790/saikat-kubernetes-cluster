@@ -69,6 +69,9 @@ CLUSTER_INFERENCE_API_KEY = { age = "YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IHNzaC1lZDI
 # ── agent-please-web ──
 AGENT_PLEASE_COUNTER_API_URL = "https://durable-objects.agentp.lease/counter"
 
+# ── agent-please-durable-object ──
+AGENT_PLEASE_CHALLENGE_COOKIE_SECRET = { age = "YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IHNzaC1lZDI1NTE5IG5QMTlMdyBNV2hFL3BIZFljMlBWRzlYV0RsN2hHdXhnK3BYelFINHRVUmNtWVJPWkVjCkwxVG5kZGtHV0FYaVI1UFg5dElCa0phSmtBSXlBTVVzbWQ4V2NJb2grVzAKLT4gdkI4cl0tZ3JlYXNlIDAgPE9+Ngo4YUZXQTdmRUZqMXV0NWdscDB5MXBBTm5acWxCemZHQ1I0NS9GNGNzCi0tLSB3aTd1Q1dBZ09wNUZZTlFzbDZRMkJuZkR6YmVGMGRZSEROYlBZMjFXZDI4CoLtmxDX2Z1MTGBlmD0j9E9e/t1jZpCFMCVlg5+lsgH3WCLuh9WQ3NpG8PGNQWIZv21zD32GMHs9O1ikVn2Jz9+zpgf/1tm0to5LknHqEZu8Ugc+fwMVD2DVDRFsiWG9Fw" }
+
 [env.CLUSTER_CLOUDFLARE_API_TOKEN]
 age = "YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IHNzaC1lZDI1NTE5IG5QMTlMdyAvMlZCY1ZqV1l4bElTOWdnRU0yYlQ3Yks2ZytiVDRzaThZSWhPYkZxUjBBCkFSWWhOOVBwRWtIWHhMRXN2YVVhTWkzcXZ0ejAyL2VFTDBMdnUzbzZxczQKLT4gVC1ncmVhc2UgMF5iZyEKVDVCQkV3dkFGQWdybTdUbnIydTZGOGZIRVdqSEcwUmtCUGUxV0dqL21ZL0s4eEZhCi0tLSBIeUNIZlpjSHZtdHJDUnIwYVlJMkt4YXV1ZUNOS1pHVU5yQm5OQlhOVldjCiWpPd1hjcfUH0b8rkNJ03WlfsQ+qTWrmLSDjWhhajt2e+831J8WEvqF4xWvohHWUmCUIgBmuskBa7A2ZtksTIfZT35ovnEEiw"
 
@@ -77,6 +80,7 @@ age = "YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IHNzaC1lZDI1NTE5IG5QMTlMdyAxYkF3d3BNZjZtQ
 
 [task_config]
 includes = [
+  "mise/tasks/agent-please-durable-object.toml",
   "mise/tasks/agent-please-web.toml",
   "mise/tasks/ansible.toml",
   "mise/tasks/infrastructure.toml",
@@ -102,6 +106,12 @@ else
 fi
 '''
 ready_http = "http://localhost:8083/"
+
+[daemons.agent-please-durable-object]
+run = "npm run dev -- --var CHALLENGE_COOKIE_SECRET:$AGENT_PLEASE_CHALLENGE_COOKIE_SECRET"
+dir = "apps/agent-please-durable-object"
+ready_http = "http://localhost:8787/healthz"
+stop_signal = "SIGINT"
 
 [daemons.agent-please-web]
 run = "node build"

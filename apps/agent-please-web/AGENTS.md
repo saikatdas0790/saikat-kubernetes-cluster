@@ -12,12 +12,14 @@ All stateful UI logic uses XState with `@xstate/svelte`. The counter lifecycle i
 
 ## Passkey frontend
 
-`/login` uses `@simplewebauthn/browser` and the XState login machine. The backend is intentionally not implemented yet. The frontend contract is:
+`/login` uses `@simplewebauthn/browser` and the XState login machine. The backend is not wired to this frontend yet. The current placeholder frontend contract is:
 
 - `POST /api/auth/passkey/login/options` returns `PublicKeyCredentialRequestOptionsJSON`.
 - `POST /api/auth/passkey/login/verify` accepts `AuthenticationResponseJSON` and returns `{ verified: true, user: { id, name, displayName } }`.
 
-The browser calls these same-origin endpoints and surfaces their HTTP status and response bodies verbatim. It never treats a WebAuthn assertion as a verified login; only a successful verify response enters the authenticated state.
+The local backend in `apps/agent-please-durable-object` instead exposes a single transition endpoint, `POST /user/<uuid>/transition`, with `{ type, payload }` envelopes. Registration uses `registration.options.requested` and `registration.submitted`. Adapt this frontend to that protocol when wiring the backend; do not add new REST-shaped auth endpoints.
+
+The browser calls same-origin endpoints and surfaces their HTTP status and response bodies verbatim. It never treats a WebAuthn assertion as a verified login; only a successful verification response enters the authenticated state.
 
 ## Build and runtime
 

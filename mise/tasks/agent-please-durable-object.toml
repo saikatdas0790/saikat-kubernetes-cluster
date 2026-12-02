@@ -1,0 +1,37 @@
+[agent-please-durable-object-install]
+description = "Install locked Agent Please Durable Object dependencies"
+dir = "apps/agent-please-durable-object"
+run = "npm ci"
+
+[agent-please-durable-object-check]
+description = "Type-check the Agent Please Durable Object backend"
+depends = ["agent-please-durable-object-install"]
+dir = "apps/agent-please-durable-object"
+run = "npm run check"
+
+[agent-please-durable-object-test]
+description = "Run Agent Please Durable Object workerd tests"
+depends = ["agent-please-durable-object-install"]
+dir = "apps/agent-please-durable-object"
+run = "npm test"
+
+[agent-please-durable-object-checks]
+description = "Type-check and test the Agent Please Durable Object backend"
+depends = ["agent-please-durable-object-install"]
+dir = "apps/agent-please-durable-object"
+run = "npm run check && npm test"
+
+[agent-please-durable-object-browser-test]
+description = "Run the Agent Please passkey registration browser test"
+depends = ["agent-please-durable-object-install"]
+dir = "apps/agent-please-durable-object"
+run = "npm run test:browser"
+
+[agent-please-durable-object-dev]
+description = "Run the Agent Please Durable Object backend locally"
+depends = ["agent-please-durable-object-install"]
+run = "mise daemons restart agent-please-durable-object"
+
+[agent-please-durable-object-stop]
+description = "Stop the Agent Please Durable Object backend"
+run = "mise daemons stop agent-please-durable-object"
