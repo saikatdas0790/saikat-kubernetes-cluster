@@ -1,0 +1,93 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: harbor-project-agent-please-web-v1
+  namespace: harbor
+spec:
+  backoffLimit: 10
+  template:
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: OnFailure
+      containers:
+        - name: ensure-project
+          image: docker.io/library/python:3.15.2-slim
+          command: [python, -u, -c]
+          args:
+            - |
+              import base64
+              import json
+              import os
+              import time
+              import urllib.error
+              import urllib.request
+
+              endpoint = "http://harbor-core.harbor.svc.cluster.local/api/v2.0"
+              project_name = "agent-please-web"
+              authorization = base64.b64encode(
+                  ("admin:" + os.environ["HARBOR_ADMIN_PASSWORD"]).encode()
+              ).decode()
+              headers = {
+                  "Authorization": "Basic " + authorization,
+                  "Content-Type": "application/json",
+              }
+
+              def request(path, method="GET", payload=None):
+                  data = None if payload is None else json.dumps(payload).encode()
+                  return urllib.request.urlopen(
+                      urllib.request.Request(
+                          endpoint + path, data=data, headers=headers, method=method
+                      ),
+                      timeout=30,
+                  )
+
+              def http_error(error):
+                  body = error.read(1048576).decode(errors="replace")
+                  return "Harbor HTTP " + str(error.code) + ": " + body
+
+              for attempt in range(60):
+                  try:
+                      with request("/health") as response:
+                          if response.status == 200:
+                              print("Harbor is ready", flush=True)
+                              break
+                  except (urllib.error.URLError, TimeoutError) as error:
+                      if attempt == 59:
+                          raise
+                      print("Waiting for Harbor:", error, flush=True)
+                      time.sleep(5)
+              else:
+                  raise RuntimeError("Harbor did not become ready")
+
+              try:
+                  with request("/projects/" + project_name) as response:
+                      project = json.load(response)
+                  print("Harbor project already exists:", project["name"], flush=True)
+              except urllib.error.HTTPError as error:
+                  if error.code != 404:
+                      raise RuntimeError(http_error(error)) from error
+                  print("Creating Harbor project:", project_name, flush=True)
+                  try:
+                      with request(
+                          "/projects",
+                          method="POST",
+                          payload={
+                              "project_name": project_name,
+                              "metadata": {"public": "false"},
+                          },
+                      ) as response:
+                          print("Harbor project creation returned HTTP", response.status, flush=True)
+                  except urllib.error.HTTPError as create_error:
+                      raise RuntimeError(http_error(create_error)) from create_error
+
+              with request("/projects/" + project_name) as response:
+                  verified_project = json.load(response)
+              if verified_project.get("name") != project_name:
+                  raise RuntimeError("Harbor did not retain the project: " + project_name)
+              print("Verified Harbor project:", project_name, flush=True)
+          env:
+            - name: HARBOR_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: harbor-secrets
+                  key: admin-password

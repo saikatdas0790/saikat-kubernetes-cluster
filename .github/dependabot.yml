@@ -2,6 +2,7 @@ version: 2
 updates:
   - package-ecosystem: "npm"
     directories:
+      - "/apps/agent-please-web"
       - "/apps/my-website"
       - "/apps/workerd-hello-typescript"
     schedule:
@@ -21,6 +22,7 @@ updates:
 
   - package-ecosystem: "docker"
     directories:
+      - "/apps/agent-please-web"
       - "/apps/my-website"
     schedule:
       interval: "daily"

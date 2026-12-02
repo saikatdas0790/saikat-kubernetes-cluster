@@ -1,0 +1,77 @@
+[agent-please-web-install]
+description = "Install locked Agent Please web dependencies"
+dir = "apps/agent-please-web"
+run = "npm ci"
+
+[agent-please-web-build]
+description = "Build the Agent Please SvelteKit production server"
+depends = ["agent-please-web-install"]
+dir = "apps/agent-please-web"
+run = "npm run build"
+
+[agent-please-web-checks]
+description = "Type-check, test, and build Agent Please web"
+depends = ["agent-please-web-install"]
+dir = "apps/agent-please-web"
+run = "npm run check && npm test && npm run build"
+
+[agent-please-web-run]
+description = "Run the Agent Please production server locally on port 8082"
+depends = ["agent-please-web-build"]
+run = "mise daemons restart agent-please-web"
+
+[agent-please-web-watch]
+description = "Run Agent Please with SvelteKit hot reload on port 5173"
+depends = ["agent-please-web-install"]
+dir = "apps/agent-please-web"
+run = "npm run dev -- --host 127.0.0.1 --port 5173"
+
+[agent-please-web-test]
+description = "Run Agent Please unit tests"
+depends = ["agent-please-web-install"]
+dir = "apps/agent-please-web"
+run = "npm test"
+
+[agent-please-web-browser-test]
+description = "Run Agent Please browser regressions against a local mock counter"
+depends = ["agent-please-web-build"]
+dir = "apps/agent-please-web"
+run = "npm run test:browser"
+
+[agent-please-web-image]
+description = "Build the Agent Please container image locally"
+depends = ["container-system-start"]
+run = '''
+if [[ "$(uname)" == "Darwin" ]]; then
+  exec container build -f apps/agent-please-web/Dockerfile.buildkit -t docker.io/test/agent-please-web:latest --platform linux/amd64 --cpus 17 --memory 40gb .
+else
+  exec podman build -f apps/agent-please-web/Dockerfile.buildkit -t docker.io/test/agent-please-web:latest --platform linux/amd64 .
+fi
+'''
+
+[agent-please-web-image-run]
+description = "Run the Agent Please container locally on port 8084"
+depends = ["agent-please-web-image"]
+run = "mise daemons restart agent-please-web-container"
+
+[agent-please-web-stop]
+description = "Stop Agent Please dev server and container"
+run = "mise daemons stop agent-please-web agent-please-web-container"
+
+[agent-please-web-validate]
+description = "Validate Agent Please on prod (read-only kubectl checks)"
+depends = ["agent-please-web-install"]
+run = '''
+set -euo pipefail
+echo "=== Pods ==="
+kubectl -n agent-please-web get pods -l app.kubernetes.io/name=agent-please-web -o wide
+echo ""
+echo "=== Health ==="
+kubectl -n agent-please-web get pods -l app.kubernetes.io/name=agent-please-web -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.status.containerStatuses[0].ready}{"\n"}{end}'
+echo ""
+echo "=== Logs from the first pod ==="
+FIRST_POD=$(kubectl -n agent-please-web get pods -l app.kubernetes.io/name=agent-please-web -o jsonpath='{.items[0].metadata.name}')
+kubectl -n agent-please-web logs "$FIRST_POD"
+curl --fail --show-error --location https://agentp.lease/healthz
+curl --fail --show-error --location https://agentp.lease/
+'''

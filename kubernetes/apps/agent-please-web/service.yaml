@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: agent-please-web
+  namespace: agent-please-web
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: agent-please-web
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
