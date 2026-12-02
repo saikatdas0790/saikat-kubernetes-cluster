@@ -6,6 +6,7 @@ Application code lives in `apps/<application>/`. Its cluster deployment declarat
 
 | Application | Deployment |
 | --- | --- |
+| [`agent-please-web`](agent-please-web/) | `agentp.lease` |
 | `my-website` | `saikat.dev` |
 | [`workerd-hello-typescript`](workerd-hello-typescript/) | `objects.do-it-p.lease/` and `/counter` |
 

@@ -23,9 +23,12 @@ with urllib.request.urlopen("https://json.schemastore.org/dependabot-2.0.json", 
 jsonschema.validate(dependabot_configuration, dependabot_schema)
 assert all(update["schedule"]["interval"] == "daily" for update in dependabot_configuration["updates"]), "Dependabot version checks must run daily"
 for ecosystem, directory, filename in (
+    ("npm", "/apps/agent-please-web", "package.json"),
+    ("npm", "/apps/agent-please-web", "package-lock.json"),
     ("npm", "/apps/my-website", "package.json"),
     ("npm", "/apps/my-website", "package-lock.json"),
     ("pip", "/", "pyproject.toml"),
+    ("docker", "/apps/agent-please-web", "Dockerfile.buildkit"),
     ("docker", "/apps/my-website", "Dockerfile.buildkit"),
 ):
     manifest = Path(directory.lstrip("/")) / filename

@@ -3,6 +3,11 @@
 .venv/
 ansible/collections/
 target/
+apps/agent-please-web/node_modules/
+apps/agent-please-web/.svelte-kit/
+apps/agent-please-web/build/
+apps/agent-please-web/test-results/
+apps/agent-please-web/playwright-report/
 apps/my-website/node_modules/
 apps/my-website/.svelte-kit/
 apps/my-website/build/

@@ -1,0 +1,22 @@
+FROM docker.io/node:26.14.0-bookworm-slim AS builder
+
+WORKDIR /app
+COPY apps/agent-please-web/package.json apps/agent-please-web/package-lock.json ./
+RUN npm ci
+COPY apps/agent-please-web/ ./
+RUN npm run check && npm test && npm run build
+RUN npm prune --omit=dev
+
+FROM docker.io/node:26.14.0-bookworm-slim
+
+WORKDIR /app
+ENV NODE_ENV=production
+ENV HOST=0.0.0.0
+ENV PORT=8080
+ENV ORIGIN=https://agentp.lease
+COPY --from=builder --chown=node:node /app/package.json ./
+COPY --from=builder --chown=node:node /app/node_modules ./node_modules
+COPY --from=builder --chown=node:node /app/build ./build
+USER node
+EXPOSE 8080
+CMD ["node", "build"]
