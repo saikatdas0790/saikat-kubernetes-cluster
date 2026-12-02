@@ -1,5 +1,6 @@
 name: Dependabot Recovery
-run-name: ${{ inputs.pull_request && format('Retry PR #{0} at {1} against {2}', inputs.pull_request, inputs.head, inputs.base) || 'Find stalled Dependabot PRs' }}
+run-name: >-
+  ${{ inputs.pull_request && format('Retry PR #{0} at {1} against {2}', inputs.pull_request, inputs.head, inputs.base) || 'Find stalled Dependabot PRs' }}
 
 on:
   schedule:

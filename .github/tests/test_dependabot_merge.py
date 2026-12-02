@@ -14,6 +14,14 @@ MERGE = "c" * 40
 
 
 class DependabotMergeTests(unittest.TestCase):
+    def test_validation_run_names_keep_pull_request_number_after_yaml_parsing(self):
+        for workflow in ("dependabot-recovery.yml", "infrastructure-releases.yml", "website-checks.yml"):
+            with self.subTest(workflow=workflow):
+                document = yaml.safe_load((WORKFLOWS / workflow).read_text())
+                run_name = document["run-name"]
+                self.assertIn("PR #{0} at {1} against {2}", run_name)
+                self.assertTrue(run_name.endswith("}}"))
+
     def run_step(self, workflow, job, responses, **environment):
         document = yaml.safe_load((WORKFLOWS / workflow).read_text())
         script = document["jobs"][job]["steps"][0]["run"]
