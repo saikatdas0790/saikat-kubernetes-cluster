@@ -41,7 +41,7 @@ spec:
           args: [--experimental, '--cluster-addr=$(POD_IP):7000', --data-dir=/data]
           ports:
             - name: http
-              containerPort: 8787
+              containerPort: 8080
             - name: cluster
               containerPort: 7000
           env:
@@ -141,7 +141,7 @@ spec:
   policyTypes: [Ingress]
   ingress:
     - ports:
-        - port: 8787
+        - port: 8080
     - from:
         - podSelector:
             matchLabels:
