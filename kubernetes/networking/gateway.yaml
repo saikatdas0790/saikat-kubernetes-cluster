@@ -15,6 +15,17 @@ spec:
       allowedRoutes:
         namespaces:
           from: All
+    - name: https-do-it-p-lease
+      port: 443
+      protocol: HTTPS
+      hostname: do-it-p.lease
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: do-it-p-lease-tls
+      allowedRoutes:
+        namespaces:
+          from: Same
     - name: https-saikat-dev
       port: 443
       protocol: HTTPS
@@ -27,6 +38,28 @@ spec:
       allowedRoutes:
         namespaces:
           from: All
+    - name: https-agentp-lease-durable-objects
+      port: 443
+      protocol: HTTPS
+      hostname: durable-objects.agentp.lease
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: durable-objects-agentp-lease-tls
+      allowedRoutes:
+        namespaces:
+          from: Same
+    - name: https-do-it-p-lease-objects
+      port: 443
+      protocol: HTTPS
+      hostname: objects.do-it-p.lease
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: objects-do-it-p-lease-tls
+      allowedRoutes:
+        namespaces:
+          from: Same
     - name: https-saikat-dev-apex
       port: 443
       protocol: HTTPS

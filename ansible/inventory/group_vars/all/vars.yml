@@ -126,6 +126,17 @@ pdns_zones:
       - 20.219.36.211
       - 20.219.222.27
       - 20.235.107.58
+  - name: do-it-p.lease
+    snapshot: false
+    soa_primary_nameserver: ns1.do-it-p.lease.
+    soa_negative_cache_ttl_seconds: 300
+
+  - name: agentp.lease
+    snapshot: false
+    soa_primary_nameserver: ns1.agentp.lease.
+    soa_negative_cache_ttl_seconds: 300
+
+namecheap_delegate_host: saikat-azure-central-india-1
 
 # ── Nameserver cutover window — CLOSED, list emptied 2026-10-02 20:20 (+04) ───
 # The nameserver delegation moved from the Hetzner workers to the control planes. While the

@@ -11,4 +11,11 @@ resources:
   - loki-bucket.yaml
   - backup-buckets.yaml
   - bucket-encryption.yaml
+  - workerd-hello-access.yaml
+  - workerd-hello-provisioning.sops.yaml
   - route.yaml
+configMapGenerator:
+  - name: workerd-hello-bucket-policy
+    namespace: rustfs
+    files:
+      - policy.json=workerd-hello-policy.json

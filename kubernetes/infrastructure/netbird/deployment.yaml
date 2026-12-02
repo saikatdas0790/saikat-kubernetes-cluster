@@ -21,7 +21,7 @@ spec:
       automountServiceAccountToken: false
       containers:
         - name: server
-          image: docker.io/netbirdio/netbird-server:0.83.2
+          image: docker.io/netbirdio/netbird-server:0.84.0
           args: [--config, /etc/netbird/config.yaml]
           env:
             - name: NB_SETUP_PAT_ENABLED
@@ -78,7 +78,7 @@ spec:
       automountServiceAccountToken: false
       containers:
         - name: dashboard
-          image: docker.io/netbirdio/dashboard:v2.99.0
+          image: docker.io/netbirdio/dashboard:v2.100.0
           env:
             - name: NETBIRD_MGMT_API_ENDPOINT
               value: https://netbird.saikat.dev

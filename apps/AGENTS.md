@@ -7,6 +7,7 @@ Application code lives in `apps/<application>/`. Its cluster deployment declarat
 | Application | Deployment |
 | --- | --- |
 | `my-website` | `saikat.dev` |
+| [`workerd-hello-typescript`](workerd-hello-typescript/) | `objects.do-it-p.lease/` and `/counter` |
 
 The website uses SvelteKit, TypeScript, and XState. Its dependency manifest and lockfile live with the application. Tools, tasks, local configuration, secrets, and daemons remain centralized at the repository root; follow the root onboarding conventions rather than adding per-application tooling configuration.
 

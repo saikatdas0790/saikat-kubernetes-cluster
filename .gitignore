@@ -10,3 +10,4 @@ ansible/collections/
 target/
 tailwind.config.js
 video-generation/
+/apps/workerd-hello-typescript/node_modules/

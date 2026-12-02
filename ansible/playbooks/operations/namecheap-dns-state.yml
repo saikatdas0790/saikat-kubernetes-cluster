@@ -26,8 +26,6 @@
   vars:
     namecheap_domain_sld: "saikat"
     namecheap_domain_tld: "dev"
-    # API calls delegate to this host (must be whitelisted in the Namecheap dashboard).
-    namecheap_delegate_host: "node-3"
   tasks:
     # Only the first host runs anything: this is one domain-level report, not a
     # per-node operation, and the role is written to run on `nodes` because the

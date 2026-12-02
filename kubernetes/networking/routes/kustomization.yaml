@@ -4,9 +4,9 @@ resources:
   - beszel.yaml
   - grafana.yaml
   - headlamp.yaml
-  - dashboard.yaml
   - longhorn-ui.yaml
   - harbor.yaml
   - my-website.yaml
   - my-website-build.yaml
   - inference.yaml
+  - workerd-hello.yaml

@@ -1,0 +1,152 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: workerd-hello
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: workerd-hello
+spec:
+  replicas: 3
+  minReadySeconds: 10
+  strategy:
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: workerd-hello
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: workerd-hello
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 40
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: workerd-hello
+      containers:
+        - name: workerd
+          image: docker.io/cloudflare/workerd:1.20261129.1
+          args: [--experimental, '--cluster-addr=$(POD_IP):7000', --data-dir=/data]
+          ports:
+            - name: http
+              containerPort: 8080
+            - name: cluster
+              containerPort: 7000
+          env:
+            - name: POD_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+            - name: WORKERD_CLUSTER_KEY_FILE
+              value: /etc/workerd/key
+            - name: WORKERD_CLUSTER_BUCKET
+              value: s3://workerd/hello/typescript
+            - name: AWS_ENDPOINT_URL
+              value: http://rustfs-svc.rustfs.svc.cluster.local:9000
+            - name: AWS_ACCESS_KEY_ID
+              value: workerd-hello
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: workerd-hello-credentials
+                  key: secret-key
+            - name: WORKERD_SHUTDOWN_DELAY_MS
+              value: '20000'
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: cluster
+            periodSeconds: 2
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: project
+              mountPath: /app
+              readOnly: true
+            - name: cluster-key
+              mountPath: /etc/workerd
+              readOnly: true
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: project
+          configMap:
+            name: workerd-hello-project
+            items:
+              - key: wrangler.json
+                path: wrangler.json
+              - key: worker.js
+                path: dist/worker.js
+        - name: cluster-key
+          secret:
+            secretName: workerd-hello-credentials
+            items:
+              - key: cluster-key
+                path: key
+        - name: data
+          emptyDir: {}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: workerd-hello
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: workerd-hello
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: workerd-hello
+spec:
+  selector:
+    app.kubernetes.io/name: workerd-hello
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: workerd-hello
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: workerd-hello
+  policyTypes: [Ingress]
+  ingress:
+    - ports:
+        - port: 8080
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: workerd-hello
+      ports:
+        - port: 7000

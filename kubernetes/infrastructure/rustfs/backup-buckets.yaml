@@ -1,7 +1,7 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: rustfs-cluster-backup-buckets-3
+  name: rustfs-cluster-backup-buckets-4
   namespace: rustfs
 spec:
   backoffLimit: 6
@@ -12,7 +12,7 @@ spec:
       restartPolicy: OnFailure
       containers:
         - name: provision-cluster-backup-buckets
-          image: rustfs/rustfs:1.0.6
+          image: rustfs/rustfs:1.0.7
           command: [/bin/sh, -ec]
           args:
             - |

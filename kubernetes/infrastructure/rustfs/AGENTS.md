@@ -9,7 +9,7 @@ Follow the [native OIDC contract](https://docs.rustfs.com/en/security-compliance
 Authentication does not grant authorization: retain the IAM policy and Console
 Service routing in [google-authorization.yaml](google-authorization.yaml).
 Validate real login and administrator reads before retiring the old route,
-listener and callback. Update the dashboard shortcut only after that verification.
+listener and callback. Update the [self-hosted directory link](../../../apps/my-website/src/routes/self-hosted/+page.svelte) only after that verification.
 
 Set the lifetime of new Console OIDC sessions with
 [`RUSTFS_CONSOLE_OIDC_SESSION_DURATION`](https://github.com/rustfs/rustfs/blob/1.0.6/docs/operations/oidc-console-integration.md)

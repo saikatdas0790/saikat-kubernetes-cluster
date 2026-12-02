@@ -3,6 +3,7 @@ updates:
   - package-ecosystem: "npm"
     directories:
       - "/apps/my-website"
+      - "/apps/workerd-hello-typescript"
     schedule:
       interval: "daily"
 
