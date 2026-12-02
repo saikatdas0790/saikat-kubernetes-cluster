@@ -1,0 +1,28 @@
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directories:
+      - "/apps/agent-please-web"
+      - "/apps/my-website"
+      - "/apps/workerd-hello-typescript"
+    schedule:
+      interval: "daily"
+
+  - package-ecosystem: "pip"
+    directories:
+      - "/"
+    schedule:
+      interval: "daily"
+
+  - package-ecosystem: "github-actions"
+    directories:
+      - "/"
+    schedule:
+      interval: "daily"
+
+  - package-ecosystem: "docker"
+    directories:
+      - "/apps/agent-please-web"
+      - "/apps/my-website"
+    schedule:
+      interval: "daily"

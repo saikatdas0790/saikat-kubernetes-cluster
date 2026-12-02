@@ -100,9 +100,12 @@ Select the latest stable release compatible with the cluster. When a deployment 
 
 ### Dependency Update Discovery
 
-Renovate owns version updates for application dependencies, Dockerfiles, GitHub
+Renovate manages version updates for application dependencies, Dockerfiles, GitHub
 Actions, mise tools, Ansible dependencies, and the infrastructure releases and
 images below. Keep GitHub vulnerability alerts enabled independently of version updates.
+Dependabot also opens daily PRs for npm, Python, GitHub Actions, and Dockerfile
+updates for visibility. Only Renovate auto-merges its own PRs; do not enable
+auto-merge for Dependabot PRs.
 
 [Renovate-managed auto-merge](https://docs.renovatebot.com/key-concepts/automerge/)
 squash-merges updates after reported CI checks pass and refreshes branches behind
