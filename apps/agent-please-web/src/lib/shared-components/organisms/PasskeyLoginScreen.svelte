@@ -1,5 +1,5 @@
 <script module lang="ts">
-  import type { PasskeyUser as PasskeyUserFixture } from './passkey.js';
+  import type { PasskeyUser as PasskeyUserFixture } from '#lib/authTypes.js';
 
   export const previewPasskeyUser: PasskeyUserFixture = {
     id: 'preview-user-id',
@@ -23,7 +23,7 @@
   import { useMachine } from '@xstate/svelte';
   import { onMount } from 'svelte';
   import { passkeyLoginMachine } from './PasskeyLoginMachine.js';
-  import type { PasskeyUser } from './passkey.js';
+  import type { PasskeyUser } from '#lib/authTypes.js';
 
   type PasskeyLoginScreenProps = {
     previewState?: PasskeyLoginPreviewState | null;
@@ -135,6 +135,12 @@
             Sign in with passkey
           {/if}
         </button>
+      {/if}
+
+      {#if state === 'idle' || state === 'failed'}
+        <p class="note">
+          New here? <a href="/register">Create an account</a>.
+        </p>
       {/if}
 
       {#if state === 'idle'}
@@ -262,6 +268,12 @@
     margin: 1rem auto 0;
     max-width: 22rem;
     font-size: 0.8125rem;
+  }
+
+  .note a {
+    color: var(--accent-color);
+    font-weight: 700;
+    text-underline-offset: 0.2em;
   }
 
   .success-panel {

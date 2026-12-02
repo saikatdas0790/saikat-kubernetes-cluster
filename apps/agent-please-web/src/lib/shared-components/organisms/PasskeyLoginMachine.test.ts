@@ -1,11 +1,10 @@
 import { createActor, fromPromise, waitFor } from 'xstate';
 import { describe, expect, test } from 'vitest';
-import {
-  PasskeyApiError,
-  type AuthenticationResponseJSON,
-  type PasskeySession,
-  type PublicKeyCredentialRequestOptionsJSON
-} from './passkey.js';
+import type {
+  AuthenticationResponseJSON,
+  PasskeySession,
+  PublicKeyCredentialRequestOptionsJSON
+} from '#lib/authTypes.js';
 import { passkeyLoginMachine } from './PasskeyLoginMachine.js';
 
 const options: PublicKeyCredentialRequestOptionsJSON = {
@@ -116,20 +115,20 @@ describe('passkey login machine', () => {
 
     await waitFor(actor, (snapshot) => snapshot.matches('failed'));
     expect(actor.getSnapshot().context.errorMessage).toBe(
-      'The passkey request was cancelled or timed out. Try again when you are ready.'
+      'The operation was not allowed.'
     );
     actor.stop();
   });
 
-  test('surfaces verification API status and body', async () => {
+  test('surfaces verification failures', async () => {
     const actor = startLoginActor({
-      verificationError: new PasskeyApiError('verification', 401, '{"error":"unverified"}')
+      verificationError: new Error('Passkey verification failed.')
     });
     signIn(actor);
 
     await waitFor(actor, (snapshot) => snapshot.matches('failed'));
     expect(actor.getSnapshot().context.errorMessage).toBe(
-      'Passkey verification request returned HTTP 401: {"error":"unverified"}'
+      'Passkey verification failed.'
     );
     actor.stop();
   });

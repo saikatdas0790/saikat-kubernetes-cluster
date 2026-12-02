@@ -6,10 +6,9 @@ Application code lives in `apps/<application>/`. Its cluster deployment declarat
 
 | Application | Deployment |
 | --- | --- |
-| [`agent-please-durable-object`](agent-please-durable-object/) | Local-only backend; not deployed |
+| [`agent-please-durable-object`](agent-please-durable-object/) | `api.agentp.lease` |
 | [`agent-please-web`](agent-please-web/) | `agentp.lease` |
 | `my-website` | `saikat.dev` |
-| [`workerd-hello-typescript`](workerd-hello-typescript/) | `objects.do-it-p.lease/` and `/counter` |
 
 The website and Agent Please web use SvelteKit, TypeScript, and XState. The Agent Please Durable Object backend uses workerd, Durable Objects, and XState. All stateful JS/TS logic uses XState with the official framework binding, not hand-rolled state machines. Dependency manifests and lockfiles live with each application. Tools, tasks, local configuration, secrets, and daemons remain centralized at the repository root; follow the root onboarding conventions rather than adding per-application tooling configuration.
 

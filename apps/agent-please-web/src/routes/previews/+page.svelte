@@ -1,6 +1,9 @@
 <script lang="ts">
-  import PasskeyLoginScreen from '#lib/auth/PasskeyLoginScreen.svelte';
-  import CounterScreen, { previewCounter } from '#lib/counter/CounterScreen.svelte';
+  import PasskeyLoginScreen from '#lib/shared-components/organisms/PasskeyLoginScreen.svelte';
+  import RegistrationScreen from '#lib/shared-components/organisms/RegistrationScreen.svelte';
+  import UserCounterScreen, {
+    previewUser
+  } from '#lib/shared-components/organisms/UserCounterScreen.svelte';
 </script>
 
 <h1>Offline fixture previews</h1>
@@ -29,26 +32,37 @@
 <h2>Passkey: failed</h2>
 <PasskeyLoginScreen previewState="failed" />
 
-<h2>Ready</h2>
-<CounterScreen />
+<h2>Registration: ready</h2>
+<RegistrationScreen previewState="idle" />
 
-<h2>Increment succeeded</h2>
-<CounterScreen
-  counter={{ ...previewCounter, count: previewCounter.count + 1 }}
-  form={{
-    ok: true,
-    counter: { ...previewCounter, count: previewCounter.count + 1 }
-  }}
+<h2>Registration: requesting options</h2>
+<RegistrationScreen previewState="requestingOptions" />
+
+<h2>Registration: awaiting passkey</h2>
+<RegistrationScreen previewState="awaitingPasskey" />
+
+<h2>Registration: submitting</h2>
+<RegistrationScreen previewState="submitting" />
+
+<h2>Registration: complete</h2>
+<RegistrationScreen previewState="registered" />
+
+<h2>Registration: failed</h2>
+<RegistrationScreen previewState="failed" />
+
+<h2>User counter: ready</h2>
+<UserCounterScreen previewState="ready" user={previewUser} counter={42} />
+
+<h2>User counter: incrementing</h2>
+<UserCounterScreen previewState="incrementing" user={previewUser} counter={42} />
+
+<h2>User counter: failed</h2>
+<UserCounterScreen
+  previewState="failed"
+  user={previewUser}
+  counter={42}
+  errorMessage="The counter could not be incremented."
 />
 
-<h2>Initial load failed</h2>
-<CounterScreen
-  counter={null}
-  loadErrorMessage="Counter API returned HTTP 503: upstream unavailable"
-/>
-
-<h2>Increment failed</h2>
-<CounterScreen
-  counter={previewCounter}
-  form={{ ok: false, errorMessage: 'Counter API returned HTTP 502: bad gateway' }}
-/>
+<h2>User counter: signed out</h2>
+<UserCounterScreen previewState="signedOut" user={previewUser} counter={42} />

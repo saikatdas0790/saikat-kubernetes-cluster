@@ -1,5 +1,11 @@
 import { expect, test } from '@playwright/test';
 
+const verifiedUser = {
+  id: '00000000-0000-4000-8000-000000000001',
+  name: 'ada@example.com',
+  displayName: 'Ada Lovelace'
+};
+
 const loginOptions = {
   challenge: 'Y2hhbGxlbmdl',
   rpId: 'localhost',
@@ -7,14 +13,8 @@ const loginOptions = {
   userVerification: 'required'
 };
 
-const verifiedUser = {
-  id: 'user-id',
-  name: 'ada@example.com',
-  displayName: 'Ada Lovelace'
-};
-
-test('the passkey frontend completes the browser and API flow', async ({ page }) => {
-  await page.addInitScript(() => {
+test('the passkey frontend completes the browser and transition flow', async ({ page }) => {
+  await page.addInitScript((userId) => {
     const fakeCredential = {
       id: 'credential-id',
       rawId: Uint8Array.from([1, 2, 3]).buffer,
@@ -22,7 +22,7 @@ test('the passkey frontend completes the browser and API flow', async ({ page })
         authenticatorData: Uint8Array.from([4]).buffer,
         clientDataJSON: Uint8Array.from([5]).buffer,
         signature: Uint8Array.from([6]).buffer,
-        userHandle: Uint8Array.from([7]).buffer
+        userHandle: new TextEncoder().encode(userId).buffer
       },
       type: 'public-key',
       authenticatorAttachment: 'platform',
@@ -36,23 +36,38 @@ test('the passkey frontend completes the browser and API flow', async ({ page })
       configurable: true,
       value: { get: async () => fakeCredential }
     });
-  });
+  }, verifiedUser.id);
 
   let verificationRequest: Record<string, unknown> | null = null;
-  await page.route('**/api/auth/passkey/login/options', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify(loginOptions)
-    })
-  );
-  await page.route('**/api/auth/passkey/login/verify', async (route) => {
-    verificationRequest = route.request().postDataJSON() as Record<string, unknown>;
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ verified: true, user: verifiedUser })
-    });
+  await page.route('**/user/*/transition', async (route) => {
+    const request = route.request().postDataJSON() as {
+      type: string;
+      payload: Record<string, unknown>;
+    };
+    if (request.type === 'login.options.requested') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          type: 'login.options.issued',
+          payload: { options: loginOptions }
+        })
+      });
+      return;
+    }
+    if (request.type === 'login.submitted') {
+      verificationRequest = request.payload.credential as Record<string, unknown>;
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          type: 'login.completed',
+          payload: { user: verifiedUser }
+        })
+      });
+      return;
+    }
+    await route.fulfill({ status: 400, body: '{}' });
   });
 
   await page.goto('/login');

@@ -41,8 +41,8 @@ spec:
           env:
             - name: ORIGIN
               value: https://agentp.lease
-            - name: AGENT_PLEASE_COUNTER_API_URL
-              value: http://workerd-hello.workerd-hello.svc.cluster.local/counter
+            - name: AGENT_PLEASE_AUTH_API_URL
+              value: http://agent-please-durable-object.agent-please-durable-object.svc.cluster.local
           readinessProbe:
             httpGet:
               path: /healthz

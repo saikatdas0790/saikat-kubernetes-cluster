@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 const verifiedUser = {
-  id: 'user-id',
+  id: '00000000-0000-4000-8000-000000000002',
   name: 'ada@example.com',
   displayName: 'Ada Lovelace'
 };
@@ -21,13 +21,13 @@ test('the passkey frontend works with a Chromium virtual authenticator', async (
   });
 
   await page.goto('http://localhost:4180/login');
-  const credentialId = await page.evaluate(async () => {
+  const credentialId = await page.evaluate(async (userId) => {
     const credential = await navigator.credentials.create({
       publicKey: {
         challenge: Uint8Array.from([1, 2, 3, 4]),
         rp: { id: 'localhost', name: 'Agent Please' },
         user: {
-          id: Uint8Array.from([5, 6, 7, 8]),
+          id: new TextEncoder().encode(userId),
           name: 'ada@example.com',
           displayName: 'Ada Lovelace'
         },
@@ -44,29 +44,43 @@ test('the passkey frontend works with a Chromium virtual authenticator', async (
     });
     if (!credential) throw new Error('Credential creation failed');
     return credential.id;
-  });
+  }, verifiedUser.id);
 
-  await page.route('**/api/auth/passkey/login/options', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        challenge: 'Y2hhbGxlbmdl',
-        rpId: 'localhost',
-        allowCredentials: [
-          { id: credentialId, type: 'public-key', transports: ['internal'] }
-        ],
-        userVerification: 'required'
-      })
-    })
-  );
-  await page.route('**/api/auth/passkey/login/verify', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ verified: true, user: verifiedUser })
-    })
-  );
+  await page.route('**/user/*/transition', async (route) => {
+    const request = route.request().postDataJSON() as { type: string };
+    if (request.type === 'login.options.requested') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          type: 'login.options.issued',
+          payload: {
+            options: {
+              challenge: 'Y2hhbGxlbmdl',
+              rpId: 'localhost',
+              allowCredentials: [
+                { id: credentialId, type: 'public-key', transports: ['internal'] }
+              ],
+              userVerification: 'required'
+            }
+          }
+        })
+      });
+      return;
+    }
+    if (request.type === 'login.submitted') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          type: 'login.completed',
+          payload: { user: verifiedUser }
+        })
+      });
+      return;
+    }
+    await route.fulfill({ status: 400, body: '{}' });
+  });
 
   const passkeyState = page.getByTestId('passkey-state');
   await expect(passkeyState).toHaveAttribute('data-state', 'idle');
