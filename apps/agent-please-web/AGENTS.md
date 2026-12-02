@@ -16,3 +16,5 @@ From this directory: `npm ci`, `npm run check`, `npm test`, `npm run build`.
 From the repository root: `mise run agent-please-web-checks`, `mise run agent-please-web-run`, `mise run agent-please-web-image`, and `mise run agent-please-web-validate`.
 
 `npm run test:browser` builds first through its task and runs Playwright against a local mock counter, so it never mutates the production counter. Set `PLAYWRIGHT_BASE_URL` only when intentionally testing an existing server. Production runs `node build` with `HOST`, `PORT`, `ORIGIN`, and `AGENT_PLEASE_COUNTER_API_URL`.
+
+The production namespace has no Pod Security enforcement because Shipwright's BuildKit pods need unconfined AppArmor and seccomp profiles. The application container itself remains restricted-compatible.
