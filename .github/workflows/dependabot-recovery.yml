@@ -1,0 +1,150 @@
+name: Dependabot Recovery
+run-name: ${{ inputs.pull_request && format('Retry PR #{0} at {1} against {2}', inputs.pull_request, inputs.head, inputs.base) || 'Find stalled Dependabot PRs' }}
+
+on:
+  schedule:
+    - cron: '17,47 * * * *'
+  workflow_dispatch:
+    inputs:
+      pull_request:
+        type: string
+        required: true
+      head:
+        type: string
+        required: true
+      base:
+        type: string
+        required: true
+
+permissions: {}
+
+jobs:
+  dispatch:
+    if: github.event_name == 'schedule' && github.repository == 'saikatdas0790/saikat-kubernetes-cluster'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Request validation for untested candidates
+        run: |
+          set -euo pipefail
+          base=$(gh api "repos/$GH_REPO/branches/main" --jq .commit.sha)
+          workflow="repos/$GH_REPO/actions/workflows/dependabot-recovery.yml"
+          attempts=$(gh api --method GET "$workflow/runs" -F per_page=100)
+          candidates=$(gh api --method GET "repos/$GH_REPO/pulls" -f state=open -f base=main -F per_page=100 --paginate \
+            --jq '.[] | select(.user.login == "dependabot[bot]" and (.draft | not) and .head.repo.full_name == .base.repo.full_name and (.head.ref | startswith("dependabot/"))) | [.number, .head.sha] | @tsv')
+          while IFS=$'\t' read -r number head; do
+            [[ -n "$number" ]] || continue
+            name="Retry PR #$number at $head against $base"
+            if jq -e --arg name "$name" 'any(.workflow_runs[]; .event == "workflow_dispatch" and .display_title == $name and .conclusion != "cancelled")' <<< "$attempts" > /dev/null; then
+              printf 'PR #%s already has a retry for this head and base\n' "$number"
+              continue
+            fi
+            gh api --method POST "$workflow/dispatches" -f ref=main \
+              -f "inputs[pull_request]=$number" -f "inputs[head]=$head" -f "inputs[base]=$base"
+            printf 'Requested fresh validation for #%s at %s against %s\n' "$number" "$head" "$base"
+          done <<< "$candidates"
+
+  candidate:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'saikatdas0790/saikat-kubernetes-cluster'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      merge_commit: ${{ steps.candidate.outputs.merge_commit }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PULL_REQUEST: ${{ inputs.pull_request }}
+      EXPECTED_HEAD: ${{ inputs.head }}
+      EXPECTED_BASE: ${{ inputs.base }}
+    steps:
+      - name: Resolve the exact GitHub merge candidate
+        id: candidate
+        run: |
+          set -euo pipefail
+          if [[ ! "$PULL_REQUEST" =~ ^[1-9][0-9]*$ || ! "$EXPECTED_HEAD" =~ ^[0-9a-f]{40}$ || ! "$EXPECTED_BASE" =~ ^[0-9a-f]{40}$ ]]; then
+            echo 'Invalid pull request number or commit SHA.' >&2
+            exit 1
+          fi
+          pull_request=$(gh api "repos/$GH_REPO/pulls/$PULL_REQUEST")
+          for attempt in 1 2 3; do
+            if jq -e '.mergeable != null or .state != "open"' <<< "$pull_request" > /dev/null; then
+              break
+            fi
+            sleep 2
+            pull_request=$(gh api "repos/$GH_REPO/pulls/$PULL_REQUEST")
+          done
+          merge_commit=$(jq -r --arg repository "$GH_REPO" --arg head "$EXPECTED_HEAD" '
+            select(.state == "open" and (.draft | not) and .mergeable == true and .user.login == "dependabot[bot]"
+              and .head.repo.full_name == $repository and (.head.ref | startswith("dependabot/"))
+              and .head.sha == $head and .base.ref == "main") | .merge_commit_sha' <<< "$pull_request")
+          if [[ ! "$merge_commit" =~ ^[0-9a-f]{40}$ || "$(gh api "repos/$GH_REPO/branches/main" --jq .commit.sha)" != "$EXPECTED_BASE" ]]; then
+            echo 'Not validating: the pull request is no longer eligible, is conflicted, or main advanced.'
+            exit 0
+          fi
+          gh api "repos/$GH_REPO/git/commits/$merge_commit" | jq -e --arg base "$EXPECTED_BASE" --arg head "$EXPECTED_HEAD" '.parents | map(.sha) == [$base, $head]'
+          printf 'merge_commit=%s\n' "$merge_commit" >> "$GITHUB_OUTPUT"
+
+  infrastructure:
+    needs: candidate
+    if: needs.candidate.outputs.merge_commit != ''
+    permissions:
+      contents: read
+    uses: ./.github/workflows/infrastructure-releases.yml
+    with:
+      merge_commit: ${{ needs.candidate.outputs.merge_commit }}
+
+  website:
+    needs: candidate
+    if: needs.candidate.outputs.merge_commit != ''
+    permissions:
+      contents: read
+    uses: ./.github/workflows/website-checks.yml
+    with:
+      merge_commit: ${{ needs.candidate.outputs.merge_commit }}
+
+  merge:
+    needs: [candidate, infrastructure, website]
+    if: needs.infrastructure.result == 'success' && needs.website.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: dependabot-merge-main
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PULL_REQUEST: ${{ inputs.pull_request }}
+      TESTED_HEAD: ${{ inputs.head }}
+      TESTED_BASE: ${{ inputs.base }}
+      TESTED_MERGE_COMMIT: ${{ needs.candidate.outputs.merge_commit }}
+    steps:
+      - name: Squash merge if the tested candidate is still current
+        run: |
+          set -euo pipefail
+          pull_request=$(gh api "repos/$GH_REPO/pulls/$PULL_REQUEST")
+          if ! jq -e --arg head "$TESTED_HEAD" --arg merge_commit "$TESTED_MERGE_COMMIT" '
+            .state == "open" and (.draft | not) and .mergeable == true and .base.ref == "main"
+            and .head.sha == $head and .merge_commit_sha == $merge_commit' <<< "$pull_request" > /dev/null; then
+            echo 'Not merging: the tested candidate changed or is no longer eligible.'
+            exit 0
+          fi
+          if [[ "$(gh api "repos/$GH_REPO/branches/main" --jq .commit.sha)" != "$TESTED_BASE" ]]; then
+            echo 'Not merging: main advanced after validation.'
+            exit 0
+          fi
+          gh api --method PUT "repos/$GH_REPO/pulls/$PULL_REQUEST/merge" \
+            -f "sha=$TESTED_HEAD" -f merge_method=squash | jq -e '.merged == true'
+          printf 'Squash-merged #%s after fresh validation.\n' "$PULL_REQUEST"

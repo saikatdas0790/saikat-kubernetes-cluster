@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     concurrency:
-      group: dependabot-auto-merge-${{ github.event.workflow_run.head_sha }}
+      group: dependabot-merge-main
       cancel-in-progress: false
     permissions:
       actions: read
@@ -45,13 +45,13 @@ jobs:
           fi
 
           current_base_sha=$(gh api "repos/$GH_REPO/branches/main" --jq .commit.sha)
+          validation_name="PR #$pull_request_number at $TESTED_HEAD_SHA against $current_base_sha"
           blocked_workflows=()
           for workflow_file in infrastructure-releases.yml website-checks.yml; do
             conclusion=$(gh api --method GET "repos/$GH_REPO/actions/workflows/$workflow_file/runs" \
-              -f event=pull_request -f "head_sha=$TESTED_HEAD_SHA" -F per_page=100 --paginate --slurp \
-              | jq -r --argjson number "$pull_request_number" --arg base "$current_base_sha" '
-                  [.[].workflow_runs[] | select(any(.pull_requests[]?;
-                    .number == $number and .base.ref == "main" and .base.sha == $base))]
+              -F per_page=100 \
+              | jq -r --arg head "$TESTED_HEAD_SHA" --arg name "$validation_name" '
+                  [.workflow_runs[] | select(.event == "pull_request" and .head_sha == $head and .display_title == $name)]
                   | max_by(.id) | .conclusion // "pending"')
             printf '%s on main at %s: %s\n' "$workflow_file" "$current_base_sha" "$conclusion" | tee -a "$GITHUB_STEP_SUMMARY"
             if [[ "$conclusion" != success ]]; then
