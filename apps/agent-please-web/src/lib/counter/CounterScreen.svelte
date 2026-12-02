@@ -10,15 +10,9 @@
 
 <script lang="ts">
   import { enhance, type SubmitFunction } from '$app/forms';
-  import { onMount } from 'svelte';
-  import {
-    canIncrementCounter,
-    counterForState,
-    stateForServerSnapshot,
-    transitionCounter,
-    type CounterEvent,
-    type CounterState
-  } from './CounterMachine.js';
+  import { useMachine } from '@xstate/svelte';
+  import { onMount, untrack } from 'svelte';
+  import { counterMachine } from './CounterMachine.js';
   import {
     describeCounterError,
     parseCounterActionData,
@@ -37,30 +31,36 @@
     form = null
   }: CounterScreenProps = $props();
 
-  let stateOverride = $state<CounterState | null>(null);
-  const counterState = $derived(
-    stateOverride ??
-      stateForServerSnapshot(
-        form?.ok ? form.counter : counter,
-        form && !form.ok ? form.errorMessage : loadErrorMessage
-      )
-  );
-  const currentCounter = $derived(counterForState(counterState));
-  const canIncrement = $derived(canIncrementCounter(counterState));
-  const isIncrementing = $derived(counterState.status === 'incrementing');
-  const errorMessage = $derived(
-    counterState.status === 'failed' ? counterState.errorMessage : null
-  );
-
-  function sendCounterEvent(event: CounterEvent) {
-    stateOverride = transitionCounter(counterState, event);
-  }
-
-  onMount(() => {
-    sendCounterEvent({
-      type: 'component.mounted',
+  const { snapshot, send } = useMachine(counterMachine, {
+    input: untrack(() => ({
       counter: form?.ok ? form.counter : counter,
       errorMessage: form && !form.ok ? form.errorMessage : loadErrorMessage
+    }))
+  });
+  const counterStatus = $derived($snapshot.value);
+  const serverCounter = $derived(form?.ok ? form.counter : counter);
+  const serverErrorMessage = $derived(
+    form && !form.ok ? form.errorMessage : loadErrorMessage
+  );
+  const currentCounter = $derived(
+    $snapshot.context.counter ??
+      ($snapshot.matches('initializing') ? serverCounter : null)
+  );
+  const canIncrement = $derived(
+    $snapshot.matches('ready') ||
+      ($snapshot.matches('failed') && $snapshot.context.counter !== null)
+  );
+  const isIncrementing = $derived($snapshot.matches('incrementing'));
+  const errorMessage = $derived(
+    $snapshot.context.errorMessage ??
+      ($snapshot.matches('initializing') ? serverErrorMessage : null)
+  );
+
+  onMount(() => {
+    send({
+      type: 'component.mounted',
+      counter: serverCounter,
+      errorMessage: serverErrorMessage
     });
   });
 
@@ -69,19 +69,19 @@
       cancel();
       return;
     }
-    sendCounterEvent({ type: 'increment.requested' });
+    send({ type: 'increment.requested' });
 
     return async ({ result, update }) => {
       if (result.type === 'success') {
         try {
           const actionData = parseCounterActionData(result.data);
-          sendCounterEvent(
+          send(
             actionData.ok
               ? { type: 'increment.succeeded', counter: actionData.counter }
               : { type: 'increment.failed', errorMessage: actionData.errorMessage }
           );
         } catch (error) {
-          sendCounterEvent({
+          send({
             type: 'increment.failed',
             errorMessage: describeCounterError(error)
           });
@@ -94,14 +94,14 @@
         } catch {
           // Keep the fallback when the action response cannot be parsed.
         }
-        sendCounterEvent({ type: 'increment.failed', errorMessage: failureMessage });
+        send({ type: 'increment.failed', errorMessage: failureMessage });
       } else if (result.type === 'error') {
-        sendCounterEvent({
+        send({
           type: 'increment.failed',
           errorMessage: describeCounterError(result.error)
         });
       } else {
-        sendCounterEvent({
+        send({
           type: 'increment.failed',
           errorMessage: 'Counter increment returned an unexpected response.'
         });
@@ -127,13 +127,13 @@
       A small window into the workerd counter running on the cluster.
     </p>
 
-    <p class="status" data-status={counterState.status}>
+    <p class="status" data-status={counterStatus}>
       <span class="status-dot" aria-hidden="true"></span>
-      {#if counterState.status === 'initializing'}
+      {#if counterStatus === 'initializing'}
         Connecting
-      {:else if counterState.status === 'incrementing'}
+      {:else if counterStatus === 'incrementing'}
         Incrementing
-      {:else if counterState.status === 'failed'}
+      {:else if counterStatus === 'failed'}
         Unavailable
       {:else}
         Live
@@ -154,9 +154,13 @@
       </button>
     </form>
 
-    {#if counterState.status === 'failed' && !currentCounter}
+    {#if counterStatus === 'failed' && !currentCounter}
       <a class="reload-link" href="/">Reload counter</a>
     {/if}
+
+    <p class="sign-in-prompt">
+      <a href="/login">Sign in with a passkey</a>
+    </p>
 
     {#if currentCounter}
       <details class="response-details">
@@ -258,6 +262,18 @@
     color: var(--error-color);
     line-height: 1.5;
     overflow-wrap: anywhere;
+  }
+
+  .sign-in-prompt {
+    margin: 1.25rem 0 0;
+    color: var(--muted-text-color);
+    font-size: 0.875rem;
+  }
+
+  .sign-in-prompt a {
+    color: var(--accent-color);
+    font-weight: 700;
+    text-underline-offset: 0.2em;
   }
 
   button,

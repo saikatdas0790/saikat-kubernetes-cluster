@@ -30,5 +30,10 @@
 	},
 	"allowScripts": {
 		"fsevents": false
+	},
+	"dependencies": {
+		"@simplewebauthn/browser": "^14.0.0",
+		"@xstate/svelte": "^5.0.1",
+		"xstate": "^5.33.4"
 	}
 }

@@ -1,12 +1,7 @@
+import { createActor } from 'xstate';
 import { describe, expect, test } from 'vitest';
 import type { Counter } from './counter.js';
-import {
-  canIncrementCounter,
-  counterForState,
-  initialCounterState,
-  stateForServerSnapshot,
-  transitionCounter
-} from './CounterMachine.js';
+import { counterMachine } from './CounterMachine.js';
 
 const firstCounter: Counter = {
   count: 7,
@@ -19,109 +14,153 @@ const secondCounter: Counter = {
   requestPod: 'request-pod-b'
 };
 
-describe('counter state machine', () => {
-  test('derives the first paint from the server snapshot', () => {
-    expect(stateForServerSnapshot(firstCounter, null)).toEqual({
-      status: 'ready',
-      counter: firstCounter
-    });
-    expect(stateForServerSnapshot(null, 'Counter API returned HTTP 503')).toEqual({
-      status: 'failed',
-      counter: null,
-      errorMessage: 'Counter API returned HTTP 503'
-    });
-    expect(stateForServerSnapshot(null, null)).toBe(initialCounterState);
-  });
+function startCounter() {
+  return createActor(counterMachine, {
+    input: { counter: null, errorMessage: null }
+  }).start();
+}
 
-  test('starts initializing and accepts only the mount event', () => {
-    expect(initialCounterState).toEqual({ status: 'initializing' });
-    expect(
-      transitionCounter(initialCounterState, { type: 'increment.requested' })
-    ).toBe(initialCounterState);
+describe('counter machine', () => {
+  test('starts initializing and ignores increment requests before mounting', () => {
+    const actor = startCounter();
+    expect(actor.getSnapshot().value).toBe('initializing');
+    expect(actor.getSnapshot().context).toEqual({ counter: null, errorMessage: null });
+
+    actor.send({ type: 'increment.requested' });
+
+    expect(actor.getSnapshot().value).toBe('initializing');
+    actor.stop();
   });
 
   test('mounts into ready with the server-provided counter', () => {
-    const ready = transitionCounter(initialCounterState, {
+    const actor = startCounter();
+    actor.send({
       type: 'component.mounted',
       counter: firstCounter,
       errorMessage: null
     });
-    expect(ready).toEqual({ status: 'ready', counter: firstCounter });
-    expect(counterForState(ready)).toEqual(firstCounter);
-    expect(canIncrementCounter(ready)).toBe(true);
+
+    expect(actor.getSnapshot().value).toBe('ready');
+    expect(actor.getSnapshot().context).toEqual({
+      counter: firstCounter,
+      errorMessage: null
+    });
+    actor.stop();
   });
 
   test('mounts into failed when the initial load failed', () => {
-    const failed = transitionCounter(initialCounterState, {
+    const actor = startCounter();
+    actor.send({
       type: 'component.mounted',
       counter: null,
       errorMessage: 'Counter API returned HTTP 503: unavailable'
     });
-    expect(failed).toEqual({
-      status: 'failed',
+
+    expect(actor.getSnapshot().value).toBe('failed');
+    expect(actor.getSnapshot().context).toEqual({
       counter: null,
       errorMessage: 'Counter API returned HTTP 503: unavailable'
     });
-    expect(counterForState(failed)).toBeNull();
-    expect(canIncrementCounter(failed)).toBe(false);
-    expect(transitionCounter(failed, { type: 'increment.requested' })).toBe(failed);
+
+    actor.send({ type: 'increment.requested' });
+    expect(actor.getSnapshot().value).toBe('failed');
+    actor.stop();
+  });
+
+  test('starts from server-provided input for the first paint', () => {
+    const readyActor = createActor(counterMachine, {
+      input: { counter: firstCounter, errorMessage: null }
+    }).start();
+    expect(readyActor.getSnapshot().value).toBe('ready');
+    expect(readyActor.getSnapshot().context.counter).toEqual(firstCounter);
+    readyActor.stop();
+
+    const failedActor = createActor(counterMachine, {
+      input: { counter: null, errorMessage: 'Counter API returned HTTP 503' }
+    }).start();
+    expect(failedActor.getSnapshot().value).toBe('failed');
+    expect(failedActor.getSnapshot().context.errorMessage).toBe(
+      'Counter API returned HTTP 503'
+    );
+    failedActor.stop();
+  });
+
+  test('mounts into failed when neither a counter nor an error is available', () => {
+    const actor = startCounter();
+    actor.send({ type: 'component.mounted', counter: null, errorMessage: null });
+
+    expect(actor.getSnapshot().value).toBe('failed');
+    expect(actor.getSnapshot().context).toEqual({
+      counter: null,
+      errorMessage: 'The counter is unavailable.'
+    });
+    actor.stop();
+  });
+
+  test('increments and accepts the returned counter', () => {
+    const actor = startCounter();
+    actor.send({
+      type: 'component.mounted',
+      counter: firstCounter,
+      errorMessage: null
+    });
+    actor.send({ type: 'increment.requested' });
+    expect(actor.getSnapshot().value).toBe('incrementing');
+
+    actor.send({ type: 'increment.succeeded', counter: secondCounter });
+
+    expect(actor.getSnapshot().value).toBe('ready');
+    expect(actor.getSnapshot().context).toEqual({
+      counter: secondCounter,
+      errorMessage: null
+    });
+    actor.stop();
   });
 
   test('preserves the last counter when an increment fails and can retry', () => {
-    const ready = transitionCounter(initialCounterState, {
+    const actor = startCounter();
+    actor.send({
       type: 'component.mounted',
       counter: firstCounter,
       errorMessage: null
     });
-    const incrementing = transitionCounter(ready, { type: 'increment.requested' });
-    expect(incrementing).toEqual({ status: 'incrementing', counter: firstCounter });
-    expect(canIncrementCounter(incrementing)).toBe(false);
-
-    const failed = transitionCounter(incrementing, {
+    actor.send({ type: 'increment.requested' });
+    actor.send({
       type: 'increment.failed',
       errorMessage: 'Counter API returned HTTP 502: bad gateway'
     });
-    expect(failed).toEqual({
-      status: 'failed',
+
+    expect(actor.getSnapshot().value).toBe('failed');
+    expect(actor.getSnapshot().context).toEqual({
       counter: firstCounter,
       errorMessage: 'Counter API returned HTTP 502: bad gateway'
     });
-    expect(counterForState(failed)).toEqual(firstCounter);
-    expect(canIncrementCounter(failed)).toBe(true);
-    expect(transitionCounter(failed, { type: 'increment.requested' })).toEqual({
-      status: 'incrementing',
-      counter: firstCounter
-    });
+
+    actor.send({ type: 'increment.requested' });
+    expect(actor.getSnapshot().value).toBe('incrementing');
+    expect(actor.getSnapshot().context.errorMessage).toBeNull();
+    actor.stop();
   });
 
-  test('accepts a successful increment and ignores duplicate responses', () => {
-    const ready = transitionCounter(initialCounterState, {
+  test('ignores duplicate responses and mount events after initialization', () => {
+    const actor = startCounter();
+    actor.send({
       type: 'component.mounted',
       counter: firstCounter,
       errorMessage: null
     });
-    const incrementing = transitionCounter(ready, { type: 'increment.requested' });
-    const updated = transitionCounter(incrementing, {
-      type: 'increment.succeeded',
-      counter: secondCounter
-    });
-    expect(updated).toEqual({ status: 'ready', counter: secondCounter });
-    expect(
-      transitionCounter(updated, {
-        type: 'increment.succeeded',
-        counter: { ...secondCounter, count: 9 }
-      })
-    ).toBe(updated);
-    expect(transitionCounter(updated, { type: 'component.mounted', counter: firstCounter, errorMessage: null })).toBe(updated);
-  });
+    actor.send({ type: 'increment.requested' });
+    actor.send({ type: 'increment.succeeded', counter: secondCounter });
+    const readySnapshot = actor.getSnapshot();
 
-  test('does not mutate the prior state or counter', () => {
-    const ready = Object.freeze({
-      status: 'ready' as const,
-      counter: Object.freeze({ ...firstCounter })
+    actor.send({ type: 'increment.succeeded', counter: { ...secondCounter, count: 9 } });
+    actor.send({
+      type: 'component.mounted',
+      counter: firstCounter,
+      errorMessage: null
     });
-    const incrementing = transitionCounter(ready, { type: 'increment.requested' });
-    expect(ready).toEqual({ status: 'ready', counter: firstCounter });
-    expect(incrementing).not.toBe(ready);
+
+    expect(actor.getSnapshot()).toBe(readySnapshot);
+    actor.stop();
   });
 });

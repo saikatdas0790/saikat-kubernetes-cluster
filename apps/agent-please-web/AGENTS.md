@@ -8,13 +8,22 @@ The UI reads and increments the existing workerd counter. The browser never call
 
 `AGENT_PLEASE_COUNTER_API_URL` defaults to `https://durable-objects.agentp.lease/counter` for local use. The production Deployment overrides it with the in-cluster workerd Service so the UI does not hairpin through public DNS and the Gateway. The API returns `count`, `objectPod`, and `requestPod`; `counter.ts` validates the contract and surfaces upstream HTTP status and response bodies. `/healthz` is the container health endpoint and does not depend on the worker.
 
-The counter lifecycle is a pure discriminated-union state machine in `CounterMachine.ts`. `CounterScreen.svelte` is the only screen and exports its typed offline fixture for `/previews`, which is available in development only. The form remains usable without JavaScript; hydration adds the enhanced state transitions.
+All stateful UI logic uses XState with `@xstate/svelte`. The counter lifecycle is `counterMachine` in `CounterMachine.ts`; the passkey login lifecycle is `passkeyLoginMachine` in `PasskeyLoginMachine.ts`. `CounterScreen.svelte` and `PasskeyLoginScreen.svelte` export typed offline fixtures for `/previews`, which is available in development only. The counter form remains usable without JavaScript; hydration adds the enhanced state transitions.
+
+## Passkey frontend
+
+`/login` uses `@simplewebauthn/browser` and the XState login machine. The backend is intentionally not implemented yet. The frontend contract is:
+
+- `POST /api/auth/passkey/login/options` returns `PublicKeyCredentialRequestOptionsJSON`.
+- `POST /api/auth/passkey/login/verify` accepts `AuthenticationResponseJSON` and returns `{ verified: true, user: { id, name, displayName } }`.
+
+The browser calls these same-origin endpoints and surfaces their HTTP status and response bodies verbatim. It never treats a WebAuthn assertion as a verified login; only a successful verify response enters the authenticated state.
 
 ## Build and runtime
 
 From this directory: `npm ci`, `npm run check`, `npm test`, `npm run build`.
 From the repository root: `mise run agent-please-web-checks`, `mise run agent-please-web-run`, `mise run agent-please-web-image`, and `mise run agent-please-web-validate`.
 
-`npm run test:browser` builds first through its task and runs Playwright against a local mock counter, so it never mutates the production counter. Set `PLAYWRIGHT_BASE_URL` only when intentionally testing an existing server. Production runs `node build` with `HOST`, `PORT`, `ORIGIN`, and `AGENT_PLEASE_COUNTER_API_URL`.
+`npm run test:browser` builds first through its task and runs Playwright against a local mock counter, so it never mutates the production counter. The passkey suite covers both the mocked browser API flow and a real Chromium virtual-authenticator WebAuthn ceremony. Set `PLAYWRIGHT_BASE_URL` only when intentionally testing an existing server. Production runs `node build` with `HOST`, `PORT`, `ORIGIN`, and `AGENT_PLEASE_COUNTER_API_URL`.
 
 The production namespace has no Pod Security enforcement because Shipwright's BuildKit pods need unconfined AppArmor and seccomp profiles. The application container itself remains restricted-compatible.

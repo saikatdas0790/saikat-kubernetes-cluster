@@ -289,6 +289,8 @@ In scope (non-exhaustive):
 
 The reference model is **XState** (https://stately.ai/docs — read the docs, not this summary, before designing a machine); we **port the model, not the library**.
 
+**JavaScript and TypeScript use XState itself (Hard Preference).** For any JS/TS we write, model all state with XState and use the official framework binding (`@xstate/svelte` for Svelte). Do not hand-roll reducer/state-machine types, boolean state bags, or ad hoc orchestration. Use the current XState APIs (`setup`, `createMachine`, `assign`, invoked actors) and keep I/O in thin actor wrappers. Stateless transformations remain pure functions. Apply this to all new code and migrate an existing hand-rolled machine when its file is touched.
+
 **Why:** state bugs come from invalid states being *representable* — a boolean pair that should never be `(true, true)`, a phase enum plus three optionals that must agree, a "deleted" flag on an entity that is also still listed. An FSM makes illegal states unrepresentable and illegal transitions explicit, so the bug cannot be *written* rather than merely not-yet-observed. (Concrete precedent: the deleted-bot resurrection — a profile row, an id list, and an existence marker that could all disagree, with no single owner of the invariant.)
 
 **Do not model a machine where there is genuinely no state change.** A pure function, a stateless transformation, or a value with one mode is not a state machine — wrapping it in one is ceremony. The rule is "anything *stateful* is a machine", not "everything is a machine".

@@ -10,7 +10,7 @@ Application code lives in `apps/<application>/`. Its cluster deployment declarat
 | `my-website` | `saikat.dev` |
 | [`workerd-hello-typescript`](workerd-hello-typescript/) | `objects.do-it-p.lease/` and `/counter` |
 
-The website uses SvelteKit, TypeScript, and XState. Its dependency manifest and lockfile live with the application. Tools, tasks, local configuration, secrets, and daemons remain centralized at the repository root; follow the root onboarding conventions rather than adding per-application tooling configuration.
+The website and Agent Please web use SvelteKit, TypeScript, and XState. All stateful JS/TS logic uses XState with the official framework binding, not hand-rolled state machines. Dependency manifests and lockfiles live with each application. Tools, tasks, local configuration, secrets, and daemons remain centralized at the repository root; follow the root onboarding conventions rather than adding per-application tooling configuration.
 
 ## External Ownership
 
