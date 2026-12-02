@@ -5,12 +5,12 @@
       "Effect": "Allow",
       "Action": ["s3:ListBucket"],
       "Resource": ["arn:aws:s3:::workerd"],
-      "Condition": {"StringLike": {"s3:prefix": ["hello/typescript/*", "hello/rust/*"]}}
+      "Condition": {"StringLike": {"s3:prefix": ["hello/typescript/*"]}}
     },
     {
       "Effect": "Allow",
       "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
-      "Resource": ["arn:aws:s3:::workerd/hello/typescript/*", "arn:aws:s3:::workerd/hello/rust/*"]
+      "Resource": ["arn:aws:s3:::workerd/hello/typescript/*"]
     }
   ]
 }

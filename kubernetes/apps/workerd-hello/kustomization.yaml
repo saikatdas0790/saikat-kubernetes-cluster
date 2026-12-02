@@ -3,7 +3,6 @@ kind: Kustomization
 namespace: workerd-hello
 resources:
   - workload.yaml
-  - rust-workload.yaml
   - credentials.sops.yaml
   - reference-grant.yaml
 configMapGenerator:
@@ -11,8 +10,3 @@ configMapGenerator:
     files:
       - wrangler.json
       - worker.js=dist/worker.js
-  - name: workerd-hello-rust-project
-    files:
-      - wrangler.json=rust-bundle/wrangler.json
-      - index.js=rust-bundle/index.js
-      - index_bg.wasm=rust-bundle/index_bg.wasm

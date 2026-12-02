@@ -1,7 +1,7 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: workerd-hello-access-v3
+  name: workerd-hello-access-v4
   namespace: rustfs
 spec:
   backoffLimit: 6
@@ -42,13 +42,11 @@ spec:
               printf '{"secretKey":"%s","status":"enabled"}' "$WORKERD_SECRET_KEY" |
                 s3_admin_request --request PUT --data-binary @- "$admin_url/add-user?accessKey=$access_key"
               s3_admin_request --request PUT "$admin_url/set-user-or-group-policy?policyName=$access_key&userOrGroup=$access_key&isGroup=false"
-              for deployment in typescript rust; do
-                printf 'Verifying workerd can list the %s prefix\n' "$deployment"
-                curl --fail-with-body --show-error --connect-timeout 10 --max-time 30 \
-                  --aws-sigv4 aws:amz:us-east-1:s3 --variable '%WORKERD_SECRET_KEY' \
-                  --expand-user 'workerd-hello:{{WORKERD_SECRET_KEY}}' \
-                  "$service_url/workerd?list-type=2&prefix=hello%2F$deployment%2F"
-              done
+              printf 'Verifying workerd can list the TypeScript prefix\n'
+              curl --fail-with-body --show-error --connect-timeout 10 --max-time 30 \
+                --aws-sigv4 aws:amz:us-east-1:s3 --variable '%WORKERD_SECRET_KEY' \
+                --expand-user 'workerd-hello:{{WORKERD_SECRET_KEY}}' \
+                "$service_url/workerd?list-type=2&prefix=hello%2Ftypescript%2F"
           envFrom:
             - secretRef:
                 name: rustfs-credentials

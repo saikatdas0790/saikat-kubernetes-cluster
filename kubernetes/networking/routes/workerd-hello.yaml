@@ -27,14 +27,6 @@ spec:
       sectionName: https-agentp-lease-durable-objects
   hostnames: [objects.do-it-p.lease, durable-objects.agentp.lease]
   rules:
-    - matches:
-        - path:
-            type: Exact
-            value: /rust/counter
-      backendRefs:
-        - name: workerd-hello-rust
-          namespace: workerd-hello
-          port: 80
     - backendRefs:
         - name: workerd-hello
           namespace: workerd-hello
