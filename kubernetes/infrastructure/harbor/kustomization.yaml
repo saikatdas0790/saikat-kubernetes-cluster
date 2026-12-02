@@ -10,6 +10,7 @@ resources:
   - helmrepository.yaml
   - helmrelease.yaml
   - harbor-admin-secret.sops.yaml
+  - harbor-project-agent-please-web.yaml
   - oidc-values.sops.yaml
   - operator-administrator.yaml
   # The `harbor` application role and its password. This is the only credential Harbor

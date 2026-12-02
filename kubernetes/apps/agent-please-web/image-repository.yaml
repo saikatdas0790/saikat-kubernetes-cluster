@@ -1,0 +1,10 @@
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: agent-please-web
+  namespace: flux-system
+spec:
+  image: harbor.saikat.dev/agent-please-web/agent-please-web
+  interval: 1m
+  secretRef:
+    name: agent-please-web-harbor-scan-secret

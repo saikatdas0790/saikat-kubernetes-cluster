@@ -1,0 +1,16 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - deployment.yaml
+  - service.yaml
+  - reference-grant.yaml
+  - build-reference-grant.yaml
+  - harbor-pull-secret.sops.yaml
+  - harbor-scan-secret.sops.yaml
+  - github-webhook-secret.sops.yaml
+  - build.yaml
+  - image-repository.yaml
+  - image-policy.yaml
+  - image-update-automation.yaml
+  - tekton-trigger.yaml
