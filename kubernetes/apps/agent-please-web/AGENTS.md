@@ -6,6 +6,8 @@ The Deployment calls the workerd counter through its in-cluster Service. The bro
 
 The Harbor project is ensured by the GitOps Job in `kubernetes/infrastructure/harbor/`; this application depends on `infrastructure-harbor` so the project exists before the first build. Image tags are timestamp-prefixed and written back by Flux image automation.
 
+Image push, pull, and scan Secrets use the Harbor admin credential. Project-scoped robot accounts cannot push a new project's first image.
+
 The namespace intentionally has no Pod Security enforcement because Shipwright's rootless BuildKit pods require unconfined AppArmor and seccomp profiles, which both `baseline` and `restricted` reject. The application Deployment itself remains restricted-compatible.
 
 The Gateway listeners request their certificates through the existing cert-manager Gateway integration. The build hostname has an explicit DNSEndpoint because its DNS-01 challenge would otherwise suppress wildcard A synthesis.
