@@ -1,0 +1,150 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agent-please-durable-object
+  annotations:
+    secret.reloader.stakater.com/reload: "agent-please-durable-object-config,agent-please-durable-object-credentials"
+spec:
+  replicas: 3
+  minReadySeconds: 10
+  strategy:
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: agent-please-durable-object
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: agent-please-durable-object
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 40
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: agent-please-durable-object
+      containers:
+        - name: workerd
+          image: docker.io/cloudflare/workerd:1.20261129.1
+          args: [--experimental, '--cluster-addr=$(POD_IP):7000', --data-dir=/data]
+          ports:
+            - name: http
+              containerPort: 8787
+            - name: cluster
+              containerPort: 7000
+          env:
+            - name: POD_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+            - name: WORKERD_CLUSTER_KEY_FILE
+              value: /etc/workerd/key
+            - name: WORKERD_CLUSTER_BUCKET
+              value: s3://workerd/agent-please/durable-object
+            - name: AWS_ENDPOINT_URL
+              value: http://rustfs-svc.rustfs.svc.cluster.local:9000
+            - name: AWS_ACCESS_KEY_ID
+              value: workerd-agent-please
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: agent-please-durable-object-credentials
+                  key: secret-key
+            - name: WORKERD_SHUTDOWN_DELAY_MS
+              value: '20000'
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: cluster
+            periodSeconds: 2
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: worker
+              mountPath: /app/dist/worker.js
+              subPath: worker.js
+              readOnly: true
+            - name: config
+              mountPath: /app/wrangler.json
+              subPath: wrangler.json
+              readOnly: true
+            - name: cluster-key
+              mountPath: /etc/workerd
+              readOnly: true
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: worker
+          configMap:
+            name: agent-please-durable-object-project
+        - name: config
+          secret:
+            secretName: agent-please-durable-object-config
+        - name: cluster-key
+          secret:
+            secretName: agent-please-durable-object-credentials
+            items:
+              - key: cluster-key
+                path: key
+        - name: data
+          emptyDir: {}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: agent-please-durable-object
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: agent-please-durable-object
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: agent-please-durable-object
+spec:
+  selector:
+    app.kubernetes.io/name: agent-please-durable-object
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: agent-please-durable-object
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: agent-please-durable-object
+  policyTypes: [Ingress]
+  ingress:
+    - ports:
+        - port: 8787
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: agent-please-durable-object
+      ports:
+        - port: 7000

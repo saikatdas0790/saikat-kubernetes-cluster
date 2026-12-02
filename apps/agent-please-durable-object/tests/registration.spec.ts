@@ -1,4 +1,7 @@
-import type { PublicKeyCredentialCreationOptionsJSON } from '@simplewebauthn/server';
+import type {
+  PublicKeyCredentialCreationOptionsJSON,
+  PublicKeyCredentialRequestOptionsJSON
+} from '@simplewebauthn/server';
 import { expect, test } from '@playwright/test';
 
 test('a passkey registration completes through the transition endpoint', async ({
@@ -128,4 +131,153 @@ test('a passkey registration completes through the transition endpoint', async (
   });
   expect(replay.status()).toBe(200);
   expect(await replay.json()).toEqual(verification.body);
+
+  const loginOptions = await page.evaluate(async () => {
+    const response = await fetch('/user/anonymous/transition', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ type: 'login.options.requested', payload: {} })
+    });
+    const body = (await response.json()) as {
+      payload: { options: PublicKeyCredentialRequestOptionsJSON };
+    };
+    return body.payload.options;
+  });
+
+  const assertion = await page.evaluate(async (options) => {
+    const decodeBase64Url = (value: string) => {
+      const base64 = value.replaceAll('-', '+').replaceAll('_', '/');
+      const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, '=');
+      return Uint8Array.from(atob(padded), (character) => character.charCodeAt(0));
+    };
+    const encodeBase64Url = (buffer: ArrayBuffer) => {
+      let binary = '';
+      for (const byte of new Uint8Array(buffer)) binary += String.fromCharCode(byte);
+      return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+    };
+
+    const publicKey: PublicKeyCredentialRequestOptions = {
+      challenge: decodeBase64Url(options.challenge),
+      rpId: options.rpId,
+      timeout: options.timeout,
+      userVerification: options.userVerification,
+      allowCredentials: options.allowCredentials?.map((descriptor) => ({
+        id: decodeBase64Url(descriptor.id),
+        type: 'public-key' as const,
+        transports: descriptor.transports as AuthenticatorTransport[] | undefined
+      }))
+    };
+    const credential = await navigator.credentials.get({ publicKey });
+    if (!credential) throw new Error('The virtual authenticator did not return a passkey.');
+    const passkey = credential as PublicKeyCredential;
+    const response = passkey.response as AuthenticatorAssertionResponse;
+    return {
+      id: passkey.id,
+      rawId: encodeBase64Url(passkey.rawId),
+      type: passkey.type,
+      authenticatorAttachment: passkey.authenticatorAttachment ?? undefined,
+      clientExtensionResults: passkey.getClientExtensionResults(),
+      response: {
+        clientDataJSON: encodeBase64Url(response.clientDataJSON),
+        authenticatorData: encodeBase64Url(response.authenticatorData),
+        signature: encodeBase64Url(response.signature),
+        userHandle: response.userHandle
+          ? encodeBase64Url(response.userHandle)
+          : undefined
+      }
+    };
+  }, loginOptions);
+
+  if (!assertion.response.userHandle) {
+    throw new Error('The passkey assertion did not include a user handle.');
+  }
+  const assertedUserId = Buffer.from(assertion.response.userHandle, 'base64url').toString(
+    'utf8'
+  );
+
+  const login = await page.evaluate(
+    async ({ credential, userId }) => {
+      const response = await fetch(`/user/${userId}/transition`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          type: 'login.submitted',
+          payload: { credential }
+        })
+      });
+      const body = (await response.json()) as {
+        type: string;
+        payload: { user: { id: string; name: string; displayName: string } };
+      };
+      return { status: response.status, body };
+    },
+    { credential: assertion, userId: assertedUserId }
+  );
+
+  expect(login.status).toBe(200);
+  expect(login.body.type).toBe('login.completed');
+  expect(login.body.payload.user).toMatchObject({
+    name: 'ada@example.com',
+    displayName: 'Ada Lovelace'
+  });
+
+  const counterRead = await page.evaluate(async () => {
+    const response = await fetch('/user/anonymous/transition', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ type: 'counter.read', payload: {} })
+    });
+    return response.json();
+  });
+  expect(counterRead).toMatchObject({
+    type: 'counter.read',
+    payload: { counter: 0 }
+  });
+
+  const counterIncrement = await page.evaluate(async () => {
+    const response = await fetch('/user/anonymous/transition', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ type: 'counter.increment', payload: {} })
+    });
+    return response.json();
+  });
+  expect(counterIncrement).toMatchObject({
+    type: 'counter.incremented',
+    payload: { counter: 1 }
+  });
+
+  const counterReadAgain = await page.evaluate(async () => {
+    const response = await fetch('/user/anonymous/transition', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ type: 'counter.read', payload: {} })
+    });
+    return response.json();
+  });
+  expect(counterReadAgain).toMatchObject({
+    type: 'counter.read',
+    payload: { counter: 1 }
+  });
+
+  const logout = await page.evaluate(async () => {
+    const response = await fetch('/user/anonymous/transition', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ type: 'session.ended', payload: {} })
+    });
+    return response.json();
+  });
+  expect(logout).toMatchObject({ type: 'session.ended' });
+
+  const afterLogout = await page.evaluate(async () => {
+    const response = await fetch('/user/anonymous/transition', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ type: 'counter.read', payload: {} })
+    });
+    return { status: response.status, body: await response.json() };
+  });
+  expect(afterLogout.status).toBe(401);
+  expect(afterLogout.body).toMatchObject({ type: 'session.invalid' });
 });

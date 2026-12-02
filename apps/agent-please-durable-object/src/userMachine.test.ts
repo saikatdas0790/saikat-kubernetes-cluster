@@ -8,6 +8,7 @@ import type {
   PasskeyUser,
   RegistrationCommand,
   RegistrationResult,
+  UserResult,
   VerifiedRegistration
 } from './types.js';
 import { userMachine } from './userMachine.js';
@@ -19,6 +20,7 @@ const user: PasskeyUser = {
 };
 
 const command: RegistrationCommand = {
+  type: 'registration.verify',
   commandId: 'registration:ceremony-id',
   userId: user.id,
   userName: user.name,
@@ -58,14 +60,14 @@ function startTestActor(
   return createActor(
     userMachine.provide({
       actors: {
-        initializeStorage: fromPromise(async () => {}),
+        initializeStorage: fromPromise(async () => { }),
         verifyRegistration: fromPromise(async () => {
           if (overrides.verificationError) throw overrides.verificationError;
           return verification;
         }),
         persistRegistration: fromPromise(async () => {
           if (overrides.persistenceError) throw overrides.persistenceError;
-          return overrides.persistenceResult ?? { ok: true, user };
+          return overrides.persistenceResult ?? { ok: true, kind: 'registration', user };
         })
       }
     }),
@@ -84,15 +86,13 @@ describe('user machine', () => {
 
   test('verifies and persists a registration', async () => {
     const actor = startTestActor({} as DurableObjectStorage);
-    const completed = new Promise<Extract<RegistrationResult, { ok: true }>>(
-      (resolve) => {
-        actor.on('registration.completed', (event) => resolve(event.result));
-      }
-    );
+    const completed = new Promise<UserResult>((resolve) => {
+      actor.on('command.completed', (event) => resolve(event.result));
+    });
 
-    actor.send({ type: 'registration.requested', command });
+    actor.send(command);
 
-    expect(await completed).toEqual({ ok: true, user });
+    expect(await completed).toEqual({ ok: true, kind: 'registration', user });
     await waitFor(actor, (snapshot) => snapshot.matches('idle'));
     actor.stop();
   });
@@ -100,16 +100,16 @@ describe('user machine', () => {
   test('queues commands received while another command is in flight', async () => {
     const actor = startTestActor({} as DurableObjectStorage);
     const completedCommands: string[] = [];
-    actor.on('registration.completed', (event) => {
+    actor.on('command.completed', (event) => {
       completedCommands.push(event.commandId);
     });
-    const secondCommand = {
+    const secondCommand: RegistrationCommand = {
       ...command,
       commandId: 'registration:second-ceremony-id'
     };
 
-    actor.send({ type: 'registration.requested', command });
-    actor.send({ type: 'registration.requested', command: secondCommand });
+    actor.send(command);
+    actor.send(secondCommand);
 
     await waitFor(
       actor,
@@ -126,13 +126,11 @@ describe('user machine', () => {
     const actor = startTestActor({} as DurableObjectStorage, {
       verificationError: new Error('bad attestation')
     });
-    const failed = new Promise<Extract<RegistrationResult, { ok: false }>>(
-      (resolve) => {
-        actor.on('registration.failed', (event) => resolve(event.result));
-      }
-    );
+    const failed = new Promise<UserResult>((resolve) => {
+      actor.on('command.failed', (event) => resolve(event.result));
+    });
 
-    actor.send({ type: 'registration.requested', command });
+    actor.send(command);
 
     const result = await failed;
     expect(result.ok).toBe(false);
@@ -147,13 +145,11 @@ describe('user machine', () => {
     const actor = startTestActor({} as DurableObjectStorage, {
       persistenceError: new Error('disk full')
     });
-    const failed = new Promise<Extract<RegistrationResult, { ok: false }>>(
-      (resolve) => {
-        actor.on('registration.failed', (event) => resolve(event.result));
-      }
-    );
+    const failed = new Promise<UserResult>((resolve) => {
+      actor.on('command.failed', (event) => resolve(event.result));
+    });
 
-    actor.send({ type: 'registration.requested', command });
+    actor.send(command);
 
     const result = await failed;
     expect(result.ok).toBe(false);
@@ -176,22 +172,18 @@ describe('user machine', () => {
         { input: { storage: state.storage } }
       ).start();
 
-      const firstCompletion = new Promise<Extract<RegistrationResult, { ok: true }>>(
-        (resolve) => {
-          actor.on('registration.completed', (event) => resolve(event.result));
-        }
-      );
-      actor.send({ type: 'registration.requested', command });
-      expect(await firstCompletion).toEqual({ ok: true, user });
+      const firstCompletion = new Promise<UserResult>((resolve) => {
+        actor.on('command.completed', (event) => resolve(event.result));
+      });
+      actor.send(command);
+      expect(await firstCompletion).toEqual({ ok: true, kind: 'registration', user });
       await waitFor(actor, (snapshot) => snapshot.matches('idle'));
 
-      const secondCompletion = new Promise<Extract<RegistrationResult, { ok: true }>>(
-        (resolve) => {
-          actor.on('registration.completed', (event) => resolve(event.result));
-        }
-      );
-      actor.send({ type: 'registration.requested', command });
-      expect(await secondCompletion).toEqual({ ok: true, user });
+      const secondCompletion = new Promise<UserResult>((resolve) => {
+        actor.on('command.completed', (event) => resolve(event.result));
+      });
+      actor.send(command);
+      expect(await secondCompletion).toEqual({ ok: true, kind: 'registration', user });
       await waitFor(actor, (snapshot) => snapshot.matches('idle'));
 
       const profile = state.storage.sql
@@ -244,6 +236,107 @@ describe('user machine', () => {
           .exec<{ count: number }>('SELECT COUNT(*) AS count FROM passkeys')
           .one().count
       ).toBe(1);
+      actor.stop();
+    });
+  });
+
+  test('creates a session and reads, increments, and revokes it', async () => {
+    const stub = env.USER.getByName('user-id');
+    await runInDurableObject(stub, async (_instance: User, state) => {
+      const actor = createActor(
+        userMachine.provide({
+          actors: {
+            verifyRegistration: fromPromise(async () => verification),
+            verifyLogin: fromPromise(async () => ({
+              credentialId: verification.credentialId,
+              newCounter: 1
+            }))
+          }
+        }),
+        { input: { storage: state.storage } }
+      ).start();
+      const completions: UserResult[] = [];
+      actor.on('command.completed', (event) => {
+        completions.push(event.result);
+      });
+
+      actor.send(command);
+      await waitFor(
+        actor,
+        (snapshot) => snapshot.matches('idle') && completions.length === 1
+      );
+
+      actor.send({
+        type: 'login.verify',
+        commandId: 'login:ceremony-id',
+        userId: user.id,
+        challenge: 'challenge',
+        expectedOrigin: 'https://agentp.lease',
+        expectedRpId: 'agentp.lease',
+        credential: {
+          id: 'credential-id',
+          rawId: 'credential-id',
+          type: 'public-key',
+          response: {
+            clientDataJSON: 'client-data',
+            authenticatorData: 'authenticator-data',
+            signature: 'signature',
+            userHandle: 'user-handle'
+          },
+          clientExtensionResults: {}
+        }
+      });
+      await waitFor(
+        actor,
+        (snapshot) => snapshot.matches('idle') && completions.length === 2
+      );
+
+      const loginResult = completions[1];
+      expect(loginResult).toMatchObject({ ok: true, kind: 'login', user });
+      if (!loginResult.ok || loginResult.kind !== 'login') {
+        throw new Error('Expected a successful login result.');
+      }
+
+      actor.send({
+        type: 'counter.read',
+        commandId: 'counter:read:1',
+        userId: user.id,
+        sessionId: loginResult.sessionId
+      });
+      await waitFor(
+        actor,
+        (snapshot) => snapshot.matches('idle') && completions.length === 3
+      );
+      expect(completions[2]).toMatchObject({ ok: true, kind: 'counter', counter: 0 });
+
+      actor.send({
+        type: 'counter.increment',
+        commandId: 'counter:increment:1',
+        userId: user.id,
+        sessionId: loginResult.sessionId
+      });
+      await waitFor(
+        actor,
+        (snapshot) => snapshot.matches('idle') && completions.length === 4
+      );
+      expect(completions[3]).toMatchObject({ ok: true, kind: 'counter', counter: 1 });
+
+      actor.send({
+        type: 'session.revoke',
+        commandId: 'session:revoke:1',
+        userId: user.id,
+        sessionId: loginResult.sessionId
+      });
+      await waitFor(
+        actor,
+        (snapshot) => snapshot.matches('idle') && completions.length === 5
+      );
+      expect(completions[4]).toMatchObject({ ok: true, kind: 'session' });
+      expect(
+        state.storage.sql
+          .exec<{ count: number }>('SELECT COUNT(*) AS count FROM sessions')
+          .one().count
+      ).toBe(0);
       actor.stop();
     });
   });

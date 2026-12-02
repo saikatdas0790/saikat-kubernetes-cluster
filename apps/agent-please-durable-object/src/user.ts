@@ -1,8 +1,8 @@
 import { DurableObject } from 'cloudflare:workers';
 import { createActor, waitFor, type Actor } from 'xstate';
 import type {
-  RegistrationCommand,
-  RegistrationResult,
+  UserCommand,
+  UserResult,
   WorkerEnvironment
 } from './types.js';
 import { userMachine } from './userMachine.js';
@@ -17,9 +17,9 @@ export class User extends DurableObject<WorkerEnvironment> {
     }).start();
   }
 
-  async transition(command: RegistrationCommand): Promise<RegistrationResult> {
+  async transition(command: UserCommand): Promise<UserResult> {
     const startingSequence = this.actor.getSnapshot().context.completionSequence;
-    this.actor.send({ type: 'registration.requested', command });
+    this.actor.send(command);
     const snapshot = await waitFor(
       this.actor,
       (current) =>

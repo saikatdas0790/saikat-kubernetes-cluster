@@ -3,6 +3,12 @@ description = "Install locked Agent Please Durable Object dependencies"
 dir = "apps/agent-please-durable-object"
 run = "npm ci"
 
+[agent-please-durable-object-build]
+description = "Bundle the Agent Please Durable Object worker for workerd"
+depends = ["agent-please-durable-object-install"]
+dir = "apps/agent-please-durable-object"
+run = "npm run build"
+
 [agent-please-durable-object-check]
 description = "Type-check the Agent Please Durable Object backend"
 depends = ["agent-please-durable-object-install"]
@@ -16,10 +22,10 @@ dir = "apps/agent-please-durable-object"
 run = "npm test"
 
 [agent-please-durable-object-checks]
-description = "Type-check and test the Agent Please Durable Object backend"
+description = "Type-check, test, and bundle the Agent Please Durable Object backend"
 depends = ["agent-please-durable-object-install"]
 dir = "apps/agent-please-durable-object"
-run = "npm run check && npm test"
+run = "npm run check && npm test && npm run build"
 
 [agent-please-durable-object-browser-test]
 description = "Run the Agent Please passkey registration browser test"

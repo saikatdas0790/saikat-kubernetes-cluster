@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build": "esbuild src/worker.ts --bundle --minify --legal-comments=none --format=esm --target=es2024 --platform=neutral --main-fields=module,main --external:cloudflare:workers --outfile=../../kubernetes/apps/agent-please-durable-object/dist/worker.js",
     "check": "tsc --noEmit",
     "dev": "wrangler dev --port 8787",
     "test": "vitest run",
@@ -17,6 +18,7 @@
     "@cloudflare/vitest-plugin": "^1.10.2",
     "@cloudflare/workers-types": "^5.20261201.1",
     "@playwright/test": "^1.65.2",
+    "esbuild": "^0.28.2",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2",
     "wrangler": "^4.170.0"

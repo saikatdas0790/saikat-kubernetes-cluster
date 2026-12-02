@@ -65,6 +65,64 @@ describe('worker transition endpoint', () => {
     expect(cookie).toContain('Max-Age=300');
   });
 
+  test('issues login options with a login challenge cookie', async () => {
+    const response = await postTransition('anonymous', {
+      type: 'login.options.requested',
+      payload: {}
+    });
+
+    expect(response.status).toBe(200);
+    const body = await response.json<{
+      type: string;
+      payload: { options: { challenge: string; rpId?: string } };
+    }>();
+    expect(body.type).toBe('login.options.issued');
+    expect(body.payload.options.challenge.length).toBeGreaterThan(0);
+    expect(body.payload.options.rpId).toBe('localhost');
+    expect(response.headers.get('set-cookie')).toContain('agent_please_login=');
+  });
+
+  test('rejects counter reads without a session', async () => {
+    const response = await postTransition('anonymous', {
+      type: 'counter.read',
+      payload: {}
+    });
+
+    expect(response.status).toBe(401);
+    const body = await response.json<{
+      type: string;
+      payload: { error: { code: string } };
+    }>();
+    expect(body.type).toBe('session.invalid');
+    expect(body.payload.error.code).toBe('session_missing');
+  });
+
+  test('reports a missing login challenge', async () => {
+    const response = await postTransition(crypto.randomUUID(), {
+      type: 'login.submitted',
+      payload: {
+        credential: {
+          id: 'credential-id',
+          rawId: 'credential-id',
+          type: 'public-key',
+          response: {
+            clientDataJSON: 'client-data',
+            authenticatorData: 'authenticator-data',
+            signature: 'signature',
+            userHandle: 'user-handle'
+          },
+          clientExtensionResults: {}
+        }
+      }
+    });
+
+    expect(response.status).toBe(400);
+    const body = await response.json<{
+      payload: { error: { code: string } };
+    }>();
+    expect(body.payload.error.code).toBe('login_challenge_missing');
+  });
+
   test('rejects unknown transition types', async () => {
     const response = await postTransition(crypto.randomUUID(), {
       type: 'unknown',

@@ -11,10 +11,16 @@ resources:
   - loki-bucket.yaml
   - backup-buckets.yaml
   - bucket-encryption.yaml
+  - agent-please-durable-object-access.yaml
+  - agent-please-durable-object-provisioning.sops.yaml
   - workerd-hello-access.yaml
   - workerd-hello-provisioning.sops.yaml
   - route.yaml
 configMapGenerator:
+  - name: agent-please-durable-object-bucket-policy
+    namespace: rustfs
+    files:
+      - policy.json=agent-please-durable-object-policy.json
   - name: workerd-hello-bucket-policy
     namespace: rustfs
     files:

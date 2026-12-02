@@ -49,6 +49,17 @@ spec:
       allowedRoutes:
         namespaces:
           from: Same
+    - name: https-agentp-lease-api
+      port: 443
+      protocol: HTTPS
+      hostname: api.agentp.lease
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: api-agentp-lease-tls
+      allowedRoutes:
+        namespaces:
+          from: Same
     - name: https-agentp-lease-apex
       port: 443
       protocol: HTTPS
