@@ -5,7 +5,7 @@
   import { page } from '$app/state';
   import { onMount, untrack, type Snippet } from 'svelte';
   import type { SnapshotFrom } from 'xstate';
-  import agentPConcept from '#lib/assets/agent-p-concept.svg';
+  import agentPReference from '#lib/assets/agent-p-reference.jpg';
   import brandMark from '#lib/assets/agent-please-mark.svg';
   import { passkeyMachine } from './_components/PasskeyMachine.js';
 
@@ -72,7 +72,7 @@
     aria-labelledby="auth-heading"
     aria-busy={$snapshot.hasTag('busy')}
   >
-    <img class="agent-p-hero" src={agentPConcept} alt="Agent P the panda" />
+    <img class="agent-p-hero" src={agentPReference} alt="Agent P the panda" />
     <div class="brand-lockup">
       <img class="brand-mark" src={brandMark} alt="" />
       <p class="eyebrow">Agent Please</p>
@@ -304,9 +304,10 @@
 
   .agent-p-hero {
     display: block;
-    width: 7.5rem;
-    height: 7.5rem;
+    width: 10rem;
+    height: auto;
     margin: 0 auto 0.75rem;
+    border-radius: 1rem;
   }
 
   .brand-lockup {

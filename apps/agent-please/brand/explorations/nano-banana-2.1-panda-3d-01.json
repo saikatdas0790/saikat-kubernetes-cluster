@@ -1,0 +1,27 @@
+{
+  "batch": "nano-banana-2.1-panda-3d-01",
+  "generatedAt": "2026-12-03T17:45:00+04:00",
+  "provider": "Google Cloud Gemini Platform",
+  "account": "saikat@atmz.ai",
+  "project": "saikat-1-510608",
+  "model": "Nano Banana 2.1",
+  "modelResource": "gemini-nano-banana-2.1",
+  "source": "https://console.cloud.google.com/agent-platform/studio/multimodal?model=gemini-nano-banana-2.1&project=saikat-1-510608&region=global&authuser=2",
+  "prompt": "Generate a full-body character design image of an original chibi panda secret agent named P. Premium 3D animated-feature style, 2.5-head-tall proportions, oversized round head, round black ears, black eye patches shaped like a subtle spy mask, very large glossy eyes with teal irises and bright highlights, natural black-and-white fur, tiny black bow tie, coral pocket square, and one small gold P pin. Relaxed confident stance, warm friendly smile, soft tactile fur, soft studio lighting, warm cream seamless background, centered, clean silhouette, high detail, no text, no logos, no weapons, no existing character likeness.",
+  "assets": [
+    {
+      "path": "agent-p-nano-banana-3d-01.jpg",
+      "width": 1376,
+      "height": 768,
+      "sha256": "e6b1e5f813d75e5a35e25076f7f6b2120ff489f933f5d8a1e2ec671385f6475e"
+    },
+    {
+      "path": "agent-p-nano-banana-3d-02.jpg",
+      "width": 1376,
+      "height": 768,
+      "sha256": "538a3ad6766bf00c41d3901d6891c609a15e3a7170f7d7fceac37f584f6dd606"
+    }
+  ],
+  "approvalStatus": "candidate",
+  "notes": "User reaction was positive. The first render is the provisional app reference; both candidates remain available for the next expression/pose pass."
+}

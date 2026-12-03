@@ -140,8 +140,10 @@ These are brand behaviors, not just visual rules:
 | `apps/agent-please/brand/tokens/agent-please.tokens.json` | Canonical color, typography, spacing, radius, and motion tokens. |
 | `apps/agent-please/brand/logo/agent-please-mark.svg` | Primary P mark for light backgrounds. |
 | `apps/agent-please/brand/logo/agent-please-mark-mono.svg` | Single-color mark for small sizes, engraving, and platform masks. |
-| `apps/agent-please/brand/agent-p/agent-p-concept.svg` | Character concept and proportions. |
+| `apps/agent-please/brand/agent-p/agent-p-concept.svg` | Vector character concept and proportions. |
+| `apps/agent-please/brand/agent-p/agent-p-reference.jpg` | Provisional rendered reference used by the web app. |
 | `apps/agent-please/brand/agent-p/agent-p-expressions.svg` | Expression sheet for animation and UI states. |
+| `apps/agent-please/brand/explorations/` | Generated candidates and their prompt/model provenance. |
 | `apps/agent-please/brand/motion/agent-p-motion.json` | State-to-animation contract shared by all platforms. |
 | `apps/agent-please/brand/prompts/agent-p-generation.json` | Imagen/Veo prompt library and provenance fields for future iterations. |
 
@@ -167,7 +169,8 @@ These are interaction references, not visual targets. Agent P must remain visual
 
 ## Next iterations
 
-- Validate the P silhouette at 16, 24, 48, and 128 px before finalizing the app icon.
-- Produce a turnaround and expression sheet with image generation, then trace/clean the approved design into vector source.
+- Choose the primary reference from the Nano Banana 2.1 candidates in `explorations/` and keep its provenance manifest current.
+- Produce a turnaround and expression sheet from that reference, then trace/clean the approved design into vector source.
+- Validate the panda silhouette at 16, 24, 48, and 128 px before finalizing the app icon.
 - Prototype the `idle`, `working`, `needsApproval`, and `success` states in the web app before native implementation.
 - Test the character with users: "competent", "warm", and "trustworthy" should score higher than "childish", "corporate", or "creepy".
