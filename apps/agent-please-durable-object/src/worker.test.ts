@@ -3,9 +3,10 @@ import type {
   RegistrationResponseJSON
 } from '@simplewebauthn/server';
 import { env, exports } from 'cloudflare:workers';
-import { createActor, waitFor } from 'xstate';
+import { createActor, fromPromise, waitFor } from 'xstate';
 import { describe, expect, test } from 'vitest';
-import { workerMachine } from './workerMachine.js';
+import type { UserResult } from './types.js';
+import { workerMachine, type VerifyRegistrationInput } from './workerMachine.js';
 
 const transitionBaseUrl = 'https://agentp.lease/user';
 
@@ -216,5 +217,74 @@ describe('worker transition endpoint', () => {
     }>();
     expect(body.payload.error.code).toBe('registration_challenge_expired');
     actor.stop();
+  });
+
+  test('registration completion returns a single session cookie header', async () => {
+    const userId = crypto.randomUUID();
+    const optionsResponse = await postTransition(userId, {
+      type: 'registration.options.requested',
+      payload: {}
+    });
+    const cookie = optionsResponse.headers.get('set-cookie')?.split(';')[0] ?? '';
+    const request = new Request(`${transitionBaseUrl}/${userId}/transition`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({ type: 'registration.submitted', payload: { credential } })
+    });
+    const user: { id: string; name: string; displayName: string } = {
+      id: userId,
+      name: `user-${userId}`,
+      displayName: 'Agent Please user'
+    };
+    const actor = createActor(
+      workerMachine.provide({
+        actors: {
+          verifyRegistration: fromPromise<UserResult, VerifyRegistrationInput>(async () => ({
+            ok: true,
+            kind: 'registration',
+            user,
+            sessionId: 'session-id',
+            sessionExpiresAt: Date.now() + 60_000
+          }))
+        }
+      }),
+      { input: { request, environment: env, currentTime: Date.now() } }
+    ).start();
+    const snapshot = await waitFor(actor, (current) => current.status === 'done');
+    if (!snapshot.output) throw new Error('Expected a worker response.');
+
+    const setCookie = snapshot.output.headers.get('set-cookie') ?? '';
+    expect(setCookie).toContain('agent_please_session=');
+    expect(setCookie).not.toContain('agent_please_registration=');
+    actor.stop();
+  });
+
+  test('publishes and validates a pairing rendezvous', async () => {
+    const pairingId = crypto.randomUUID();
+    const pairing = env.PAIRING.getByName(pairingId);
+    const currentTime = Date.now();
+    const published = await pairing.transition({
+      type: 'pairing.publish',
+      commandId: 'pairing:publish:1',
+      pairingId,
+      codeHash: 'expected-code-hash',
+      userId: crypto.randomUUID(),
+      sessionId: 'session-id',
+      createdAt: currentTime,
+      expiresAt: currentTime + 300_000
+    });
+    expect(published).toEqual({ ok: true, kind: 'published' });
+
+    const rejected = await pairing.transition({
+      type: 'pairing.claim',
+      commandId: 'pairing:claim:1',
+      pairingId,
+      codeHash: 'wrong-code-hash',
+      currentTime
+    });
+    expect(rejected).toMatchObject({
+      ok: false,
+      error: { code: 'pairing_not_found' }
+    });
   });
 });

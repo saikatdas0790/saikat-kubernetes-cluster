@@ -8,8 +8,11 @@ import {
 } from '@simplewebauthn/server';
 import { isoBase64URL } from '@simplewebauthn/server/helpers';
 import { assign, fromPromise, setup } from 'xstate';
+import { pairingCodeMachine } from './pairingCodeMachine.js';
 import type {
   LoginChallenge,
+  PairingRegistrationChallenge,
+  PairingResult,
   PasskeyUser,
   RegistrationChallenge,
   SessionCookie,
@@ -20,9 +23,11 @@ import type {
 const challengeLifetimeMilliseconds = 5 * 60 * 1000;
 const sessionLifetimeMilliseconds = 30 * 24 * 60 * 60 * 1000;
 const registrationCookieName = 'agent_please_registration';
+const pairingCookieName = 'agent_please_pairing';
 const loginCookieName = 'agent_please_login';
 const sessionCookieName = 'agent_please_session';
 const registrationCookieContext = 'agent-please-registration-v1';
+const pairingCookieContext = 'agent-please-pairing-v1';
 const loginCookieContext = 'agent-please-login-v1';
 const sessionCookieContext = 'agent-please-session-v1';
 const textEncoder = new TextEncoder();
@@ -37,7 +42,7 @@ const userIdentifierPattern =
 export type TransitionRequest =
   | {
       type: 'registration.options.requested';
-      payload: { name: string; displayName: string };
+      payload: { name?: string; displayName?: string };
     }
   | {
       type: 'registration.submitted';
@@ -47,7 +52,28 @@ export type TransitionRequest =
   | { type: 'login.submitted'; payload: { credential: AuthenticationResponseJSON } }
   | { type: 'counter.read'; payload: Record<string, unknown> }
   | { type: 'counter.increment'; payload: Record<string, unknown> }
-  | { type: 'session.ended'; payload: Record<string, unknown> };
+  | { type: 'session.ended'; payload: Record<string, unknown> }
+  | { type: 'pairing.started'; payload: Record<string, unknown> }
+  | { type: 'pairing.status.requested'; payload: { pairingId: string } }
+  | { type: 'pairing.cancelled'; payload: { pairingId: string } }
+  | {
+      type: 'pairing.registration.options.requested';
+      payload: { pairingId: string; claimId: string; claimSecret: string };
+    }
+  | {
+      type: 'pairing.registration.submitted';
+      payload: {
+        credential: RegistrationResponseJSON;
+        pairingId: string;
+        claimId: string;
+        claimSecret: string;
+      };
+    };
+
+export type PairingTransitionRequest = {
+  type: 'pairing.claim';
+  payload: { code: string };
+};
 
 type WorkerContext = {
   request: Request;
@@ -55,12 +81,18 @@ type WorkerContext = {
   pathname: string;
   method: string;
   userId: string | null;
+  pairingId: string | null;
   cookieHeader: string | null;
   currentTime: number;
   transition: TransitionRequest | null;
+  pairingTransition: PairingTransitionRequest | null;
   cookieValue: unknown;
   registrationOptions: PublicKeyCredentialCreationOptionsJSON | null;
   registrationChallenge: RegistrationChallenge | null;
+  pairingRegistrationOptions: PublicKeyCredentialCreationOptionsJSON | null;
+  pairingRegistrationChallenge: PairingRegistrationChallenge | null;
+  pairingUser: PasskeyUser | null;
+  pairingCredentials: { id: string; transports: string[] }[];
   loginOptions: PublicKeyCredentialRequestOptionsJSON | null;
   loginChallenge: LoginChallenge | null;
   sessionCookie: SessionCookie | null;
@@ -100,6 +132,7 @@ type IssueRegistrationOptionsInput = {
   userId: string;
   name: string;
   displayName: string;
+  excludeCredentials?: { id: string; transports: string[] }[];
   currentTime: number;
 };
 
@@ -108,7 +141,7 @@ type IssueLoginOptionsInput = {
   currentTime: number;
 };
 
-type VerifyRegistrationInput = {
+export type VerifyRegistrationInput = {
   environment: WorkerEnvironment;
   userId: string;
   challenge: RegistrationChallenge;
@@ -134,6 +167,65 @@ type SessionInput = {
   sessionId: string;
 };
 
+type PairingStartInput = {
+  environment: WorkerEnvironment;
+  userId: string;
+  sessionId: string;
+  currentTime: number;
+};
+
+type PairingStatusInput = {
+  environment: WorkerEnvironment;
+  userId: string;
+  sessionId: string;
+  pairingId: string;
+  currentTime: number;
+};
+
+type PairingCancelInput = {
+  environment: WorkerEnvironment;
+  userId: string;
+  sessionId: string;
+  pairingId: string;
+  currentTime: number;
+};
+
+type PairingClaimInput = {
+  environment: WorkerEnvironment;
+  pairingId: string;
+  code: string;
+  currentTime: number;
+};
+
+type PairingRegistrationOptionsInput = {
+  environment: WorkerEnvironment;
+  userId: string;
+  pairingId: string;
+  claimId: string;
+  claimSecret: string;
+  currentTime: number;
+};
+
+type IssuePairingRegistrationOptionsInput = {
+  environment: WorkerEnvironment;
+  userId: string;
+  userName: string;
+  displayName: string;
+  credentials: { id: string; transports: string[] }[];
+  pairingId: string;
+  claimId: string;
+  currentTime: number;
+};
+
+type VerifyPairingRegistrationInput = {
+  environment: WorkerEnvironment;
+  userId: string;
+  challenge: PairingRegistrationChallenge;
+  credential: RegistrationResponseJSON;
+  claimSecret: string;
+  currentTime: number;
+};
+
 function cookieIsSecure(environment: WorkerEnvironment): boolean {
   return new URL(environment.WEBAUTHN_ORIGIN).protocol === 'https:';
 }
@@ -150,6 +242,7 @@ export const workerMachine = setup({
     output: {} as Response
   },
   actors: {
+    pairingCode: pairingCodeMachine,
     readTransition: fromPromise<TransitionRequest | null, ReadTransitionInput>(
       async ({ input }) => {
         let body: unknown;
@@ -166,22 +259,24 @@ export const workerMachine = setup({
         const payload = candidate.payload as Record<string, unknown>;
 
         if (candidate.type === 'registration.options.requested') {
+          const name =
+            typeof payload.name === 'string' && payload.name.trim().length > 0
+              ? payload.name.trim()
+              : undefined;
+          const displayName =
+            typeof payload.displayName === 'string' &&
+            payload.displayName.trim().length > 0
+              ? payload.displayName.trim()
+              : undefined;
           if (
-            typeof payload.name !== 'string' ||
-            payload.name.trim().length === 0 ||
-            payload.name.length > 200 ||
-            typeof payload.displayName !== 'string' ||
-            payload.displayName.trim().length === 0 ||
-            payload.displayName.length > 200
+            (name !== undefined && name.length > 200) ||
+            (displayName !== undefined && displayName.length > 200)
           ) {
             return null;
           }
           return {
             type: 'registration.options.requested',
-            payload: {
-              name: payload.name.trim(),
-              displayName: payload.displayName.trim()
-            }
+            payload: { name, displayName }
           };
         }
 
@@ -237,14 +332,103 @@ export const workerMachine = setup({
         if (
           candidate.type === 'counter.read' ||
           candidate.type === 'counter.increment' ||
-          candidate.type === 'session.ended'
+          candidate.type === 'session.ended' ||
+          candidate.type === 'pairing.started'
         ) {
           return { type: candidate.type, payload: {} };
+        }
+
+        if (
+          (candidate.type === 'pairing.status.requested' ||
+            candidate.type === 'pairing.cancelled') &&
+          typeof payload.pairingId === 'string' &&
+          payload.pairingId.length > 0 &&
+          payload.pairingId.length <= 200
+        ) {
+          return {
+            type: candidate.type,
+            payload: { pairingId: payload.pairingId }
+          };
+        }
+
+        if (
+          candidate.type === 'pairing.registration.options.requested' &&
+          typeof payload.pairingId === 'string' &&
+          typeof payload.claimId === 'string' &&
+          typeof payload.claimSecret === 'string'
+        ) {
+          return {
+            type: 'pairing.registration.options.requested',
+            payload: {
+              pairingId: payload.pairingId,
+              claimId: payload.claimId,
+              claimSecret: payload.claimSecret
+            }
+          };
+        }
+
+        if (candidate.type === 'pairing.registration.submitted') {
+          const credential = payload.credential as
+            | Partial<RegistrationResponseJSON>
+            | undefined;
+          if (
+            !credential ||
+            typeof credential.id !== 'string' ||
+            typeof credential.rawId !== 'string' ||
+            credential.type !== 'public-key' ||
+            typeof credential.response !== 'object' ||
+            credential.response === null ||
+            typeof credential.response.clientDataJSON !== 'string' ||
+            typeof credential.response.attestationObject !== 'string' ||
+            typeof payload.pairingId !== 'string' ||
+            typeof payload.claimId !== 'string' ||
+            typeof payload.claimSecret !== 'string'
+          ) {
+            return null;
+          }
+          return {
+            type: 'pairing.registration.submitted',
+            payload: {
+              credential: credential as RegistrationResponseJSON,
+              pairingId: payload.pairingId,
+              claimId: payload.claimId,
+              claimSecret: payload.claimSecret
+            }
+          };
         }
 
         return null;
       }
     ),
+    readPairingTransition: fromPromise<
+      PairingTransitionRequest | null,
+      ReadTransitionInput
+    >(async ({ input }) => {
+      let body: unknown;
+      try {
+        body = await input.request.json();
+      } catch {
+        return null;
+      }
+      if (typeof body !== 'object' || body === null || Array.isArray(body)) return null;
+      const candidate = body as { type?: unknown; payload?: unknown };
+      if (typeof candidate.payload !== 'object' || candidate.payload === null) {
+        return null;
+      }
+      const payload = candidate.payload as Record<string, unknown>;
+      if (
+        candidate.type !== 'pairing.claim' ||
+        typeof payload.code !== 'string' ||
+        payload.code.trim().length === 0 ||
+        payload.code.length > 500
+      ) {
+        return null;
+      }
+      return {
+        type: 'pairing.claim',
+        payload: { code: payload.code.trim() }
+      };
+    }),
     sealCookie: fromPromise<string, SealCookieInput>(async ({ input }) => {
       if (input.environment.CHALLENGE_COOKIE_SECRET.length < 32) {
         throw new Error('CHALLENGE_COOKIE_SECRET must contain at least 32 characters.');
@@ -337,6 +521,18 @@ export const workerMachine = setup({
           residentKey: 'required',
           userVerification: 'required'
         },
+        excludeCredentials: input.excludeCredentials?.map((credential) => ({
+          id: credential.id,
+          transports: credential.transports as (
+            | 'ble'
+            | 'cable'
+            | 'hybrid'
+            | 'internal'
+            | 'nfc'
+            | 'smart-card'
+            | 'usb'
+          )[]
+        })),
         timeout: 60_000
       });
       return {
@@ -346,6 +542,65 @@ export const workerMachine = setup({
           userId: input.userId,
           userName: input.name,
           displayName: input.displayName,
+          challenge: options.challenge,
+          expiresAt: input.currentTime + challengeLifetimeMilliseconds
+        }
+      };
+    }),
+    readPairingRegistrationOptions: fromPromise<
+      UserResult,
+      PairingRegistrationOptionsInput
+    >(async ({ input }) => {
+      const user = input.environment.USER.getByName(input.userId);
+      return user.transition({
+        type: 'pairing.registration.options',
+        commandId: `pairing-options:${input.claimId}`,
+        userId: input.userId,
+        pairingId: input.pairingId,
+        claimId: input.claimId,
+        claimSecret: input.claimSecret,
+        currentTime: input.currentTime
+      });
+    }),
+    issuePairingRegistrationOptions: fromPromise<
+      {
+        options: PublicKeyCredentialCreationOptionsJSON;
+        challenge: PairingRegistrationChallenge;
+      },
+      IssuePairingRegistrationOptionsInput
+    >(async ({ input }) => {
+      const options = await generateRegistrationOptions({
+        rpName: input.environment.WEBAUTHN_RP_NAME,
+        rpID: input.environment.WEBAUTHN_RP_ID,
+        userName: input.userName,
+        userDisplayName: input.displayName,
+        userID: textEncoder.encode(input.userId),
+        attestationType: 'none',
+        authenticatorSelection: {
+          residentKey: 'required',
+          userVerification: 'required'
+        },
+        excludeCredentials: input.credentials.map((credential) => ({
+          id: credential.id,
+          transports: credential.transports as (
+            | 'ble'
+            | 'cable'
+            | 'hybrid'
+            | 'internal'
+            | 'nfc'
+            | 'smart-card'
+            | 'usb'
+          )[]
+        })),
+        timeout: 60_000
+      });
+      return {
+        options,
+        challenge: {
+          ceremonyId: crypto.randomUUID(),
+          userId: input.userId,
+          pairingId: input.pairingId,
+          claimId: input.claimId,
           challenge: options.challenge,
           expiresAt: input.currentTime + challengeLifetimeMilliseconds
         }
@@ -388,6 +643,25 @@ export const workerMachine = setup({
         });
       }
     ),
+    verifyPairingRegistration: fromPromise<
+      UserResult,
+      VerifyPairingRegistrationInput
+    >(async ({ input }) => {
+      const user = input.environment.USER.getByName(input.userId);
+      return user.transition({
+        type: 'pairing.complete',
+        commandId: `pairing:${input.challenge.ceremonyId}`,
+        userId: input.userId,
+        pairingId: input.challenge.pairingId,
+        claimId: input.challenge.claimId,
+        claimSecret: input.claimSecret,
+        challenge: input.challenge.challenge,
+        expectedOrigin: input.environment.WEBAUTHN_ORIGIN,
+        expectedRpId: input.environment.WEBAUTHN_RP_ID,
+        credential: input.credential,
+        currentTime: input.currentTime
+      });
+    }),
     verifyLogin: fromPromise<UserResult, VerifyLoginInput>(async ({ input }) => {
       const userHandle = input.credential.response.userHandle;
       if (!userHandle) {
@@ -434,7 +708,55 @@ export const workerMachine = setup({
         userId: input.userId,
         sessionId: input.sessionId
       });
-    })
+    }),
+    startPairing: fromPromise<UserResult, PairingStartInput>(async ({ input }) => {
+      const user = input.environment.USER.getByName(input.userId);
+      return user.transition({
+        type: 'pairing.start',
+        commandId: crypto.randomUUID(),
+        userId: input.userId,
+        sessionId: input.sessionId,
+        currentTime: input.currentTime
+      });
+    }),
+    readPairingStatus: fromPromise<UserResult, PairingStatusInput>(
+      async ({ input }) => {
+        const user = input.environment.USER.getByName(input.userId);
+        return user.transition({
+          type: 'pairing.status',
+          commandId: crypto.randomUUID(),
+          userId: input.userId,
+          sessionId: input.sessionId,
+          pairingId: input.pairingId,
+          currentTime: input.currentTime
+        });
+      }
+    ),
+    cancelPairing: fromPromise<UserResult, PairingCancelInput>(
+      async ({ input }) => {
+        const user = input.environment.USER.getByName(input.userId);
+        return user.transition({
+          type: 'pairing.cancel',
+          commandId: crypto.randomUUID(),
+          userId: input.userId,
+          sessionId: input.sessionId,
+          pairingId: input.pairingId,
+          currentTime: input.currentTime
+        });
+      }
+    ),
+    claimPairing: fromPromise<PairingResult, PairingClaimInput>(
+      async ({ input }) => {
+        const pairing = input.environment.PAIRING.getByName(input.pairingId);
+        return pairing.transition({
+          type: 'pairing.claim',
+          commandId: crypto.randomUUID(),
+          pairingId: input.pairingId,
+          codeHash: input.pairingId,
+          currentTime: input.currentTime
+        });
+      }
+    )
   }
 }).createMachine({
   id: 'worker',
@@ -442,18 +764,27 @@ export const workerMachine = setup({
   context: ({ input }) => {
     const pathname = new URL(input.request.url).pathname;
     const userTransition = /^\/user\/([^/]{1,200})\/transition$/.exec(pathname);
+    const pairingTransition = /^\/pairing\/([^/]{1,200})\/transition$/.exec(
+      pathname
+    );
     return {
       request: input.request,
       environment: input.environment,
       pathname,
       method: input.request.method,
       userId: userTransition?.[1] ?? null,
+      pairingId: pairingTransition?.[1] ?? null,
       cookieHeader: input.request.headers.get('cookie'),
       currentTime: input.currentTime,
       transition: null,
+      pairingTransition: null,
       cookieValue: null,
       registrationOptions: null,
       registrationChallenge: null,
+      pairingRegistrationOptions: null,
+      pairingRegistrationChallenge: null,
+      pairingUser: null,
+      pairingCredentials: [],
       loginOptions: null,
       loginChallenge: null,
       sessionCookie: null,
@@ -498,6 +829,25 @@ export const workerMachine = setup({
                   payload: { error: { code: 'method_not_allowed', message: 'Use GET.' } }
                 },
                 { status: 405, headers: { ...jsonHeaders, Allow: 'GET' } }
+              )
+          })
+        },
+        {
+          guard: ({ context }) =>
+            context.pairingId !== null && context.method === 'POST',
+          target: 'readingPairingTransition'
+        },
+        {
+          guard: ({ context }) => context.pairingId !== null,
+          target: 'responding',
+          actions: assign({
+            response: () =>
+              Response.json(
+                {
+                  type: 'worker.method_not_allowed',
+                  payload: { error: { code: 'method_not_allowed', message: 'Use POST.' } }
+                },
+                { status: 405, headers: { ...jsonHeaders, Allow: 'POST' } }
               )
           })
         },
@@ -583,6 +933,193 @@ export const workerMachine = setup({
         }
       }
     },
+    readingPairingTransition: {
+      invoke: {
+        src: 'readPairingTransition',
+        input: ({ context }) => ({ request: context.request }),
+        onDone: [
+          {
+            guard: ({ event }) => event.output === null,
+            target: 'responding',
+            actions: assign({
+              response: () =>
+                Response.json(
+                  {
+                    type: 'pairing.failed',
+                    payload: {
+                      error: {
+                        code: 'invalid_transition',
+                        message: 'The pairing code is missing or invalid.'
+                      }
+                    }
+                  },
+                  { status: 400, headers: jsonHeaders }
+                )
+            })
+          },
+          {
+            target: 'resolvingPairingClaim',
+            actions: assign({ pairingTransition: ({ event }) => event.output })
+          }
+        ],
+        onError: {
+          target: 'responding',
+          actions: assign({
+            response: () =>
+              Response.json(
+                {
+                  type: 'pairing.failed',
+                  payload: {
+                    error: {
+                      code: 'invalid_transition',
+                      message: 'The pairing request could not be read.'
+                    }
+                  }
+                },
+                { status: 400, headers: jsonHeaders }
+              )
+          })
+        }
+      }
+    },
+    resolvingPairingClaim: {
+      invoke: {
+        src: 'pairingCode',
+        input: ({ context }) => {
+          if (!context.pairingTransition) {
+            throw new Error('A pairing code is required.');
+          }
+          return { mode: 'derive', code: context.pairingTransition.payload.code };
+        },
+        onDone: {
+          target: 'validatingPairingClaim',
+          actions: assign({
+            pairingId: ({ event }) => event.output?.pairingId ?? null
+          })
+        },
+        onError: {
+          target: 'responding',
+          actions: assign({
+            response: () =>
+              Response.json(
+                {
+                  type: 'pairing.failed',
+                  payload: {
+                    error: {
+                      code: 'invalid_transition',
+                      message: 'The pairing code could not be read.'
+                    }
+                  }
+                },
+                { status: 400, headers: jsonHeaders }
+              )
+          })
+        }
+      }
+    },
+    validatingPairingClaim: {
+      always: [
+        {
+          guard: ({ context }) =>
+            context.pairingId === null ||
+            context.pairingId !==
+              /^\/pairing\/([^/]{1,200})\/transition$/.exec(context.pathname)?.[1],
+          target: 'responding',
+          actions: assign({
+            response: () =>
+              Response.json(
+                {
+                  type: 'pairing.failed',
+                  payload: {
+                    error: {
+                      code: 'pairing_not_found',
+                      message: 'This pairing code is not valid.'
+                    }
+                  }
+                },
+                { status: 404, headers: jsonHeaders }
+              )
+          })
+        },
+        {
+          target: 'claimingPairing'
+        }
+      ]
+    },
+    claimingPairing: {
+      invoke: {
+        src: 'claimPairing',
+        input: ({ context }) => {
+          if (!context.pairingId || !context.pairingTransition) {
+            throw new Error('A pairing code is required.');
+          }
+          return {
+            environment: context.environment,
+            pairingId: context.pairingId,
+            code: context.pairingTransition.payload.code,
+            currentTime: context.currentTime
+          };
+        },
+        onDone: {
+          target: 'responding',
+          actions: assign({
+            response: ({ event }) => {
+              const result = event.output;
+              if (result.ok && result.kind === 'pairingClaim') {
+                return Response.json(
+                  {
+                    type: 'pairing.claimed',
+                    payload: {
+                      userId: result.userId,
+                      pairingId: result.pairingId,
+                      claimId: result.claimId,
+                      claimSecret: result.claimSecret,
+                      expiresAt: result.expiresAt
+                    }
+                  },
+                  { headers: jsonHeaders }
+                );
+              }
+              const error = result.ok
+                ? {
+                    code: 'pairing_claim_failed',
+                    message: 'The device could not be linked.',
+                    retryable: false
+                  }
+                : result.error;
+              const status =
+                !result.ok && result.error.code === 'pairing_not_found' ? 404 : 400;
+              return Response.json(
+                { type: 'pairing.failed', payload: { error } },
+                { status, headers: jsonHeaders }
+              );
+            }
+          })
+        },
+        onError: {
+          target: 'responding',
+          actions: assign({
+            response: ({ event }) =>
+              Response.json(
+                {
+                  type: 'pairing.failed',
+                  payload: {
+                    error: {
+                      code: 'pairing_unavailable',
+                      message:
+                        event.error instanceof Error
+                          ? event.error.message
+                          : 'The pairing service is unavailable.',
+                      retryable: true
+                    }
+                  }
+                },
+                { status: 500, headers: jsonHeaders }
+              )
+          })
+        }
+      }
+    },
     dispatching: {
       always: [
         {
@@ -611,6 +1148,30 @@ export const workerMachine = setup({
             context.userId !== null &&
             userIdentifierPattern.test(context.userId),
           target: 'restoringLoginCookie'
+        },
+        {
+          guard: ({ context }) =>
+            (context.transition?.type === 'pairing.started' ||
+              context.transition?.type === 'pairing.status.requested' ||
+              context.transition?.type === 'pairing.cancelled') &&
+            context.userId !== null &&
+            userIdentifierPattern.test(context.userId),
+          target: 'restoringSessionCookie'
+        },
+        {
+          guard: ({ context }) =>
+            context.transition?.type ===
+              'pairing.registration.options.requested' &&
+            context.userId !== null &&
+            userIdentifierPattern.test(context.userId),
+          target: 'readingPairingOptions'
+        },
+        {
+          guard: ({ context }) =>
+            context.transition?.type === 'pairing.registration.submitted' &&
+            context.userId !== null &&
+            userIdentifierPattern.test(context.userId),
+          target: 'restoringPairingRegistrationCookie'
         },
         {
           guard: ({ context }) =>
@@ -653,8 +1214,9 @@ export const workerMachine = setup({
           return {
             environment: context.environment,
             userId: context.userId,
-            name: context.transition.payload.name,
-            displayName: context.transition.payload.displayName,
+            name: context.transition.payload.name ?? `user-${context.userId}`,
+            displayName:
+              context.transition.payload.displayName ?? 'Agent Please user',
             currentTime: context.currentTime
           };
         },
@@ -909,52 +1471,56 @@ export const workerMachine = setup({
             credential: context.transition.payload.credential
           };
         },
-        onDone: {
-          target: 'responding',
-          actions: assign({
-            response: ({ context, event }) => {
-              const result = event.output;
-              if (result.ok && result.kind === 'registration') {
-                const secureAttribute = cookieIsSecure(context.environment)
-                  ? '; Secure'
-                  : '';
+        onDone: [
+          {
+            guard: ({ event }) =>
+              event.output.ok && event.output.kind === 'registration',
+            target: 'sealingRegistrationSessionCookie',
+            actions: assign({
+              loginUser: ({ event }) =>
+                event.output.ok && event.output.kind === 'registration'
+                  ? event.output.user
+                  : null,
+              sessionToSeal: ({ event }) =>
+                event.output.ok && event.output.kind === 'registration'
+                  ? {
+                      sessionId: event.output.sessionId,
+                      userId: event.output.user.id,
+                      expiresAt: event.output.sessionExpiresAt
+                    }
+                  : null
+            })
+          },
+          {
+            target: 'responding',
+            actions: assign({
+              response: ({ event }) => {
+                const result = event.output;
+                const error = result.ok
+                  ? {
+                      code: 'unexpected_result',
+                      message: 'Registration returned an unexpected result.',
+                      retryable: false
+                    }
+                  : result.error;
+                const status = result.ok
+                  ? 500
+                  : result.error.code === 'user_already_exists'
+                    ? 409
+                    : result.error.retryable
+                      ? 500
+                      : 400;
                 return Response.json(
                   {
-                    type: 'registration.completed',
-                    payload: { user: result.user }
+                    type: 'registration.failed',
+                    payload: { error }
                   },
-                  {
-                    headers: {
-                      ...jsonHeaders,
-                      'Set-Cookie': `${registrationCookieName}=; Path=/; HttpOnly${secureAttribute}; SameSite=Lax; Max-Age=0`
-                    }
-                  }
+                  { status, headers: jsonHeaders }
                 );
               }
-              const error = result.ok
-                ? {
-                    code: 'unexpected_result',
-                    message: 'Registration returned an unexpected result.',
-                    retryable: false
-                  }
-                : result.error;
-              const status = result.ok
-                ? 500
-                : result.error.code === 'user_already_exists'
-                  ? 409
-                  : result.error.retryable
-                    ? 500
-                    : 400;
-              return Response.json(
-                {
-                  type: 'registration.failed',
-                  payload: { error }
-                },
-                { status, headers: jsonHeaders }
-              );
-            }
-          })
-        },
+            })
+          }
+        ],
         onError: {
           target: 'responding',
           actions: assign({
@@ -969,6 +1535,536 @@ export const workerMachine = setup({
                         event.error instanceof Error
                           ? event.error.message
                           : 'Registration could not be verified.',
+                      retryable: true
+                    }
+                  }
+                },
+                { status: 500, headers: jsonHeaders }
+              )
+          })
+        }
+      }
+    },
+    sealingRegistrationSessionCookie: {
+      invoke: {
+        src: 'sealCookie',
+        input: ({ context }) => {
+          if (!context.sessionToSeal) {
+            throw new Error('A session is required.');
+          }
+          return {
+            environment: context.environment,
+            name: sessionCookieName,
+            context: sessionCookieContext,
+            value: context.sessionToSeal,
+            maxAgeSeconds: Math.floor(sessionLifetimeMilliseconds / 1000)
+          };
+        },
+        onDone: {
+          target: 'responding',
+          actions: assign({
+            response: ({ context, event }) => {
+              const headers = new Headers(jsonHeaders);
+              headers.append('Set-Cookie', event.output);
+              return Response.json(
+                {
+                  type: 'registration.completed',
+                  payload: { user: context.loginUser }
+                },
+                { headers }
+              );
+            }
+          })
+        },
+        onError: {
+          target: 'responding',
+          actions: assign({
+            response: ({ event }) =>
+              Response.json(
+                {
+                  type: 'registration.failed',
+                  payload: {
+                    error: {
+                      code: 'session_cookie_failed',
+                      message:
+                        event.error instanceof Error
+                          ? event.error.message
+                          : 'The session cookie could not be created.',
+                      retryable: true
+                    }
+                  }
+                },
+                { status: 500, headers: jsonHeaders }
+              )
+          })
+        }
+      }
+    },
+    readingPairingOptions: {
+      invoke: {
+        src: 'readPairingRegistrationOptions',
+        input: ({ context }) => {
+          if (
+            context.transition?.type !==
+              'pairing.registration.options.requested' ||
+            context.userId === null
+          ) {
+            throw new Error('A pairing registration options request is required.');
+          }
+          return {
+            environment: context.environment,
+            userId: context.userId,
+            pairingId: context.transition.payload.pairingId,
+            claimId: context.transition.payload.claimId,
+            claimSecret: context.transition.payload.claimSecret,
+            currentTime: context.currentTime
+          };
+        },
+        onDone: [
+          {
+            guard: ({ event }) =>
+              event.output.ok && event.output.kind === 'pairingOptions',
+            target: 'issuingPairingRegistrationOptions',
+            actions: assign({
+              pairingUser: ({ event }) =>
+                event.output.ok && event.output.kind === 'pairingOptions'
+                  ? event.output.user
+                  : null,
+              pairingCredentials: ({ event }) =>
+                event.output.ok && event.output.kind === 'pairingOptions'
+                  ? event.output.credentials
+                  : []
+            })
+          },
+          {
+            target: 'responding',
+            actions: assign({
+              response: ({ event }) => {
+                const error = event.output.ok
+                  ? {
+                      code: 'pairing_options_failed',
+                      message: 'The passkey options could not be created.',
+                      retryable: false
+                    }
+                  : event.output.error;
+                return Response.json(
+                  { type: 'pairing.failed', payload: { error } },
+                  { status: 400, headers: jsonHeaders }
+                );
+              }
+            })
+          }
+        ],
+        onError: {
+          target: 'responding',
+          actions: assign({
+            response: ({ event }) =>
+              Response.json(
+                {
+                  type: 'pairing.failed',
+                  payload: {
+                    error: {
+                      code: 'pairing_options_failed',
+                      message:
+                        event.error instanceof Error
+                          ? event.error.message
+                          : 'The passkey options could not be created.',
+                      retryable: true
+                    }
+                  }
+                },
+                { status: 500, headers: jsonHeaders }
+              )
+          })
+        }
+      }
+    },
+    issuingPairingRegistrationOptions: {
+      invoke: {
+        src: 'issuePairingRegistrationOptions',
+        input: ({ context }) => {
+          if (
+            !context.pairingUser ||
+            context.transition?.type !==
+              'pairing.registration.options.requested'
+          ) {
+            throw new Error('Pairing user data is required.');
+          }
+          return {
+            environment: context.environment,
+            userId: context.pairingUser.id,
+            userName: context.pairingUser.name,
+            displayName: context.pairingUser.displayName,
+            credentials: context.pairingCredentials,
+            pairingId: context.transition.payload.pairingId,
+            claimId: context.transition.payload.claimId,
+            currentTime: context.currentTime
+          };
+        },
+        onDone: {
+          target: 'sealingPairingRegistrationCookie',
+          actions: assign({
+            pairingRegistrationOptions: ({ event }) => event.output.options,
+            pairingRegistrationChallenge: ({ event }) => event.output.challenge
+          })
+        },
+        onError: {
+          target: 'responding',
+          actions: assign({
+            response: ({ event }) =>
+              Response.json(
+                {
+                  type: 'pairing.failed',
+                  payload: {
+                    error: {
+                      code: 'pairing_options_failed',
+                      message:
+                        event.error instanceof Error
+                          ? event.error.message
+                          : 'The passkey options could not be created.',
+                      retryable: true
+                    }
+                  }
+                },
+                { status: 500, headers: jsonHeaders }
+              )
+          })
+        }
+      }
+    },
+    sealingPairingRegistrationCookie: {
+      invoke: {
+        src: 'sealCookie',
+        input: ({ context }) => {
+          if (!context.pairingRegistrationChallenge) {
+            throw new Error('A pairing challenge is required.');
+          }
+          return {
+            environment: context.environment,
+            name: pairingCookieName,
+            context: pairingCookieContext,
+            value: context.pairingRegistrationChallenge,
+            maxAgeSeconds: 300
+          };
+        },
+        onDone: {
+          target: 'responding',
+          actions: assign({
+            response: ({ context, event }) =>
+              Response.json(
+                {
+                  type: 'pairing.registration.options.issued',
+                  payload: { options: context.pairingRegistrationOptions }
+                },
+                {
+                  headers: {
+                    ...jsonHeaders,
+                    'Set-Cookie': event.output
+                  }
+                }
+              )
+          })
+        },
+        onError: {
+          target: 'responding',
+          actions: assign({
+            response: ({ event }) =>
+              Response.json(
+                {
+                  type: 'pairing.failed',
+                  payload: {
+                    error: {
+                      code: 'pairing_options_failed',
+                      message:
+                        event.error instanceof Error
+                          ? event.error.message
+                          : 'The pairing challenge could not be sealed.',
+                      retryable: true
+                    }
+                  }
+                },
+                { status: 500, headers: jsonHeaders }
+              )
+          })
+        }
+      }
+    },
+    restoringPairingRegistrationCookie: {
+      invoke: {
+        src: 'openCookie',
+        input: ({ context }) => ({
+          environment: context.environment,
+          name: pairingCookieName,
+          context: pairingCookieContext,
+          cookieHeader: context.cookieHeader
+        }),
+        onDone: [
+          {
+            guard: ({ event }) => event.output.status === 'missing',
+            target: 'responding',
+            actions: assign({
+              response: () =>
+                Response.json(
+                  {
+                    type: 'pairing.failed',
+                    payload: {
+                      error: {
+                        code: 'pairing_challenge_missing',
+                        message: 'The device link is missing. Start again.',
+                        retryable: false
+                      }
+                    }
+                  },
+                  { status: 400, headers: jsonHeaders }
+                )
+            })
+          },
+          {
+            guard: ({ event }) => event.output.status === 'invalid',
+            target: 'responding',
+            actions: assign({
+              response: () =>
+                Response.json(
+                  {
+                    type: 'pairing.failed',
+                    payload: {
+                      error: {
+                        code: 'pairing_challenge_invalid',
+                        message: 'The device link is invalid. Start again.',
+                        retryable: false
+                      }
+                    }
+                  },
+                  { status: 400, headers: jsonHeaders }
+                )
+            })
+          },
+          {
+            target: 'validatingPairingRegistrationCookie',
+            actions: assign({
+              cookieValue: ({ event }) =>
+                event.output.status === 'valid' ? event.output.value : null
+            })
+          }
+        ],
+        onError: {
+          target: 'responding',
+          actions: assign({
+            response: () =>
+              Response.json(
+                {
+                  type: 'pairing.failed',
+                  payload: {
+                    error: {
+                      code: 'pairing_challenge_invalid',
+                      message: 'The device link could not be read.',
+                      retryable: false
+                    }
+                  }
+                },
+                { status: 400, headers: jsonHeaders }
+              )
+          })
+        }
+      }
+    },
+    validatingPairingRegistrationCookie: {
+      always: [
+        {
+          guard: ({ context }) => {
+            const value = context.cookieValue as Record<string, unknown> | null;
+            return (
+              typeof value !== 'object' ||
+              value === null ||
+              Array.isArray(value) ||
+              typeof value.ceremonyId !== 'string' ||
+              typeof value.userId !== 'string' ||
+              typeof value.pairingId !== 'string' ||
+              typeof value.claimId !== 'string' ||
+              typeof value.challenge !== 'string' ||
+              typeof value.expiresAt !== 'number' ||
+              value.userId !== context.userId ||
+              context.transition?.type !== 'pairing.registration.submitted' ||
+              value.pairingId !== context.transition.payload.pairingId ||
+              value.claimId !== context.transition.payload.claimId
+            );
+          },
+          target: 'responding',
+          actions: assign({
+            response: () =>
+              Response.json(
+                {
+                  type: 'pairing.failed',
+                  payload: {
+                    error: {
+                      code: 'pairing_challenge_invalid',
+                      message: 'The device link is invalid. Start again.',
+                      retryable: false
+                    }
+                  }
+                },
+                { status: 400, headers: jsonHeaders }
+              )
+          })
+        },
+        {
+          guard: ({ context }) =>
+            (context.cookieValue as PairingRegistrationChallenge).expiresAt <=
+            context.currentTime,
+          target: 'responding',
+          actions: assign({
+            response: () =>
+              Response.json(
+                {
+                  type: 'pairing.failed',
+                  payload: {
+                    error: {
+                      code: 'pairing_challenge_expired',
+                      message: 'The device link has expired. Start again.',
+                      retryable: false
+                    }
+                  }
+                },
+                { status: 400, headers: jsonHeaders }
+              )
+          })
+        },
+        {
+          target: 'verifyingPairingRegistration',
+          actions: assign({
+            pairingRegistrationChallenge: ({ context }) =>
+              context.cookieValue as PairingRegistrationChallenge
+          })
+        }
+      ]
+    },
+    verifyingPairingRegistration: {
+      invoke: {
+        src: 'verifyPairingRegistration',
+        input: ({ context }) => {
+          if (
+            !context.pairingRegistrationChallenge ||
+            context.transition?.type !== 'pairing.registration.submitted' ||
+            context.userId === null
+          ) {
+            throw new Error('A pairing credential and challenge are required.');
+          }
+          return {
+            environment: context.environment,
+            userId: context.userId,
+            challenge: context.pairingRegistrationChallenge,
+            credential: context.transition.payload.credential,
+            claimSecret: context.transition.payload.claimSecret,
+            currentTime: context.currentTime
+          };
+        },
+        onDone: [
+          {
+            guard: ({ event }) => event.output.ok && event.output.kind === 'login',
+            target: 'sealingPairingSessionCookie',
+            actions: assign({
+              loginUser: ({ event }) =>
+                event.output.ok && event.output.kind === 'login'
+                  ? event.output.user
+                  : null,
+              sessionToSeal: ({ event }) =>
+                event.output.ok && event.output.kind === 'login'
+                  ? {
+                      sessionId: event.output.sessionId,
+                      userId: event.output.user.id,
+                      expiresAt: event.output.sessionExpiresAt
+                    }
+                  : null
+            })
+          },
+          {
+            target: 'responding',
+            actions: assign({
+              response: ({ event }) => {
+                const error = event.output.ok
+                  ? {
+                      code: 'pairing_failed',
+                      message: 'The device could not be linked.',
+                      retryable: false
+                    }
+                  : event.output.error;
+                return Response.json(
+                  { type: 'pairing.failed', payload: { error } },
+                  { status: 400, headers: jsonHeaders }
+                );
+              }
+            })
+          }
+        ],
+        onError: {
+          target: 'responding',
+          actions: assign({
+            response: ({ event }) =>
+              Response.json(
+                {
+                  type: 'pairing.failed',
+                  payload: {
+                    error: {
+                      code: 'pairing_verification_failed',
+                      message:
+                        event.error instanceof Error
+                          ? event.error.message
+                          : 'The passkey could not be verified.',
+                      retryable: true
+                    }
+                  }
+                },
+                { status: 500, headers: jsonHeaders }
+              )
+          })
+        }
+      }
+    },
+    sealingPairingSessionCookie: {
+      invoke: {
+        src: 'sealCookie',
+        input: ({ context }) => {
+          if (!context.sessionToSeal) {
+            throw new Error('A session is required.');
+          }
+          return {
+            environment: context.environment,
+            name: sessionCookieName,
+            context: sessionCookieContext,
+            value: context.sessionToSeal,
+            maxAgeSeconds: Math.floor(sessionLifetimeMilliseconds / 1000)
+          };
+        },
+        onDone: {
+          target: 'responding',
+          actions: assign({
+            response: ({ context, event }) => {
+              const headers = new Headers(jsonHeaders);
+              headers.append('Set-Cookie', event.output);
+              return Response.json(
+                {
+                  type: 'pairing.completed',
+                  payload: { user: context.loginUser }
+                },
+                { headers }
+              );
+            }
+          })
+        },
+        onError: {
+          target: 'responding',
+          actions: assign({
+            response: ({ event }) =>
+              Response.json(
+                {
+                  type: 'pairing.failed',
+                  payload: {
+                    error: {
+                      code: 'session_cookie_failed',
+                      message:
+                        event.error instanceof Error
+                          ? event.error.message
+                          : 'The session cookie could not be created.',
                       retryable: true
                     }
                   }
@@ -1488,8 +2584,242 @@ export const workerMachine = setup({
         {
           guard: ({ context }) => context.transition?.type === 'session.ended',
           target: 'revokingSession'
+        },
+        {
+          guard: ({ context }) =>
+            context.transition?.type === 'pairing.started' &&
+            context.userId === context.sessionCookie?.userId,
+          target: 'startingPairing'
+        },
+        {
+          guard: ({ context }) =>
+            context.transition?.type === 'pairing.status.requested' &&
+            context.userId === context.sessionCookie?.userId,
+          target: 'readingPairingStatus'
+        },
+        {
+          guard: ({ context }) =>
+            context.transition?.type === 'pairing.cancelled' &&
+            context.userId === context.sessionCookie?.userId,
+          target: 'cancellingPairing'
         }
       ]
+    },
+    startingPairing: {
+      invoke: {
+        src: 'startPairing',
+        input: ({ context }) => {
+          if (!context.sessionCookie) {
+            throw new Error('A session is required.');
+          }
+          return {
+            environment: context.environment,
+            userId: context.sessionCookie.userId,
+            sessionId: context.sessionCookie.sessionId,
+            currentTime: context.currentTime
+          };
+        },
+        onDone: {
+          target: 'responding',
+          actions: assign({
+            response: ({ event }) => {
+              const result = event.output;
+              if (result.ok && result.kind === 'pairingStarted') {
+                return Response.json(
+                  {
+                    type: 'pairing.started',
+                    payload: {
+                      pairingId: result.pairingId,
+                      code: result.code,
+                      expiresAt: result.expiresAt
+                    }
+                  },
+                  { headers: jsonHeaders }
+                );
+              }
+              const error = result.ok
+                ? {
+                    code: 'pairing_start_failed',
+                    message: 'The pairing code could not be created.',
+                    retryable: false
+                  }
+                : result.error;
+              return Response.json(
+                { type: 'pairing.failed', payload: { error } },
+                {
+                  status: result.ok ? 500 : result.error.retryable ? 500 : 401,
+                  headers: jsonHeaders
+                }
+              );
+            }
+          })
+        },
+        onError: {
+          target: 'responding',
+          actions: assign({
+            response: ({ event }) =>
+              Response.json(
+                {
+                  type: 'pairing.failed',
+                  payload: {
+                    error: {
+                      code: 'pairing_start_failed',
+                      message:
+                        event.error instanceof Error
+                          ? event.error.message
+                          : 'The pairing code could not be created.',
+                      retryable: true
+                    }
+                  }
+                },
+                { status: 500, headers: jsonHeaders }
+              )
+          })
+        }
+      }
+    },
+    readingPairingStatus: {
+      invoke: {
+        src: 'readPairingStatus',
+        input: ({ context }) => {
+          if (
+            !context.sessionCookie ||
+            context.transition?.type !== 'pairing.status.requested'
+          ) {
+            throw new Error('A pairing status request is required.');
+          }
+          return {
+            environment: context.environment,
+            userId: context.sessionCookie.userId,
+            sessionId: context.sessionCookie.sessionId,
+            pairingId: context.transition.payload.pairingId,
+            currentTime: context.currentTime
+          };
+        },
+        onDone: {
+          target: 'responding',
+          actions: assign({
+            response: ({ event }) => {
+              const result = event.output;
+              if (result.ok && result.kind === 'pairingStatus') {
+                return Response.json(
+                  {
+                    type: 'pairing.status',
+                    payload: {
+                      status: result.status,
+                      expiresAt: result.expiresAt
+                    }
+                  },
+                  { headers: jsonHeaders }
+                );
+              }
+              const error = result.ok
+                ? {
+                    code: 'pairing_status_failed',
+                    message: 'The pairing status could not be read.',
+                    retryable: false
+                  }
+                : result.error;
+              return Response.json(
+                { type: 'pairing.failed', payload: { error } },
+                { status: 400, headers: jsonHeaders }
+              );
+            }
+          })
+        },
+        onError: {
+          target: 'responding',
+          actions: assign({
+            response: ({ event }) =>
+              Response.json(
+                {
+                  type: 'pairing.failed',
+                  payload: {
+                    error: {
+                      code: 'pairing_status_failed',
+                      message:
+                        event.error instanceof Error
+                          ? event.error.message
+                          : 'The pairing status could not be read.',
+                      retryable: true
+                    }
+                  }
+                },
+                { status: 500, headers: jsonHeaders }
+              )
+          })
+        }
+      }
+    },
+    cancellingPairing: {
+      invoke: {
+        src: 'cancelPairing',
+        input: ({ context }) => {
+          if (
+            !context.sessionCookie ||
+            context.transition?.type !== 'pairing.cancelled'
+          ) {
+            throw new Error('A pairing cancellation is required.');
+          }
+          return {
+            environment: context.environment,
+            userId: context.sessionCookie.userId,
+            sessionId: context.sessionCookie.sessionId,
+            pairingId: context.transition.payload.pairingId,
+            currentTime: context.currentTime
+          };
+        },
+        onDone: {
+          target: 'responding',
+          actions: assign({
+            response: ({ event }) => {
+              const result = event.output;
+              if (result.ok && result.kind === 'pairingCancelled') {
+                return Response.json(
+                  {
+                    type: 'pairing.cancelled',
+                    payload: { status: result.status }
+                  },
+                  { headers: jsonHeaders }
+                );
+              }
+              const error = result.ok
+                ? {
+                    code: 'pairing_cancel_failed',
+                    message: 'The pairing could not be cancelled.',
+                    retryable: false
+                  }
+                : result.error;
+              return Response.json(
+                { type: 'pairing.failed', payload: { error } },
+                { status: 400, headers: jsonHeaders }
+              );
+            }
+          })
+        },
+        onError: {
+          target: 'responding',
+          actions: assign({
+            response: ({ event }) =>
+              Response.json(
+                {
+                  type: 'pairing.failed',
+                  payload: {
+                    error: {
+                      code: 'pairing_cancel_failed',
+                      message:
+                        event.error instanceof Error
+                          ? event.error.message
+                          : 'The pairing could not be cancelled.',
+                      retryable: true
+                    }
+                  }
+                },
+                { status: 500, headers: jsonHeaders }
+              )
+          })
+        }
+      }
     },
     readingCounter: {
       invoke: {

@@ -40,6 +40,14 @@ const command: RegistrationCommand = {
   }
 };
 
+const registrationResult: RegistrationResult = {
+  ok: true,
+  kind: 'registration',
+  user,
+  sessionId: 'session-id',
+  sessionExpiresAt: 1_800_000_000_000
+};
+
 const verification: VerifiedRegistration = {
   credentialId: 'credential-id',
   publicKey: new Uint8Array([1, 2, 3, 4]),
@@ -67,11 +75,11 @@ function startTestActor(
         }),
         persistRegistration: fromPromise(async () => {
           if (overrides.persistenceError) throw overrides.persistenceError;
-          return overrides.persistenceResult ?? { ok: true, kind: 'registration', user };
+          return overrides.persistenceResult ?? registrationResult;
         })
       }
     }),
-    { input: { storage } }
+    { input: { storage, pairing: env.PAIRING } }
   ).start();
 }
 
@@ -92,7 +100,7 @@ describe('user machine', () => {
 
     actor.send(command);
 
-    expect(await completed).toEqual({ ok: true, kind: 'registration', user });
+    expect(await completed).toEqual(registrationResult);
     await waitFor(actor, (snapshot) => snapshot.matches('idle'));
     actor.stop();
   });
@@ -169,21 +177,21 @@ describe('user machine', () => {
             verifyRegistration: fromPromise(async () => verification)
           }
         }),
-        { input: { storage: state.storage } }
+        { input: { storage: state.storage, pairing: env.PAIRING } }
       ).start();
 
       const firstCompletion = new Promise<UserResult>((resolve) => {
         actor.on('command.completed', (event) => resolve(event.result));
       });
       actor.send(command);
-      expect(await firstCompletion).toEqual({ ok: true, kind: 'registration', user });
+      expect(await firstCompletion).toMatchObject({ ok: true, kind: 'registration', user });
       await waitFor(actor, (snapshot) => snapshot.matches('idle'));
 
       const secondCompletion = new Promise<UserResult>((resolve) => {
         actor.on('command.completed', (event) => resolve(event.result));
       });
       actor.send(command);
-      expect(await secondCompletion).toEqual({ ok: true, kind: 'registration', user });
+      expect(await secondCompletion).toMatchObject({ ok: true, kind: 'registration', user });
       await waitFor(actor, (snapshot) => snapshot.matches('idle'));
 
       const profile = state.storage.sql
@@ -253,7 +261,7 @@ describe('user machine', () => {
             }))
           }
         }),
-        { input: { storage: state.storage } }
+        { input: { storage: state.storage, pairing: env.PAIRING } }
       ).start();
       const completions: UserResult[] = [];
       actor.on('command.completed', (event) => {
@@ -334,7 +342,10 @@ describe('user machine', () => {
       expect(completions[4]).toMatchObject({ ok: true, kind: 'session' });
       expect(
         state.storage.sql
-          .exec<{ count: number }>('SELECT COUNT(*) AS count FROM sessions')
+          .exec<{ count: number }>(
+            'SELECT COUNT(*) AS count FROM sessions WHERE id = ?',
+            loginResult.sessionId
+          )
           .one().count
       ).toBe(0);
       actor.stop();

@@ -6,12 +6,14 @@ async function runTransitionProxy({
   request,
   response,
   fetchError,
-  userId = 'user-id'
+  actorType = 'user',
+  actorId = 'user-id'
 }: {
   request: Request;
   response?: () => Response;
   fetchError?: unknown;
-  userId?: string;
+  actorType?: 'user' | 'pairing';
+  actorId?: string;
 }) {
   let requestInput: RequestInfo | URL | undefined;
   let requestInit: RequestInit | undefined;
@@ -26,7 +28,8 @@ async function runTransitionProxy({
   const actor = createActor(transitionProxyMachine, {
     input: {
       authApiUrl: 'https://api.example.com',
-      userId,
+      actorType,
+      actorId,
       request,
       fetch: fetchStub
     }
@@ -55,7 +58,7 @@ describe('transition proxy machine', () => {
     });
     const result = await runTransitionProxy({
       request,
-      userId: 'user id',
+      actorId: 'user id',
       response: () =>
         new Response(JSON.stringify({ type: 'counter.incremented' }), {
           status: 200,
@@ -132,5 +135,26 @@ describe('transition proxy machine', () => {
 
     expect(result.state).toBe('failed');
     expect(result.output).toEqual({ kind: 'failed', error: failure });
+  });
+
+  test('forwards pairing actor transitions to the pairing route', async () => {
+    const result = await runTransitionProxy({
+      actorType: 'pairing',
+      actorId: 'pairing-id',
+      request: new Request('https://app.example.com/pairing/pairing-id/transition', {
+        method: 'POST',
+        body: JSON.stringify({ type: 'pairing.claim', payload: { code: 'words' } })
+      }),
+      response: () =>
+        new Response(JSON.stringify({ type: 'pairing.claimed' }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' }
+        })
+    });
+
+    expect(result.requestInput).toEqual(
+      new URL('https://api.example.com/pairing/pairing-id/transition')
+    );
+    expect(result.state).toBe('responding');
   });
 });

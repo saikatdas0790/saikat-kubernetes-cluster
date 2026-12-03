@@ -13,7 +13,7 @@ export class User extends DurableObject<WorkerEnvironment> {
   constructor(context: DurableObjectState, environment: WorkerEnvironment) {
     super(context, environment);
     this.actor = createActor(userMachine, {
-      input: { storage: context.storage }
+      input: { storage: context.storage, pairing: environment.PAIRING }
     }).start();
   }
 

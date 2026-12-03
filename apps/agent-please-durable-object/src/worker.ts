@@ -2,6 +2,7 @@ import { createActor, waitFor } from 'xstate';
 import type { WorkerEnvironment } from './types.js';
 import { workerMachine } from './workerMachine.js';
 
+export { Pairing } from './pairingActor.js';
 export { User } from './user.js';
 
 export default {

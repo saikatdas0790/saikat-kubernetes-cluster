@@ -2,8 +2,8 @@ import { expect, test } from '@playwright/test';
 
 const verifiedUser = {
   id: '00000000-0000-4000-8000-000000000001',
-  name: 'ada@example.com',
-  displayName: 'Ada Lovelace'
+  name: 'user-00000000-0000-4000-8000-000000000001',
+  displayName: 'Agent Please user'
 };
 
 const loginOptions = {
@@ -13,9 +13,44 @@ const loginOptions = {
   userVerification: 'required'
 };
 
-test('the passkey frontend completes the browser and transition flow', async ({ page }) => {
+const registrationOptions = {
+  challenge: 'Y2hhbGxlbmdl',
+  rp: { id: 'localhost', name: 'Agent Please' },
+  user: {
+    id: 'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8',
+    name: 'user-00000000-0000-4000-8000-000000000001',
+    displayName: 'Agent Please user'
+  },
+  pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+  authenticatorSelection: {
+    residentKey: 'required',
+    userVerification: 'required'
+  }
+};
+
+function fakeCredential(userId: string) {
+  return {
+    id: 'credential-id',
+    rawId: Uint8Array.from([1, 2, 3]).buffer,
+    response: {
+      attestationObject: Uint8Array.from([4]).buffer,
+      authenticatorData: Uint8Array.from([5]).buffer,
+      clientDataJSON: Uint8Array.from([6]).buffer,
+      signature: Uint8Array.from([7]).buffer,
+      userHandle: new TextEncoder().encode(userId).buffer,
+      getTransports: () => ['internal']
+    },
+    type: 'public-key',
+    authenticatorAttachment: 'platform',
+    getClientExtensionResults: () => ({})
+  };
+}
+
+test('the unified passkey flow logs in with a discoverable passkey', async ({
+  page
+}) => {
   await page.addInitScript((userId) => {
-    const fakeCredential = {
+    const credential = {
       id: 'credential-id',
       rawId: Uint8Array.from([1, 2, 3]).buffer,
       response: {
@@ -34,7 +69,7 @@ test('the passkey frontend completes the browser and transition flow', async ({ 
     });
     Object.defineProperty(navigator, 'credentials', {
       configurable: true,
-      value: { get: async () => fakeCredential }
+      value: { get: async () => credential }
     });
   }, verifiedUser.id);
 
@@ -75,14 +110,173 @@ test('the passkey frontend completes the browser and transition flow', async ({ 
   await expect(passkeyState).toHaveAttribute('data-state', 'idle');
 
   await page.getByTestId('passkey-login-button').click();
+  await page.waitForURL('http://127.0.0.1:4180/');
 
-  await expect(passkeyState).toHaveAttribute('data-state', 'authenticated');
-  await expect(page.getByText('Welcome, Ada Lovelace')).toBeVisible();
   expect(verificationRequest).toMatchObject({
     id: 'credential-id',
     rawId: 'AQID',
     type: 'public-key'
   });
+});
+
+test('the unified flow creates an account after the passkey prompt is dismissed', async ({
+  page
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'PublicKeyCredential', {
+      configurable: true,
+      value: class PublicKeyCredential {}
+    });
+    Object.defineProperty(navigator, 'credentials', {
+      configurable: true,
+      value: {
+        get: async () => {
+          throw new DOMException('No passkey selected.', 'NotAllowedError');
+        },
+        create: async () => ({
+          id: 'credential-id',
+          rawId: Uint8Array.from([1, 2, 3]).buffer,
+          response: {
+            attestationObject: Uint8Array.from([4]).buffer,
+            clientDataJSON: Uint8Array.from([6]).buffer,
+            getTransports: () => ['internal']
+          },
+          type: 'public-key',
+          authenticatorAttachment: 'platform',
+          getClientExtensionResults: () => ({})
+        })
+      }
+    });
+  });
+
+  await page.route('**/user/*/transition', async (route) => {
+    const request = route.request().postDataJSON() as { type: string };
+    if (request.type === 'login.options.requested') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          type: 'login.options.issued',
+          payload: { options: loginOptions }
+        })
+      });
+      return;
+    }
+    if (request.type === 'registration.options.requested') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          type: 'registration.options.issued',
+          payload: { options: registrationOptions }
+        })
+      });
+      return;
+    }
+    if (request.type === 'registration.submitted') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          type: 'registration.completed',
+          payload: { user: verifiedUser }
+        })
+      });
+      return;
+    }
+    await route.fulfill({ status: 400, body: '{}' });
+  });
+
+  await page.goto('/login');
+  await page.getByTestId('passkey-login-button').click();
+  await expect(page.getByTestId('passkey-state')).toHaveAttribute(
+    'data-state',
+    'choosingPath'
+  );
+
+  await page.getByTestId('create-account-button').click();
+  await page.waitForURL('http://127.0.0.1:4180/');
+});
+
+test('the unified flow links a device with a pairing code', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'PublicKeyCredential', {
+      configurable: true,
+      value: class PublicKeyCredential {}
+    });
+    Object.defineProperty(navigator, 'credentials', {
+      configurable: true,
+      value: {
+        create: async () => ({
+          id: 'credential-id',
+          rawId: Uint8Array.from([1, 2, 3]).buffer,
+          response: {
+            attestationObject: Uint8Array.from([4]).buffer,
+            clientDataJSON: Uint8Array.from([6]).buffer,
+            getTransports: () => ['internal']
+          },
+          type: 'public-key',
+          authenticatorAttachment: 'platform',
+          getClientExtensionResults: () => ({})
+        })
+      }
+    });
+  });
+
+  await page.route('**/pairing/*/transition', async (route) => {
+    const request = route.request().postDataJSON() as { type: string };
+    if (request.type === 'pairing.claim') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          type: 'pairing.claimed',
+          payload: {
+            userId: verifiedUser.id,
+            pairingId: 'pairing-id',
+            claimId: 'claim-id',
+            claimSecret: 'claim-secret',
+            expiresAt: Date.now() + 300_000
+          }
+        })
+      });
+      return;
+    }
+    await route.fulfill({ status: 400, body: '{}' });
+  });
+
+  await page.route('**/user/*/transition', async (route) => {
+    const request = route.request().postDataJSON() as { type: string };
+    if (request.type === 'pairing.registration.options.requested') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          type: 'pairing.registration.options.issued',
+          payload: { options: registrationOptions }
+        })
+      });
+      return;
+    }
+    if (request.type === 'pairing.registration.submitted') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          type: 'pairing.completed',
+          payload: { user: verifiedUser }
+        })
+      });
+      return;
+    }
+    await route.fulfill({ status: 400, body: '{}' });
+  });
+
+  await page.goto('/link');
+  await page.getByLabel('Pairing words').fill('alpha bravo delta echo');
+  await page.getByTestId('link-code-submit').click();
+
+  await page.waitForURL('http://127.0.0.1:4180/');
 });
 
 test('the passkey frontend reports unsupported browsers', async ({ page }) => {

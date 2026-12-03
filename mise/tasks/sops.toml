@@ -11,7 +11,7 @@ description = "Encrypt a plain YAML file as SOPS in-place (usage: mise run sops-
 run = '''
 #!/usr/bin/env bash
 set -euo pipefail
-sops --encrypt --in-place "$@"
+sops --encrypt --in-place --encrypted-regex '^(data|stringData)$' "$@"
 '''
 
 [sops-encrypt-stdin]

@@ -1,68 +1,60 @@
 <script lang="ts">
-  import PasskeyLoginScreen from '#lib/shared-components/organisms/PasskeyLoginScreen.svelte';
-  import RegistrationScreen from '#lib/shared-components/organisms/RegistrationScreen.svelte';
-  import UserCounterScreen, {
-    previewUser
-  } from '#lib/shared-components/organisms/UserCounterScreen.svelte';
+  import DeviceEnrollmentScreen from '../_components/DeviceEnrollmentScreen.svelte';
+  import AuthLayout, {
+    previewPasskeyUser
+  } from '../(auth)/+layout.svelte';
+  import HomePage from '../+page.svelte';
+
+  const previewUser = {
+    id: 'preview-user-id',
+    name: 'user-preview-user-id',
+    displayName: 'Agent Please user'
+  };
+  const authenticatedData = {
+    authenticated: true as const,
+    user: previewUser,
+    counter: 42,
+    loadErrorMessage: null
+  };
 </script>
 
 <h1>Offline fixture previews</h1>
 
-<h2>Passkey: checking support</h2>
-<PasskeyLoginScreen previewState="checkingSupport" />
+<h2>Passkey: idle</h2>
+<AuthLayout previewState="idle" />
 
-<h2>Passkey: unsupported</h2>
-<PasskeyLoginScreen previewState="unsupported" />
-
-<h2>Passkey: ready</h2>
-<PasskeyLoginScreen previewState="idle" />
-
-<h2>Passkey: requesting options</h2>
-<PasskeyLoginScreen previewState="requestingOptions" />
-
-<h2>Passkey: awaiting passkey</h2>
-<PasskeyLoginScreen previewState="awaitingPasskey" />
-
-<h2>Passkey: verifying</h2>
-<PasskeyLoginScreen previewState="verifying" />
+<h2>Passkey: choose path</h2>
+<AuthLayout previewState="choosingPath" />
 
 <h2>Passkey: authenticated</h2>
-<PasskeyLoginScreen previewState="authenticated" />
+<AuthLayout previewState="authenticated" previewUser={previewPasskeyUser} />
 
 <h2>Passkey: failed</h2>
-<PasskeyLoginScreen previewState="failed" />
+<AuthLayout previewState="failed" />
 
-<h2>Registration: ready</h2>
-<RegistrationScreen previewState="idle" />
+<h2>Device enrollment: idle</h2>
+<DeviceEnrollmentScreen userId="preview-user-id" previewState="idle" />
 
-<h2>Registration: requesting options</h2>
-<RegistrationScreen previewState="requestingOptions" />
+<h2>Device enrollment: showing code</h2>
+<DeviceEnrollmentScreen userId="preview-user-id" previewState="showing" />
 
-<h2>Registration: awaiting passkey</h2>
-<RegistrationScreen previewState="awaitingPasskey" />
-
-<h2>Registration: submitting</h2>
-<RegistrationScreen previewState="submitting" />
-
-<h2>Registration: complete</h2>
-<RegistrationScreen previewState="registered" />
-
-<h2>Registration: failed</h2>
-<RegistrationScreen previewState="failed" />
+<h2>Device enrollment: linked</h2>
+<DeviceEnrollmentScreen userId="preview-user-id" previewState="consumed" />
 
 <h2>User counter: ready</h2>
-<UserCounterScreen previewState="ready" user={previewUser} counter={42} />
+<HomePage data={authenticatedData} params={{}} form={null} previewState="ready" />
 
 <h2>User counter: incrementing</h2>
-<UserCounterScreen previewState="incrementing" user={previewUser} counter={42} />
+<HomePage data={authenticatedData} params={{}} form={null} previewState="incrementing" />
 
 <h2>User counter: failed</h2>
-<UserCounterScreen
+<HomePage
+  data={authenticatedData}
+  params={{}}
+  form={null}
   previewState="failed"
-  user={previewUser}
-  counter={42}
-  errorMessage="The counter could not be incremented."
+  previewErrorMessage="The counter could not be incremented."
 />
 
 <h2>User counter: signed out</h2>
-<UserCounterScreen previewState="signedOut" user={previewUser} counter={42} />
+<HomePage data={authenticatedData} params={{}} form={null} previewState="signedOut" />

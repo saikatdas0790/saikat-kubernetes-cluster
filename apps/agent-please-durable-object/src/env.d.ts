@@ -5,7 +5,7 @@ declare global {
     interface Env extends WorkerEnvironment {}
     interface GlobalProps {
       mainModule: typeof import('./worker.js');
-      durableNamespaces: 'User';
+      durableNamespaces: 'User' | 'Pairing';
     }
   }
 }

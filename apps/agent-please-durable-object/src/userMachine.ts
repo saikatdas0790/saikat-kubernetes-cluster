@@ -3,10 +3,19 @@ import {
   verifyRegistrationResponse
 } from '@simplewebauthn/server';
 import { isoBase64URL } from '@simplewebauthn/server/helpers';
-import { assign, emit, fromPromise, setup } from 'xstate';
+import { assign, createActor, emit, fromPromise, setup, waitFor } from 'xstate';
+import { pairingCodeMachine } from './pairingCodeMachine.js';
+import type { Pairing } from './pairingActor.js';
 import type {
   CounterCommand,
   LoginCommand,
+  PairingCancelCommand,
+  PairingClaimCommand,
+  PairingCompleteCommand,
+  PairingRegistrationOptionsCommand,
+  PairingStartCommand,
+  PairingStatus,
+  PairingStatusCommand,
   PasskeyUser,
   RegistrationCommand,
   RegistrationResult,
@@ -17,8 +26,51 @@ import type {
   VerifiedRegistration
 } from './types.js';
 
+type PairingRow = {
+  id: string;
+  user_id: string;
+  session_id: string;
+  code_hash: string;
+  status: PairingStatus;
+  created_at: number;
+  expires_at: number;
+  claimed_at: number | null;
+  claim_id: string | null;
+  claim_secret_hash: string | null;
+  consumed_at: number | null;
+  credential_id: string | null;
+};
+
+const pairingLifetimeMilliseconds = 5 * 60 * 1000;
+const sessionLifetimeMilliseconds = 30 * 24 * 60 * 60 * 1000;
+const textEncoder = new TextEncoder();
+
+async function sha256(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', textEncoder.encode(value));
+  const bytes = new Uint8Array(digest);
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+}
+
+function randomSecret(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+}
+
+function pairingError(
+  code: string,
+  message: string,
+  retryable = false
+): Extract<UserResult, { ok: false }> {
+  return { ok: false, error: { code, message, retryable } };
+}
+
 type UserContext = {
   storage: DurableObjectStorage;
+  pairing: DurableObjectNamespace<Pairing>;
   activeCommand: UserCommand | null;
   queuedCommands: UserCommand[];
   verification: VerifiedRegistration | null;
@@ -72,14 +124,53 @@ type SessionInput = {
   command: Extract<UserCommand, { type: 'session.revoke' }>;
 };
 
-const sessionLifetimeMilliseconds = 30 * 24 * 60 * 60 * 1000;
+type PairingStartInput = {
+  storage: DurableObjectStorage;
+  pairing: DurableObjectNamespace<Pairing>;
+  command: PairingStartCommand;
+};
+
+type PairingStatusInput = {
+  storage: DurableObjectStorage;
+  command: PairingStatusCommand;
+};
+
+type PairingCancelInput = {
+  storage: DurableObjectStorage;
+  pairing: DurableObjectNamespace<Pairing>;
+  command: PairingCancelCommand;
+};
+
+type PairingClaimInput = {
+  storage: DurableObjectStorage;
+  command: PairingClaimCommand;
+};
+
+type PairingRegistrationOptionsInput = {
+  storage: DurableObjectStorage;
+  command: PairingRegistrationOptionsCommand;
+};
+
+type VerifyPairingRegistrationInput = {
+  command: PairingCompleteCommand;
+};
+
+type PersistPairingInput = {
+  storage: DurableObjectStorage;
+  pairing: DurableObjectNamespace<Pairing>;
+  command: PairingCompleteCommand;
+  verification: VerifiedRegistration;
+};
 
 export const userMachine = setup({
   types: {
     context: {} as UserContext,
     events: {} as UserCommand,
     emitted: {} as UserEmittedEvent,
-    input: {} as { storage: DurableObjectStorage }
+    input: {} as {
+      storage: DurableObjectStorage;
+      pairing: DurableObjectNamespace<Pairing>;
+    }
   },
   actions: {
     activateCommand: assign({
@@ -149,6 +240,22 @@ export const userMachine = setup({
               user_id TEXT NOT NULL REFERENCES user_profile(id) ON DELETE CASCADE,
               created_at INTEGER NOT NULL,
               expires_at INTEGER NOT NULL
+            ) STRICT
+          `);
+          sql.exec(`
+            CREATE TABLE IF NOT EXISTS device_pairings (
+              id TEXT PRIMARY KEY,
+              user_id TEXT NOT NULL REFERENCES user_profile(id) ON DELETE CASCADE,
+              session_id TEXT NOT NULL,
+              code_hash TEXT NOT NULL,
+              status TEXT NOT NULL CHECK (status IN ('pending', 'claimed', 'consumed', 'cancelled', 'failed')),
+              created_at INTEGER NOT NULL,
+              expires_at INTEGER NOT NULL,
+              claimed_at INTEGER,
+              claim_id TEXT,
+              claim_secret_hash TEXT,
+              consumed_at INTEGER,
+              credential_id TEXT
             ) STRICT
           `);
         });
@@ -236,7 +343,22 @@ export const userMachine = setup({
             createdAt
           );
           sql.exec('INSERT INTO counters (user_id, value) VALUES (?, 0)', user.id);
-          const result: RegistrationResult = { ok: true, kind: 'registration', user };
+          const sessionId = crypto.randomUUID();
+          const sessionExpiresAt = createdAt + sessionLifetimeMilliseconds;
+          sql.exec(
+            'INSERT INTO sessions (id, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)',
+            sessionId,
+            user.id,
+            createdAt,
+            sessionExpiresAt
+          );
+          const result: RegistrationResult = {
+            ok: true,
+            kind: 'registration',
+            user,
+            sessionId,
+            sessionExpiresAt
+          };
           sql.exec(
             'INSERT INTO processed_commands (command_id, command_type, result_json, created_at) VALUES (?, ?, ?, ?)',
             input.command.commandId,
@@ -510,6 +632,432 @@ export const userMachine = setup({
           }
         };
       })
+    ),
+    startPairing: fromPromise<UserResult, PairingStartInput>(async ({ input }) => {
+      const { sql } = input.storage;
+      const session = sql
+        .exec<{ user_id: string; expires_at: number }>(
+          'SELECT user_id, expires_at FROM sessions WHERE id = ?',
+          input.command.sessionId
+        )
+        .toArray()[0];
+      if (
+        !session ||
+        session.user_id !== input.command.userId ||
+        session.expires_at <= input.command.currentTime
+      ) {
+        return pairingError(
+          'session_invalid',
+          'The session is invalid or has expired.'
+        );
+      }
+      const user = sql
+        .exec<{ id: string }>(
+          'SELECT id FROM user_profile WHERE id = ?',
+          input.command.userId
+        )
+        .toArray()[0];
+      if (!user) {
+        return pairingError('user_not_found', 'The user is not registered.');
+      }
+
+      const codeActor = createActor(pairingCodeMachine, {
+        input: { mode: 'generate' }
+      }).start();
+      const codeSnapshot = await waitFor(
+        codeActor,
+        (snapshot) => snapshot.status === 'done'
+      );
+      const codeResult = codeSnapshot.output;
+      codeActor.stop();
+      if (!codeResult) {
+        return pairingError(
+          'pairing_code_failed',
+          'The pairing code could not be generated.',
+          true
+        );
+      }
+      const code = codeResult.code;
+      const pairingId = codeResult.pairingId;
+      const createdAt = input.command.currentTime;
+      const expiresAt = createdAt + pairingLifetimeMilliseconds;
+      sql.exec(
+        `INSERT INTO device_pairings (
+          id, user_id, session_id, code_hash, status, created_at, expires_at
+        ) VALUES (?, ?, ?, ?, 'pending', ?, ?)`,
+        pairingId,
+        input.command.userId,
+        input.command.sessionId,
+        pairingId,
+        createdAt,
+        expiresAt
+      );
+      try {
+        await input.pairing.getByName(pairingId).transition({
+          type: 'pairing.publish',
+          commandId: `${input.command.commandId}:publish`,
+          pairingId,
+          codeHash: pairingId,
+          userId: input.command.userId,
+          sessionId: input.command.sessionId,
+          createdAt,
+          expiresAt
+        });
+      } catch {
+        sql.exec(
+          `UPDATE device_pairings SET status = 'failed' WHERE id = ?`,
+          pairingId
+        );
+        return pairingError(
+          'pairing_publish_failed',
+          'The pairing code could not be published.',
+          true
+        );
+      }
+      return {
+        ok: true,
+        kind: 'pairingStarted',
+        pairingId,
+        code,
+        expiresAt
+      };
+    }),
+    readPairingStatus: fromPromise<UserResult, PairingStatusInput>(
+      async ({ input }) => {
+        const { sql } = input.storage;
+        const session = sql
+          .exec<{ user_id: string; expires_at: number }>(
+            'SELECT user_id, expires_at FROM sessions WHERE id = ?',
+            input.command.sessionId
+          )
+          .toArray()[0];
+        if (
+          !session ||
+          session.user_id !== input.command.userId ||
+          session.expires_at <= input.command.currentTime
+        ) {
+          return pairingError(
+            'session_invalid',
+            'The session is invalid or has expired.'
+          );
+        }
+        const pairing = sql
+          .exec<PairingRow>(
+            'SELECT * FROM device_pairings WHERE id = ? AND user_id = ?',
+            input.command.pairingId,
+            input.command.userId
+          )
+          .toArray()[0];
+        if (!pairing) {
+          return pairingError('pairing_not_found', 'The pairing code was not found.');
+        }
+        const status =
+          (pairing.status === 'pending' || pairing.status === 'claimed') &&
+          pairing.expires_at <= input.command.currentTime
+            ? 'expired'
+            : pairing.status;
+        return {
+          ok: true,
+          kind: 'pairingStatus',
+          status,
+          expiresAt: pairing.expires_at
+        };
+      }
+    ),
+    cancelPairing: fromPromise<UserResult, PairingCancelInput>(async ({ input }) => {
+      const { sql } = input.storage;
+      const session = sql
+        .exec<{ user_id: string; expires_at: number }>(
+          'SELECT user_id, expires_at FROM sessions WHERE id = ?',
+          input.command.sessionId
+        )
+        .toArray()[0];
+      if (
+        !session ||
+        session.user_id !== input.command.userId ||
+        session.expires_at <= input.command.currentTime
+      ) {
+        return pairingError(
+          'session_invalid',
+          'The session is invalid or has expired.'
+        );
+      }
+      const pairing = sql
+        .exec<PairingRow>(
+          'SELECT * FROM device_pairings WHERE id = ? AND user_id = ?',
+          input.command.pairingId,
+          input.command.userId
+        )
+        .toArray()[0];
+      if (!pairing) {
+        return pairingError('pairing_not_found', 'The pairing code was not found.');
+      }
+      if (pairing.status === 'pending' || pairing.status === 'claimed') {
+        sql.exec(
+          `UPDATE device_pairings SET status = 'cancelled' WHERE id = ?`,
+          pairing.id
+        );
+        await input.pairing
+          .getByName(pairing.id)
+          .transition({
+            type: 'pairing.cancel',
+            commandId: `${input.command.commandId}:cancel`,
+            userId: input.command.userId,
+            pairingId: pairing.id,
+            currentTime: input.command.currentTime
+          })
+          .catch(() => undefined);
+      }
+      return {
+        ok: true,
+        kind: 'pairingCancelled',
+        status: pairing.status === 'consumed' ? 'consumed' : 'cancelled'
+      };
+    }),
+    claimPairing: fromPromise<UserResult, PairingClaimInput>(async ({ input }) => {
+      const { sql } = input.storage;
+      const pairing = sql
+        .exec<PairingRow>(
+          'SELECT * FROM device_pairings WHERE id = ? AND user_id = ?',
+          input.command.pairingId,
+          input.command.userId
+        )
+        .toArray()[0];
+      if (!pairing || pairing.code_hash !== input.command.codeHash) {
+        return pairingError('pairing_not_found', 'The pairing code is not valid.');
+      }
+      if (pairing.status !== 'pending') {
+        return pairingError(
+          'pairing_unavailable',
+          'This pairing code is no longer available.'
+        );
+      }
+      if (pairing.expires_at <= input.command.currentTime) {
+        return pairingError('pairing_expired', 'This pairing code has expired.');
+      }
+      const claimId = crypto.randomUUID();
+      const claimSecret = randomSecret();
+      const claimSecretHash = await sha256(claimSecret);
+      sql.exec(
+        `UPDATE device_pairings
+         SET status = 'claimed', claimed_at = ?, claim_id = ?, claim_secret_hash = ?
+         WHERE id = ?`,
+        input.command.currentTime,
+        claimId,
+        claimSecretHash,
+        pairing.id
+      );
+      return {
+        ok: true,
+        kind: 'pairingClaim',
+        userId: pairing.user_id,
+        pairingId: pairing.id,
+        claimId,
+        claimSecret,
+        expiresAt: pairing.expires_at
+      };
+    }),
+    readPairingRegistrationOptions: fromPromise<
+      UserResult,
+      PairingRegistrationOptionsInput
+    >(async ({ input }) => {
+      const { sql } = input.storage;
+      const pairing = sql
+        .exec<PairingRow>(
+          'SELECT * FROM device_pairings WHERE id = ? AND user_id = ?',
+          input.command.pairingId,
+          input.command.userId
+        )
+        .toArray()[0];
+      if (
+        !pairing ||
+        pairing.status !== 'claimed' ||
+        pairing.claim_id !== input.command.claimId ||
+        !pairing.claim_secret_hash ||
+        pairing.claim_secret_hash !== (await sha256(input.command.claimSecret))
+      ) {
+        return pairingError(
+          'pairing_claim_invalid',
+          'The device link is invalid. Start again from the other device.'
+        );
+      }
+      if (pairing.expires_at <= input.command.currentTime) {
+        return pairingError('pairing_expired', 'This pairing code has expired.');
+      }
+      const userRow = sql
+        .exec<{ id: string; name: string; display_name: string }>(
+          'SELECT id, name, display_name FROM user_profile WHERE id = ?',
+          input.command.userId
+        )
+        .toArray()[0];
+      if (!userRow) {
+        return pairingError('user_not_found', 'The user is not registered.');
+      }
+      const credentials = sql
+        .exec<{ id: string; transports: string } >(
+          'SELECT id, transports FROM passkeys WHERE user_id = ?',
+          input.command.userId
+        )
+        .toArray()
+        .map((credential) => ({
+          id: credential.id,
+          transports: JSON.parse(credential.transports) as string[]
+        }));
+      return {
+        ok: true,
+        kind: 'pairingOptions',
+        user: {
+          id: userRow.id,
+          name: userRow.name,
+          displayName: userRow.display_name
+        },
+        credentials
+      };
+    }),
+    verifyPairingRegistration: fromPromise<
+      VerifiedRegistration,
+      VerifyPairingRegistrationInput
+    >(async ({ input }) => {
+      const verification = await verifyRegistrationResponse({
+        response: input.command.credential,
+        expectedChallenge: input.command.challenge,
+        expectedOrigin: input.command.expectedOrigin,
+        expectedRPID: input.command.expectedRpId,
+        requireUserVerification: true
+      });
+      if (!verification.verified || !verification.registrationInfo) {
+        throw new Error('The authenticator response could not be verified.');
+      }
+      const { credential, credentialDeviceType, credentialBackedUp } =
+        verification.registrationInfo;
+      return {
+        credentialId: credential.id,
+        publicKey: credential.publicKey,
+        counter: credential.counter,
+        transports: credential.transports ?? [],
+        deviceType: credentialDeviceType,
+        backedUp: credentialBackedUp
+      };
+    }),
+    persistPairingRegistration: fromPromise<UserResult, PersistPairingInput>(
+      async ({ input }) => {
+        const claimSecretHash = await sha256(input.command.claimSecret);
+        const result = input.storage.transactionSync((): UserResult => {
+          const { sql } = input.storage;
+          const existingCommand = sql
+            .exec<{ result_json: string }>(
+              'SELECT result_json FROM processed_commands WHERE command_id = ?',
+              input.command.commandId
+            )
+            .toArray()[0];
+          if (existingCommand) {
+            return JSON.parse(existingCommand.result_json) as UserResult;
+          }
+          const pairing = sql
+            .exec<PairingRow>(
+              'SELECT * FROM device_pairings WHERE id = ? AND user_id = ?',
+              input.command.pairingId,
+              input.command.userId
+            )
+            .toArray()[0];
+          if (
+            !pairing ||
+            pairing.status !== 'claimed' ||
+            pairing.claim_id !== input.command.claimId ||
+            pairing.claim_secret_hash !== claimSecretHash ||
+            pairing.expires_at <= input.command.currentTime
+          ) {
+            return pairingError(
+              'pairing_claim_invalid',
+              'The device link is invalid or has expired.'
+            );
+          }
+          const userRow = sql
+            .exec<{ id: string; name: string; display_name: string }>(
+              'SELECT id, name, display_name FROM user_profile WHERE id = ?',
+              input.command.userId
+            )
+            .toArray()[0];
+          if (!userRow) {
+            return pairingError('user_not_found', 'The user is not registered.');
+          }
+          const existingCredential = sql
+            .exec<{ id: string }>(
+              'SELECT id FROM passkeys WHERE id = ?',
+              input.verification.credentialId
+            )
+            .toArray()[0];
+          if (existingCredential) {
+            return pairingError(
+              'credential_already_registered',
+              'This passkey is already registered.'
+            );
+          }
+          const user: PasskeyUser = {
+            id: userRow.id,
+            name: userRow.name,
+            displayName: userRow.display_name
+          };
+          const publicKeyBuffer = input.verification.publicKey.slice().buffer;
+          const createdAt = input.command.currentTime;
+          const sessionId = crypto.randomUUID();
+          const sessionExpiresAt = createdAt + sessionLifetimeMilliseconds;
+          sql.exec(
+            'INSERT INTO passkeys (id, user_id, public_key, counter, transports, device_type, backed_up, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+            input.verification.credentialId,
+            user.id,
+            publicKeyBuffer,
+            input.verification.counter,
+            JSON.stringify(input.verification.transports),
+            input.verification.deviceType,
+            input.verification.backedUp ? 1 : 0,
+            createdAt
+          );
+          sql.exec(
+            'INSERT INTO sessions (id, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)',
+            sessionId,
+            user.id,
+            createdAt,
+            sessionExpiresAt
+          );
+          sql.exec(
+            `UPDATE device_pairings
+             SET status = 'consumed', consumed_at = ?, credential_id = ?
+             WHERE id = ?`,
+            createdAt,
+            input.verification.credentialId,
+            pairing.id
+          );
+          const completed: UserResult = {
+            ok: true,
+            kind: 'login',
+            user,
+            sessionId,
+            sessionExpiresAt
+          };
+          sql.exec(
+            'INSERT INTO processed_commands (command_id, command_type, result_json, created_at) VALUES (?, ?, ?, ?)',
+            input.command.commandId,
+            'pairing.complete',
+            JSON.stringify(completed),
+            createdAt
+          );
+          return completed;
+        });
+        if (result.ok && result.kind === 'login') {
+          await input.pairing
+            .getByName(input.command.pairingId)
+            .transition({
+              type: 'pairing.consume',
+              commandId: `${input.command.commandId}:consume`,
+              userId: input.command.userId,
+              pairingId: input.command.pairingId,
+              currentTime: input.command.currentTime
+            })
+            .catch(() => undefined);
+        }
+        return result;
+      }
     )
   }
 }).createMachine({
@@ -517,6 +1065,7 @@ export const userMachine = setup({
   initial: 'initializing',
   context: ({ input }) => ({
     storage: input.storage,
+    pairing: input.pairing,
     activeCommand: null,
     queuedCommands: [],
     verification: null,
@@ -576,6 +1125,38 @@ export const userMachine = setup({
           guard: ({ context }) => context.queuedCommands[0]?.type === 'session.revoke',
           target: 'revokingSession',
           actions: 'dequeueCommand'
+        },
+        {
+          guard: ({ context }) => context.queuedCommands[0]?.type === 'pairing.start',
+          target: 'startingPairing',
+          actions: 'dequeueCommand'
+        },
+        {
+          guard: ({ context }) => context.queuedCommands[0]?.type === 'pairing.status',
+          target: 'readingPairingStatus',
+          actions: 'dequeueCommand'
+        },
+        {
+          guard: ({ context }) => context.queuedCommands[0]?.type === 'pairing.cancel',
+          target: 'cancellingPairing',
+          actions: 'dequeueCommand'
+        },
+        {
+          guard: ({ context }) => context.queuedCommands[0]?.type === 'pairing.claim',
+          target: 'claimingPairing',
+          actions: 'dequeueCommand'
+        },
+        {
+          guard: ({ context }) =>
+            context.queuedCommands[0]?.type === 'pairing.registration.options',
+          target: 'readingPairingOptions',
+          actions: 'dequeueCommand'
+        },
+        {
+          guard: ({ context }) =>
+            context.queuedCommands[0]?.type === 'pairing.complete',
+          target: 'verifyingPairingRegistration',
+          actions: 'dequeueCommand'
         }
       ]
     },
@@ -602,6 +1183,30 @@ export const userMachine = setup({
         },
         'session.revoke': {
           target: 'revokingSession',
+          actions: 'activateCommand'
+        },
+        'pairing.start': {
+          target: 'startingPairing',
+          actions: 'activateCommand'
+        },
+        'pairing.status': {
+          target: 'readingPairingStatus',
+          actions: 'activateCommand'
+        },
+        'pairing.cancel': {
+          target: 'cancellingPairing',
+          actions: 'activateCommand'
+        },
+        'pairing.claim': {
+          target: 'claimingPairing',
+          actions: 'activateCommand'
+        },
+        'pairing.registration.options': {
+          target: 'readingPairingOptions',
+          actions: 'activateCommand'
+        },
+        'pairing.complete': {
+          target: 'verifyingPairingRegistration',
           actions: 'activateCommand'
         }
       }
@@ -889,6 +1494,280 @@ export const userMachine = setup({
                 retryable: true
               }
             })
+          })
+        }
+      }
+    },
+    startingPairing: {
+      on: {
+        '*': { actions: 'queueCommand' }
+      },
+      invoke: {
+        src: 'startPairing',
+        input: ({ context }) => {
+          if (context.activeCommand?.type !== 'pairing.start') {
+            throw new Error('A pairing start command is required.');
+          }
+          return {
+            storage: context.storage,
+            pairing: context.pairing,
+            command: context.activeCommand
+          };
+        },
+        onDone: [
+          {
+            guard: ({ event }) => event.output.ok,
+            target: 'completed',
+            actions: assign({ result: ({ event }) => event.output })
+          },
+          {
+            target: 'failed',
+            actions: assign({ result: ({ event }) => event.output })
+          }
+        ],
+        onError: {
+          target: 'failed',
+          actions: assign({
+            result: ({ event }) =>
+              pairingError(
+                'pairing_start_failed',
+                event.error instanceof Error
+                  ? event.error.message
+                  : 'The pairing code could not be created.',
+                true
+              )
+          })
+        }
+      }
+    },
+    readingPairingStatus: {
+      on: {
+        '*': { actions: 'queueCommand' }
+      },
+      invoke: {
+        src: 'readPairingStatus',
+        input: ({ context }) => {
+          if (context.activeCommand?.type !== 'pairing.status') {
+            throw new Error('A pairing status command is required.');
+          }
+          return { storage: context.storage, command: context.activeCommand };
+        },
+        onDone: [
+          {
+            guard: ({ event }) => event.output.ok,
+            target: 'completed',
+            actions: assign({ result: ({ event }) => event.output })
+          },
+          {
+            target: 'failed',
+            actions: assign({ result: ({ event }) => event.output })
+          }
+        ],
+        onError: {
+          target: 'failed',
+          actions: assign({
+            result: ({ event }) =>
+              pairingError(
+                'pairing_status_failed',
+                event.error instanceof Error
+                  ? event.error.message
+                  : 'The pairing status could not be read.',
+                true
+              )
+          })
+        }
+      }
+    },
+    cancellingPairing: {
+      on: {
+        '*': { actions: 'queueCommand' }
+      },
+      invoke: {
+        src: 'cancelPairing',
+        input: ({ context }) => {
+          if (context.activeCommand?.type !== 'pairing.cancel') {
+            throw new Error('A pairing cancel command is required.');
+          }
+          return {
+            storage: context.storage,
+            pairing: context.pairing,
+            command: context.activeCommand
+          };
+        },
+        onDone: [
+          {
+            guard: ({ event }) => event.output.ok,
+            target: 'completed',
+            actions: assign({ result: ({ event }) => event.output })
+          },
+          {
+            target: 'failed',
+            actions: assign({ result: ({ event }) => event.output })
+          }
+        ],
+        onError: {
+          target: 'failed',
+          actions: assign({
+            result: ({ event }) =>
+              pairingError(
+                'pairing_cancel_failed',
+                event.error instanceof Error
+                  ? event.error.message
+                  : 'The pairing could not be cancelled.',
+                true
+              )
+          })
+        }
+      }
+    },
+    claimingPairing: {
+      on: {
+        '*': { actions: 'queueCommand' }
+      },
+      invoke: {
+        src: 'claimPairing',
+        input: ({ context }) => {
+          if (context.activeCommand?.type !== 'pairing.claim') {
+            throw new Error('A pairing claim command is required.');
+          }
+          return { storage: context.storage, command: context.activeCommand };
+        },
+        onDone: [
+          {
+            guard: ({ event }) => event.output.ok,
+            target: 'completed',
+            actions: assign({ result: ({ event }) => event.output })
+          },
+          {
+            target: 'failed',
+            actions: assign({ result: ({ event }) => event.output })
+          }
+        ],
+        onError: {
+          target: 'failed',
+          actions: assign({
+            result: ({ event }) =>
+              pairingError(
+                'pairing_claim_failed',
+                event.error instanceof Error
+                  ? event.error.message
+                  : 'The device could not be linked.',
+                true
+              )
+          })
+        }
+      }
+    },
+    readingPairingOptions: {
+      on: {
+        '*': { actions: 'queueCommand' }
+      },
+      invoke: {
+        src: 'readPairingRegistrationOptions',
+        input: ({ context }) => {
+          if (context.activeCommand?.type !== 'pairing.registration.options') {
+            throw new Error('A pairing registration options command is required.');
+          }
+          return { storage: context.storage, command: context.activeCommand };
+        },
+        onDone: [
+          {
+            guard: ({ event }) => event.output.ok,
+            target: 'completed',
+            actions: assign({ result: ({ event }) => event.output })
+          },
+          {
+            target: 'failed',
+            actions: assign({ result: ({ event }) => event.output })
+          }
+        ],
+        onError: {
+          target: 'failed',
+          actions: assign({
+            result: ({ event }) =>
+              pairingError(
+                'pairing_options_failed',
+                event.error instanceof Error
+                  ? event.error.message
+                  : 'The passkey options could not be created.',
+                true
+              )
+          })
+        }
+      }
+    },
+    verifyingPairingRegistration: {
+      on: {
+        '*': { actions: 'queueCommand' }
+      },
+      invoke: {
+        src: 'verifyPairingRegistration',
+        input: ({ context }) => {
+          if (context.activeCommand?.type !== 'pairing.complete') {
+            throw new Error('A pairing completion command is required.');
+          }
+          return { command: context.activeCommand };
+        },
+        onDone: {
+          target: 'persistingPairingRegistration',
+          actions: assign({ verification: ({ event }) => event.output })
+        },
+        onError: {
+          target: 'failed',
+          actions: assign({
+            result: ({ event }) =>
+              pairingError(
+                'pairing_verification_failed',
+                event.error instanceof Error
+                  ? event.error.message
+                  : 'The passkey could not be verified.'
+              )
+          })
+        }
+      }
+    },
+    persistingPairingRegistration: {
+      on: {
+        '*': { actions: 'queueCommand' }
+      },
+      invoke: {
+        src: 'persistPairingRegistration',
+        input: ({ context }) => {
+          if (
+            context.activeCommand?.type !== 'pairing.complete' ||
+            !context.verification
+          ) {
+            throw new Error('Verified pairing registration data is required.');
+          }
+          return {
+            storage: context.storage,
+            pairing: context.pairing,
+            command: context.activeCommand,
+            verification: context.verification
+          };
+        },
+        onDone: [
+          {
+            guard: ({ event }) => event.output.ok,
+            target: 'completed',
+            actions: assign({ result: ({ event }) => event.output })
+          },
+          {
+            target: 'failed',
+            actions: assign({ result: ({ event }) => event.output })
+          }
+        ],
+        onError: {
+          target: 'failed',
+          actions: assign({
+            result: ({ event }) =>
+              pairingError(
+                'pairing_persistence_failed',
+                event.error instanceof Error
+                  ? event.error.message
+                  : 'The passkey could not be saved.',
+                true
+              )
           })
         }
       }

@@ -4,7 +4,7 @@ Clustered workerd deployment for the Agent Please backend. The Worker bundle is 
 
 Run `mise run agent-please-durable-object-build` after changing backend source and commit the regenerated bundle with the source. The bundle externalizes only `cloudflare:workers`, which workerd provides.
 
-The production `wrangler.json` is a SOPS-encrypted Secret named `agent-please-durable-object-config`, mounted at `/app/wrangler.json`. It contains the WebAuthn relying-party configuration and `CHALLENGE_COOKIE_SECRET`. The worker bundle is a generated ConfigMap mounted at `/app/dist/worker.js`. Reloader restarts the Deployment when the config or credentials Secret changes.
+The production `wrangler.json` is a SOPS-encrypted Secret named `agent-please-durable-object-config`, mounted at `/app/wrangler.json`. It contains the WebAuthn relying-party configuration, `CHALLENGE_COOKIE_SECRET`, and the `USER` and `PAIRING` Durable Object bindings/migrations. The worker bundle is a generated ConfigMap mounted at `/app/dist/worker.js`. Reloader restarts the Deployment when the config or credentials Secret changes.
 
 The cluster uses the shared `workerd` bucket with the dedicated prefix `s3://workerd/agent-please/durable-object`, identity `workerd-agent-please`, and the policy/Job in `kubernetes/infrastructure/rustfs/`. The cluster key and RustFS secret key live in `credentials.sops.yaml`; the RustFS provisioning copy lives in `agent-please-durable-object-provisioning.sops.yaml`. Keep the prefix and migration identity stable.
 

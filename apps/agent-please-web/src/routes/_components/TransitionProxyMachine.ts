@@ -2,7 +2,8 @@ import { assign, fromPromise, setup } from 'xstate';
 
 export interface TransitionProxyInput {
   authApiUrl: string;
-  userId: string;
+  actorType: 'user' | 'pairing';
+  actorId: string;
   request: Request;
   fetch: typeof fetch;
 }
@@ -27,7 +28,7 @@ export const transitionProxyMachine = setup({
       async ({ input }) => {
         try {
           const url = new URL(
-            `/user/${encodeURIComponent(input.userId)}/transition`,
+            `/${input.actorType}/${encodeURIComponent(input.actorId)}/transition`,
             input.authApiUrl
           );
           const headers = new Headers();

@@ -1,0 +1,477 @@
+<script module lang="ts">
+  import type { PasskeyUser as PasskeyUserFixture } from '#lib/authTypes.js';
+
+  export const previewPasskeyUser: PasskeyUserFixture = {
+    id: 'preview-user-id',
+    name: 'user-preview-user-id',
+    displayName: 'Agent Please user'
+  };
+
+  export type PasskeyPreviewState =
+    | 'checkingSupport'
+    | 'unsupported'
+    | 'idle'
+    | 'requestingLoginOptions'
+    | 'awaitingLoginPasskey'
+    | 'verifyingLogin'
+    | 'choosingPath'
+    | 'creatingAccount'
+    | 'linkingDevice'
+    | 'authenticated'
+    | 'failed';
+</script>
+
+<script lang="ts">
+  import { useMachine } from '@xstate/svelte';
+  import { goto } from '$app/navigation';
+  import { page } from '$app/state';
+  import { onMount, type Snippet } from 'svelte';
+  import { passkeyMachine } from './_components/PasskeyMachine.js';
+  import type { PasskeyUser } from '#lib/authTypes.js';
+
+  type AuthLayoutProps = {
+    previewState?: PasskeyPreviewState | null;
+    previewUser?: PasskeyUser;
+    previewErrorMessage?: string;
+    children?: Snippet;
+  };
+
+  let {
+    previewState = null,
+    previewUser = previewPasskeyUser,
+    previewErrorMessage = 'The passkey request could not be completed.',
+    children
+  }: AuthLayoutProps = $props();
+
+  const { snapshot, send } = useMachine(passkeyMachine, { input: {} });
+  const currentState = $derived(previewState ?? $snapshot.value);
+  const currentStateName = $derived(
+    typeof currentState === 'string' ? currentState : Object.keys(currentState)[0]
+  );
+  const nestedState = $derived(
+    typeof currentState === 'string' ? null : Object.values(currentState)[0]
+  );
+  const errorMessage = $derived(
+    previewState === null
+      ? $snapshot.context.errorMessage
+      : previewState === 'failed'
+        ? previewErrorMessage
+        : null
+  );
+  const isBusy = $derived(
+    currentStateName === 'requestingLoginOptions' ||
+      currentStateName === 'awaitingLoginPasskey' ||
+      currentStateName === 'verifyingLogin' ||
+      currentStateName === 'creatingAccount' ||
+      (currentStateName === 'linkingDevice' &&
+        nestedState !== 'enteringCode' &&
+        nestedState !== 'scanning')
+  );
+
+  let videoElement = $state<HTMLVideoElement | undefined>(undefined);
+
+  onMount(() => {
+    if (previewState !== null || page.url.pathname !== '/link') return;
+    const code = new URLSearchParams(window.location.hash.slice(1)).get('code');
+    if (code) {
+      window.history.replaceState(null, '', window.location.pathname);
+      send({ type: 'link.requested', code });
+    } else {
+      send({ type: 'link.requested' });
+    }
+  });
+
+  $effect(() => {
+    if (currentStateName === 'scanning' && videoElement) {
+      send({ type: 'scanner.ready', videoElement });
+    }
+  });
+
+  $effect(() => {
+    if (previewState === null && $snapshot.matches('authenticated')) {
+      void goto('/');
+    }
+  });
+
+  function submitCode(event: SubmitEvent) {
+    event.preventDefault();
+    send({ type: 'code.submitted' });
+  }
+</script>
+
+<svelte:head>
+  <title>Agent Please · Continue with passkey</title>
+  <meta
+    name="description"
+    content="Sign in, create an account, or link this device with a passkey."
+  />
+</svelte:head>
+
+<main class="page-shell">
+  <section class="auth-card" aria-labelledby="auth-heading" aria-busy={isBusy}>
+    <p class="eyebrow">Agent Please</p>
+    <h1 id="auth-heading">Continue with a passkey</h1>
+    <p class="description">
+      Use your fingerprint, face, screen lock, or security key. No password needed.
+    </p>
+
+    <p class="status" data-testid="passkey-state" data-state={currentStateName} aria-live="polite">
+      <span class="status-dot" aria-hidden="true"></span>
+      {#if currentStateName === 'checkingSupport'}
+        Checking passkey support…
+      {:else if currentStateName === 'unsupported'}
+        Passkeys unavailable
+      {:else if currentStateName === 'idle'}
+        Ready to continue
+      {:else if currentStateName === 'requestingLoginOptions'}
+        Preparing passkey…
+      {:else if currentStateName === 'awaitingLoginPasskey'}
+        Waiting for your passkey…
+      {:else if currentStateName === 'verifyingLogin'}
+        Verifying your passkey…
+      {:else if currentStateName === 'choosingPath'}
+        No passkey was used
+      {:else if currentStateName === 'creatingAccount'}
+        Creating your account…
+      {:else if currentStateName === 'linkingDevice'}
+        Linking this device…
+      {:else if currentStateName === 'authenticated'}
+        Signed in
+      {:else}
+        Something went wrong
+      {/if}
+    </p>
+
+    <noscript>
+      <p class="message">JavaScript is required to use a passkey.</p>
+    </noscript>
+
+    {#if currentStateName === 'unsupported'}
+      <p class="message">
+        This browser does not support passkeys. Try a current version of Chrome, Safari,
+        or Edge.
+      </p>
+    {:else if currentStateName === 'authenticated'}
+      <div class="success-panel">
+        <p class="success-title">Welcome, {previewState ? previewUser.displayName : $snapshot.context.user?.displayName}</p>
+        <a class="continue-link" href="/">Continue to counter</a>
+      </div>
+    {:else if currentStateName === 'choosingPath'}
+      <p class="message">
+        Create a new account, or link this device to an account that is already signed
+        in on another device.
+      </p>
+      <div class="actions">
+        <button
+          type="button"
+          class="primary-button"
+          data-testid="create-account-button"
+          disabled={previewState !== null}
+          onclick={() => send({ type: 'create.requested' })}
+        >
+          Create a new account
+        </button>
+        <button
+          type="button"
+          class="secondary-button"
+          data-testid="link-device-button"
+          disabled={previewState !== null}
+          onclick={() => send({ type: 'link.requested' })}
+        >
+          Link this device
+        </button>
+        <button
+          type="button"
+          class="secondary-button"
+          disabled={previewState !== null}
+          onclick={() => send({ type: 'continue.requested' })}
+        >
+          Try passkey again
+        </button>
+      </div>
+    {:else if currentStateName === 'linkingDevice' && nestedState === 'enteringCode'}
+      <form onsubmit={submitCode}>
+        <label>
+          <span>Pairing words</span>
+          <input
+            type="text"
+            name="code"
+            autocomplete="off"
+            autocapitalize="none"
+            spellcheck="false"
+            required
+            value={$snapshot.context.code}
+            disabled={previewState !== null}
+            oninput={(event) =>
+              send({ type: 'code.changed', code: event.currentTarget.value })}
+          />
+        </label>
+        <div class="actions">
+          <button
+            type="submit"
+            class="primary-button"
+            data-testid="link-code-submit"
+            disabled={previewState !== null || $snapshot.context.code.trim().length === 0}
+          >
+            Link this device
+          </button>
+          <button
+            type="button"
+            class="secondary-button"
+            data-testid="scan-qr-button"
+            disabled={previewState !== null}
+            onclick={() => send({ type: 'scan.requested' })}
+          >
+            Scan QR code
+          </button>
+        </div>
+      </form>
+    {:else if currentStateName === 'linkingDevice' && (nestedState === 'scanning' || nestedState === 'readingQrCode')}
+      <div class="scanner">
+        <!-- svelte-ignore a11y_media_has_caption -->
+        <video bind:this={videoElement} autoplay playsinline muted></video>
+        <button
+          type="button"
+          class="secondary-button"
+          disabled={previewState !== null}
+          onclick={() => send({ type: 'scan.cancelled' })}
+        >
+          Cancel scan
+        </button>
+      </div>
+    {:else if currentStateName === 'failed'}
+      {#if errorMessage}
+        <p class="error-message" role="alert">{errorMessage}</p>
+      {/if}
+      <button
+        type="button"
+        class="primary-button"
+        data-testid="passkey-retry-button"
+        disabled={previewState !== null}
+        onclick={() => send({ type: 'retry.requested' })}
+      >
+        Try again
+      </button>
+    {:else if currentStateName !== 'checkingSupport'}
+      <button
+        type="button"
+        class="primary-button"
+        data-testid="passkey-login-button"
+        disabled={previewState !== null || isBusy}
+        onclick={() => send({ type: 'continue.requested' })}
+      >
+        {#if isBusy}
+          Waiting…
+        {:else}
+          Continue with passkey
+        {/if}
+      </button>
+    {/if}
+
+    {#if currentStateName === 'idle'}
+      <p class="note">
+        New here? Continue and create a passkey, or link this device from an account
+        that is already signed in.
+      </p>
+    {/if}
+  </section>
+</main>
+
+{@render children?.()}
+
+<style>
+  .page-shell {
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    padding: 2rem 1.25rem;
+  }
+
+  .auth-card {
+    width: min(100%, 32rem);
+    padding: clamp(1.5rem, 5vw, 3rem);
+    border: 1px solid var(--border-color);
+    border-radius: 1.5rem;
+    background: var(--card-background);
+    box-shadow: 0 1.5rem 4rem var(--shadow-color);
+    text-align: center;
+  }
+
+  .eyebrow {
+    margin: 0 0 0.75rem;
+    color: var(--accent-color);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: clamp(2rem, 7vw, 3rem);
+    letter-spacing: -0.04em;
+  }
+
+  .description {
+    margin: 1rem auto 0;
+    max-width: 24rem;
+    color: var(--muted-text-color);
+    line-height: 1.6;
+  }
+
+  .status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 1.5rem 0;
+    color: var(--muted-text-color);
+    font-size: 0.875rem;
+  }
+
+  .status-dot {
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 999px;
+    background: var(--accent-color);
+  }
+
+  .status[data-state='failed'] .status-dot,
+  .status[data-state='unsupported'] .status-dot {
+    background: var(--error-color);
+  }
+
+  .status[data-state='requestingLoginOptions'] .status-dot,
+  .status[data-state='awaitingLoginPasskey'] .status-dot,
+  .status[data-state='verifyingLogin'] .status-dot,
+  .status[data-state='creatingAccount'] .status-dot,
+  .status[data-state='linkingDevice'] .status-dot {
+    animation: pulse 1s ease-in-out infinite alternate;
+  }
+
+  .message,
+  .note {
+    margin: 1rem auto 0;
+    max-width: 24rem;
+    color: var(--muted-text-color);
+    line-height: 1.6;
+  }
+
+  .note {
+    font-size: 0.8125rem;
+  }
+
+  .error-message {
+    margin: 1.25rem 0 0;
+    padding: 0.875rem 1rem;
+    border: 1px solid var(--error-border-color);
+    border-radius: 0.75rem;
+    background: var(--error-background);
+    color: var(--error-color);
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.75rem;
+    margin-top: 1.5rem;
+  }
+
+  .primary-button,
+  .secondary-button,
+  .continue-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.875rem;
+    padding: 0.75rem 1.25rem;
+    border-radius: 999px;
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .primary-button,
+  .continue-link {
+    border: 0;
+    background: var(--accent-color);
+    color: var(--accent-text-color);
+  }
+
+  .secondary-button {
+    border: 1px solid var(--border-color);
+    background: transparent;
+    color: var(--accent-color);
+  }
+
+  .primary-button:disabled,
+  .secondary-button:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+
+  .primary-button:focus-visible,
+  .secondary-button:focus-visible,
+  .continue-link:focus-visible {
+    outline: 3px solid var(--focus-color);
+    outline-offset: 3px;
+  }
+
+  form {
+    margin-top: 1.5rem;
+  }
+
+  label {
+    display: grid;
+    gap: 0.5rem;
+    text-align: left;
+    font-weight: 600;
+  }
+
+  input {
+    width: 100%;
+    min-height: 2.875rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--border-color);
+    border-radius: 0.75rem;
+    background: var(--card-background);
+    color: inherit;
+    font: inherit;
+  }
+
+  .scanner {
+    display: grid;
+    gap: 1rem;
+    justify-items: center;
+  }
+
+  video {
+    width: min(100%, 20rem);
+    aspect-ratio: 1;
+    border-radius: 1rem;
+    background: #000;
+    object-fit: cover;
+  }
+
+  .success-panel {
+    display: grid;
+    gap: 1rem;
+    justify-items: center;
+  }
+
+  .success-title {
+    margin: 0;
+    font-weight: 700;
+  }
+
+  @keyframes pulse {
+    from {
+      opacity: 0.4;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+</style>

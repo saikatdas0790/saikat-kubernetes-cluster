@@ -107,7 +107,7 @@ fi
 ready_http = "http://localhost:8083/"
 
 [daemons.agent-please-durable-object]
-run = "npm run dev -- --var CHALLENGE_COOKIE_SECRET:$AGENT_PLEASE_CHALLENGE_COOKIE_SECRET"
+run = "npm run dev -- --var CHALLENGE_COOKIE_SECRET:$AGENT_PLEASE_CHALLENGE_COOKIE_SECRET --var WEBAUTHN_ORIGIN:http://localhost:5173 --var WEBAUTHN_RP_ID:localhost"
 dir = "apps/agent-please-durable-object"
 ready_http = "http://localhost:8787/healthz"
 stop_signal = "SIGINT"

@@ -86,6 +86,5 @@ test('the passkey frontend works with a Chromium virtual authenticator', async (
   await expect(passkeyState).toHaveAttribute('data-state', 'idle');
   await page.getByTestId('passkey-login-button').click();
 
-  await expect(passkeyState).toHaveAttribute('data-state', 'authenticated');
-  await expect(page.getByText('Welcome, Ada Lovelace')).toBeVisible();
+  await page.waitForURL('http://localhost:4180/');
 });
