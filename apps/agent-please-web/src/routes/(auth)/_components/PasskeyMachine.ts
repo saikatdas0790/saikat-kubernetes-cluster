@@ -39,6 +39,7 @@ export type PasskeyContext = {
   autoSubmitCode: boolean;
   pairing: PairingClaim | null;
   videoElement: HTMLVideoElement | null;
+  scannerState: 'requestingPermission' | 'scanning';
   errorMessage: string | null;
 };
 
@@ -60,6 +61,7 @@ export function createInitialPasskeyContext(input: PasskeyInput): PasskeyContext
     autoSubmitCode: Boolean(input.initialLinkCode),
     pairing: null,
     videoElement: null,
+    scannerState: 'requestingPermission',
     errorMessage: null
   };
 }
@@ -685,7 +687,10 @@ export const passkeyMachine = setup({
               target: 'claiming',
               actions: assign({ autoSubmitCode: () => false })
             },
-            'scan.requested': { target: 'scanning' }
+            'scan.requested': {
+              target: 'scanning',
+              actions: assign({ scannerState: () => 'requestingPermission' })
+            }
           }
         },
         scanning: {
@@ -693,7 +698,8 @@ export const passkeyMachine = setup({
             'scanner.ready': {
               target: 'readingQrCode',
               actions: assign({
-                videoElement: ({ event }) => event.videoElement
+                videoElement: ({ event }) => event.videoElement,
+                scannerState: () => 'requestingPermission'
               })
             },
             'scan.cancelled': {
@@ -710,6 +716,14 @@ export const passkeyMachine = setup({
                 throw new Error('A camera preview is required.');
               }
               return { videoElement: context.videoElement };
+            },
+            onSnapshot: {
+              actions: assign({
+                scannerState: ({ event }) =>
+                  event.snapshot.matches({ active: 'scanning' })
+                    ? 'scanning'
+                    : 'requestingPermission'
+              })
             },
             onDone: [
               {
@@ -754,6 +768,7 @@ export const passkeyMachine = setup({
               target: 'scanning',
               actions: assign({
                 videoElement: () => null,
+                scannerState: () => 'requestingPermission',
                 errorMessage: () => null
               })
             },

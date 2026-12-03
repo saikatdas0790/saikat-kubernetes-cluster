@@ -274,6 +274,34 @@ describe('passkey machine', () => {
     actor.stop();
   });
 
+  test('tracks the camera scanner state from the child machine', async () => {
+    const actor = startPasskeyActor({
+      scannerEventSequences: [[{ type: 'scanner.started' }]]
+    });
+    await waitFor(actor, (snapshot) => snapshot.matches('idle'));
+    actor.send({ type: 'link.requested' });
+    await waitFor(actor, (snapshot) =>
+      snapshot.matches({ linkingDevice: 'enteringCode' })
+    );
+    actor.send({ type: 'scan.requested' });
+    await waitFor(actor, (snapshot) =>
+      snapshot.matches({ linkingDevice: 'scanning' })
+    );
+    actor.send({
+      type: 'scanner.ready',
+      videoElement: {} as HTMLVideoElement
+    });
+
+    await waitFor(
+      actor,
+      (snapshot) => snapshot.context.scannerState === 'scanning'
+    );
+    expect(
+      actor.getSnapshot().matches({ linkingDevice: 'readingQrCode' })
+    ).toBe(true);
+    actor.stop();
+  });
+
   test('retries a failed camera start before scanning', async () => {
     const actor = startPasskeyActor({
       scannerEventSequences: [

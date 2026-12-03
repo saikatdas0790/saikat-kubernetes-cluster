@@ -200,7 +200,8 @@
     {:else if $snapshot.matches({ linkingDevice: 'scanning' }) || $snapshot.matches({ linkingDevice: 'readingQrCode' })}
       <div class="scanner">
         <p class="message">
-          {$snapshot.matches({ linkingDevice: 'scanning' })
+          {$snapshot.matches({ linkingDevice: 'scanning' }) ||
+          $snapshot.context.scannerState === 'requestingPermission'
             ? 'Requesting camera access…'
             : 'Point your camera at the QR code.'}
         </p>
