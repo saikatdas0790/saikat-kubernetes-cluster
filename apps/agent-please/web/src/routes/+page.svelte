@@ -146,7 +146,7 @@
 {:else}
   <main class="page-shell">
     <section class="welcome-card" aria-labelledby="welcome-heading">
-      <img class="agent-p-hero" src={agentPConcept} alt="Agent P" />
+      <img class="agent-p-hero" src={agentPConcept} alt="Agent P the panda" />
       <div class="brand-lockup">
         <img class="brand-mark" src={brandMark} alt="" />
         <p class="eyebrow">Agent Please</p>
