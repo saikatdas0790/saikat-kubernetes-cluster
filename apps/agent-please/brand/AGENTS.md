@@ -45,19 +45,21 @@ Agent P is **cinematic confidence without the coldness**. Think tailored silhoue
 
 ## Agent P character rules
 
-**Silhouette:** round, compact, and huggable, with a subtle P-shaped read at small sizes. The silhouette must work before facial detail is added.
+**Silhouette:** a chibi human agent, roughly 2.5 heads tall, with an oversized head and a compact tuxedoed body. The head should carry about 60% of the visual weight. The silhouette must read as "small agent in a tuxedo" before facial detail is added.
 
-**Face:** large, warm eyes with clear highlights; small eyebrows for expression; a simple mouth; soft cheek color. Avoid realistic human teeth, lips, or skin.
+**Face:** oversized anime/chibi eyes with large irises, dark pupils, and two or three bright highlights. Keep the nose and mouth tiny, eyebrows expressive, and cheeks softly blushed. Eyes are the emotional center of the character; they should feel curious and alive, not vacant or seductive.
 
-**Wardrobe:** deep teal body, warm cream face and gloves, coral bow tie, and one small gold detail (a P pin or cufflink). The bow tie supplies the cinematic-agent cue without copying a film costume.
+**Hair:** dark, neatly side-parted hair with a clean silhouette and one small, playful cowlick. Avoid a shaved head or barcode; the character is an original agent, not a copy of Agent 47.
+
+**Wardrobe:** a black tuxedo jacket, crisp white shirt, black bow tie, coral pocket square, and one small gold P pin. The tuxedo supplies the cinematic-agent cue; the pocket square keeps P connected to the brand palette.
 
 **Props:** useful, gentle objects: a notebook, tiny umbrella, key, map, magnifier, or a small glowing orb for generated media. No guns, weaponized gadgets, surveillance targets, or menace.
 
-**Proportions:** head and body can read as one soft shape; hands are small and mitten-like; feet are stable and rounded. Avoid thin limbs, sharp shoulders, or a tall athletic figure.
+**Proportions:** short arms and legs, small simplified hands, and stable rounded shoes. Avoid realistic anatomy, long limbs, sharp shoulders, or a tall athletic figure. Squash-and-stretch is allowed in motion, but the head-to-body ratio must stay consistent.
 
 **Expression range:** neutral-attentive, happy, focused, thinking, surprised, concerned, apologetic, proud, sleepy. Expression changes must remain readable in a 24 px avatar.
 
-**Do not:** use the 007 logo, gun-barrel imagery, a Bond actor's likeness, a realistic tuxedoed human, or a generic robot with a bow tie. The reference is cinematic spy *codes*, not another studio's character.
+**Do not:** copy a specific Bond actor, Agent 47's barcode or exact costume, Naruto's hair/outfit/headband, a studio logo, or a gun-barrel sequence. Chibi anime and cinematic spies are broad genre references; Agent P must remain an original character.
 
 ## Visual identity
 
@@ -79,7 +81,7 @@ Use sentence case. Avoid all-caps paragraphs, aggressive tracking, and condensed
 
 - Squircle and generously rounded shapes; soft corners at every size.
 - Soft ambient shadows and subtle depth, like a well-made physical toy rather than glassmorphism or neon.
-- Character artwork uses clean silhouettes, restrained gradients, and a small number of materials: soft matte body, warm face, tiny metallic accent.
+- Character artwork uses clean silhouettes, cel-shaded skin and hair, crisp tuxedo planes, and one tiny metallic accent. Keep the big eyes readable before adding fabric or lighting detail.
 - Product screenshots and generated scenes should feel warm, tactile, and optimistic. Avoid dark server rooms, holographic HUD clutter, and anonymous terminal windows.
 - Leave clear space around the mark equal to at least one quarter of its width. Never stretch, bevel, or recolor it outside the token palette.
 

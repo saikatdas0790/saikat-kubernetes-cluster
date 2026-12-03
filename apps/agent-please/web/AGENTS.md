@@ -20,6 +20,8 @@ The auth route reads `$snapshot` directly: `$snapshot.matches(...)` selects UI, 
 
 `_components/` is for a route's state machines, tests, and subcomponents that are part of a page rather than the entire screen. `src/lib/shared-components/` is only for UI shared by multiple unrelated routes, organized by atomic design (`atoms/`, `molecules/`, and `organisms/` when needed). `src/lib/authTypes.ts` contains shared type-only declarations. `/previews` renders the offline fixtures in development only.
 
+`src/lib/assets/agent-please-mark.svg`, `agent-p-concept.svg`, and `favicon.svg` are symlinks into `apps/agent-please/brand/`. Keep them as symlinks rather than copying the artwork. Vite's dev server allows the parent directory in `vite.config.ts`; the Docker builder copies `apps/agent-please/brand/` to `/brand/` so the same links resolve during image builds.
+
 ## Passkey frontend
 
 `/login`, `/register`, and `/link` share one XState passkey machine. The primary action tries discoverable login. If the browser returns no assertion, the machine offers account creation or device linking. Account creation generates the UUID and profile values; no profile form is shown. Registration creates a session directly, so a newly registered user lands on the counter.

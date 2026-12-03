@@ -11,6 +11,8 @@
   import { useMachine } from '@xstate/svelte';
   import { untrack } from 'svelte';
   import type { PasskeyUser } from '#lib/authTypes.js';
+  import agentPConcept from '#lib/assets/agent-p-concept.svg';
+  import brandMark from '#lib/assets/agent-please-mark.svg';
   import DeviceEnrollmentScreen from './_components/DeviceEnrollmentScreen.svelte';
   import { userCounterMachine } from './_components/UserCounterMachine.js';
   import type { PageProps } from './$types';
@@ -68,7 +70,10 @@
 {#if data.authenticated && data.user && data.counter !== null}
   <main class="page-shell">
     <section class="counter-card" aria-labelledby="counter-heading" aria-busy={isBusy}>
-      <p class="eyebrow">Agent Please</p>
+      <div class="brand-lockup">
+        <img class="brand-mark" src={brandMark} alt="" />
+        <p class="eyebrow">Agent Please</p>
+      </div>
       <h1 id="counter-heading">Your counter</h1>
       <p class="description">
         Signed in with your passkey.
@@ -141,7 +146,11 @@
 {:else}
   <main class="page-shell">
     <section class="welcome-card" aria-labelledby="welcome-heading">
-      <p class="eyebrow">Agent Please</p>
+      <img class="agent-p-hero" src={agentPConcept} alt="Agent P" />
+      <div class="brand-lockup">
+        <img class="brand-mark" src={brandMark} alt="" />
+        <p class="eyebrow">Agent Please</p>
+      </div>
       <h1 id="welcome-heading">Your personal counter</h1>
       <p class="description">
         Continue with a passkey to view and increment the counter stored in your own
@@ -180,8 +189,29 @@
     text-align: center;
   }
 
+  .agent-p-hero {
+    display: block;
+    width: 8rem;
+    height: 8rem;
+    margin: 0 auto 0.75rem;
+  }
+
+  .brand-lockup {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .brand-mark {
+    width: 2rem;
+    height: 2rem;
+    border-radius: 0.6rem;
+  }
+
   .eyebrow {
-    margin: 0 0 0.75rem;
+    margin: 0;
     color: var(--accent-color);
     font-size: 0.75rem;
     font-weight: 700;

@@ -1,53 +1,101 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title description">
   <title id="title">Agent P expression sheet</title>
-  <desc id="description">Four Agent P expressions: attentive, happy, thinking, and concerned.</desc>
+  <desc id="description">Four chibi Agent P expressions: attentive, happy, thinking, and concerned. Each has an oversized head, tuxedo collar, and large anime eyes.</desc>
   <defs>
+    <linearGradient id="skin" x1="-60" y1="-80" x2="60" y2="96" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFE7D4"/>
+      <stop offset="1" stop-color="#FFCBA8"/>
+    </linearGradient>
+    <linearGradient id="hair" x1="-60" y1="-90" x2="60" y2="40" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#2B3540"/>
+      <stop offset="1" stop-color="#10151A"/>
+    </linearGradient>
+    <clipPath id="headClip">
+      <circle r="96"/>
+    </clipPath>
     <g id="head">
-      <circle r="96" fill="#0F4C4A"/>
-      <ellipse cy="8" rx="72" ry="64" fill="#FFFCF6"/>
+      <circle cx="-92" cy="10" r="18" fill="url(#skin)"/>
+      <circle cx="92" cy="10" r="18" fill="url(#skin)"/>
+      <circle r="96" fill="url(#skin)"/>
+      <g clip-path="url(#headClip)">
+        <path d="M-96 8C-102-58-56-100 0-100s102 42 96 100c-14-8-24-22-28-38-24 20-54 26-88 16-16 16-32 24-54 22-2 16-4 28-12 40-4-16-8-28-10-40Z" fill="url(#hair)"/>
+        <path d="M-60-58c18-20 44-30 68-30" fill="none" stroke="#46515C" stroke-opacity="0.55" stroke-width="9" stroke-linecap="round"/>
+      </g>
     </g>
   </defs>
 
   <g transform="translate(144 136)">
     <use href="#head"/>
-    <ellipse cx="-26" cy="-2" rx="9" ry="12" fill="#17211F"/>
-    <ellipse cx="26" cy="-2" rx="9" ry="12" fill="#17211F"/>
-    <circle cx="-23" cy="-6" r="3" fill="#FFFFFF"/>
-    <circle cx="29" cy="-6" r="3" fill="#FFFFFF"/>
-    <path d="M-18 30c10 12 26 12 36 0" fill="none" stroke="#17211F" stroke-width="6" stroke-linecap="round"/>
-    <path d="M-48-30c8-6 18-8 28-6M20-36c10-2 20 0 28 6" fill="none" stroke="#0F4C4A" stroke-width="6" stroke-linecap="round"/>
+    <path d="M-52-36c10-8 22-10 34-6M18-42c12-2 24 2 34 10" fill="none" stroke="#3A2B28" stroke-width="6" stroke-linecap="round"/>
+    <ellipse cx="-28" cy="6" rx="20" ry="25" fill="#FFFFFF"/>
+    <ellipse cx="28" cy="6" rx="20" ry="25" fill="#FFFFFF"/>
+    <ellipse cx="-26" cy="12" rx="12" ry="17" fill="#2A6F6B"/>
+    <ellipse cx="26" cy="12" rx="12" ry="17" fill="#2A6F6B"/>
+    <ellipse cx="-25" cy="16" rx="7" ry="10" fill="#102421"/>
+    <ellipse cx="25" cy="16" rx="7" ry="10" fill="#102421"/>
+    <circle cx="-33" cy="0" r="6" fill="#FFFFFF"/>
+    <circle cx="21" cy="0" r="6" fill="#FFFFFF"/>
+    <circle cx="-20" cy="22" r="3" fill="#FFFFFF"/>
+    <circle cx="32" cy="22" r="3" fill="#FFFFFF"/>
+    <path d="M-48 6c2-18 10-30 22-38M26-32c12 8 20 20 22 38" fill="none" stroke="#241A18" stroke-width="5" stroke-linecap="round"/>
+    <ellipse cx="-52" cy="34" rx="14" ry="8" fill="#F27D6D" opacity="0.3"/>
+    <ellipse cx="52" cy="34" rx="14" ry="8" fill="#F27D6D" opacity="0.3"/>
+    <path d="M-16 40c10 12 24 12 34 0" fill="none" stroke="#8E443D" stroke-width="6" stroke-linecap="round"/>
+    <path d="M-54 84l22-18 12 16 12-16 22 18" fill="#FFFCF6"/>
+    <path d="M-32 66l-18 10 20 14M32 66l18 10-20 14" fill="#20262C"/>
   </g>
   <text x="144" y="254" fill="#5A6561" font-family="system-ui, sans-serif" font-size="18" text-anchor="middle">Attentive</text>
 
   <g transform="translate(368 136)">
     <use href="#head"/>
-    <path d="M-40-2c10 14 24 14 34 0M6-2c10 14 24 14 34 0" fill="none" stroke="#17211F" stroke-width="7" stroke-linecap="round"/>
-    <path d="M-24 24c12 26 40 26 52 0" fill="#17211F"/>
-    <path d="M-16 32c10 8 24 8 34 0" fill="none" stroke="#F27D6D" stroke-width="6" stroke-linecap="round"/>
-    <ellipse cx="-48" cy="24" rx="13" ry="8" fill="#F27D6D" opacity="0.35"/>
-    <ellipse cx="48" cy="24" rx="13" ry="8" fill="#F27D6D" opacity="0.35"/>
+    <path d="M-52-34c10-8 22-10 34-6M18-40c12-2 24 2 34 10" fill="none" stroke="#3A2B28" stroke-width="6" stroke-linecap="round"/>
+    <path d="M-48 4c8 18 24 18 34 0M14 4c8 18 24 18 34 0" fill="none" stroke="#241A18" stroke-width="6" stroke-linecap="round"/>
+    <path d="M-24 30c10 26 40 26 52 0" fill="#8E443D"/>
+    <path d="M-14 38c10 8 24 8 34 0" fill="none" stroke="#F27D6D" stroke-width="5" stroke-linecap="round"/>
+    <ellipse cx="-52" cy="30" rx="14" ry="8" fill="#F27D6D" opacity="0.35"/>
+    <ellipse cx="52" cy="30" rx="14" ry="8" fill="#F27D6D" opacity="0.35"/>
+    <path d="M-54 84l22-18 12 16 12-16 22 18" fill="#FFFCF6"/>
+    <path d="M-32 66l-18 10 20 14M32 66l18 10-20 14" fill="#20262C"/>
   </g>
   <text x="368" y="254" fill="#5A6561" font-family="system-ui, sans-serif" font-size="18" text-anchor="middle">Happy</text>
 
-  <g transform="translate(144 360)">
+  <g transform="translate(144 376)">
     <use href="#head"/>
-    <ellipse cx="-24" cy="-4" rx="9" ry="12" fill="#17211F"/>
-    <ellipse cx="28" cy="-8" rx="9" ry="12" fill="#17211F"/>
-    <circle cx="-21" cy="-9" r="3" fill="#FFFFFF"/>
-    <circle cx="31" cy="-13" r="3" fill="#FFFFFF"/>
-    <path d="M-50-32c10-10 24-12 36-6M18-40c12-4 24 0 34 8" fill="none" stroke="#0F4C4A" stroke-width="6" stroke-linecap="round"/>
-    <circle cx="4" cy="32" r="8" fill="#17211F"/>
+    <path d="M-52-34c10-12 24-14 38-8M18-44c12-2 24 2 34 12" fill="none" stroke="#3A2B28" stroke-width="6" stroke-linecap="round"/>
+    <ellipse cx="-28" cy="6" rx="20" ry="25" fill="#FFFFFF"/>
+    <ellipse cx="28" cy="6" rx="20" ry="25" fill="#FFFFFF"/>
+    <ellipse cx="-20" cy="10" rx="12" ry="17" fill="#2A6F6B"/>
+    <ellipse cx="36" cy="8" rx="12" ry="17" fill="#2A6F6B"/>
+    <ellipse cx="-18" cy="15" rx="7" ry="10" fill="#102421"/>
+    <ellipse cx="38" cy="13" rx="7" ry="10" fill="#102421"/>
+    <circle cx="-26" cy="-2" r="6" fill="#FFFFFF"/>
+    <circle cx="30" cy="-4" r="6" fill="#FFFFFF"/>
+    <path d="M-48 6c2-18 10-30 22-38M26-32c12 8 20 20 22 38" fill="none" stroke="#241A18" stroke-width="5" stroke-linecap="round"/>
+    <ellipse cx="-52" cy="34" rx="14" ry="8" fill="#F27D6D" opacity="0.3"/>
+    <ellipse cx="52" cy="34" rx="14" ry="8" fill="#F27D6D" opacity="0.3"/>
+    <circle cx="4" cy="40" r="8" fill="#8E443D"/>
+    <path d="M-54 84l22-18 12 16 12-16 22 18" fill="#FFFCF6"/>
+    <path d="M-32 66l-18 10 20 14M32 66l18 10-20 14" fill="#20262C"/>
   </g>
-  <text x="144" y="478" fill="#5A6561" font-family="system-ui, sans-serif" font-size="18" text-anchor="middle">Thinking</text>
+  <text x="144" y="494" fill="#5A6561" font-family="system-ui, sans-serif" font-size="18" text-anchor="middle">Thinking</text>
 
-  <g transform="translate(368 360)">
+  <g transform="translate(368 376)">
     <use href="#head"/>
-    <ellipse cx="-26" cy="-2" rx="9" ry="12" fill="#17211F"/>
-    <ellipse cx="26" cy="-2" rx="9" ry="12" fill="#17211F"/>
-    <circle cx="-23" cy="-6" r="3" fill="#FFFFFF"/>
-    <circle cx="29" cy="-6" r="3" fill="#FFFFFF"/>
-    <path d="M-50-24c10 6 22 8 34 6M16-18c12 2 24 0 34-6" fill="none" stroke="#0F4C4A" stroke-width="6" stroke-linecap="round"/>
-    <path d="M-18 38c12-12 26-12 38 0" fill="none" stroke="#17211F" stroke-width="6" stroke-linecap="round"/>
+    <path d="M-52-30c10 8 22 10 36 6M16-24c12 4 24 2 36-6" fill="none" stroke="#3A2B28" stroke-width="6" stroke-linecap="round"/>
+    <ellipse cx="-28" cy="6" rx="20" ry="25" fill="#FFFFFF"/>
+    <ellipse cx="28" cy="6" rx="20" ry="25" fill="#FFFFFF"/>
+    <ellipse cx="-26" cy="12" rx="12" ry="17" fill="#2A6F6B"/>
+    <ellipse cx="26" cy="12" rx="12" ry="17" fill="#2A6F6B"/>
+    <ellipse cx="-25" cy="16" rx="7" ry="10" fill="#102421"/>
+    <ellipse cx="25" cy="16" rx="7" ry="10" fill="#102421"/>
+    <circle cx="-33" cy="0" r="6" fill="#FFFFFF"/>
+    <circle cx="21" cy="0" r="6" fill="#FFFFFF"/>
+    <path d="M-48 6c2-18 10-30 22-38M26-32c12 8 20 20 22 38" fill="none" stroke="#241A18" stroke-width="5" stroke-linecap="round"/>
+    <ellipse cx="-52" cy="34" rx="14" ry="8" fill="#F27D6D" opacity="0.3"/>
+    <ellipse cx="52" cy="34" rx="14" ry="8" fill="#F27D6D" opacity="0.3"/>
+    <path d="M-18 46c10-12 24-12 36 0" fill="none" stroke="#8E443D" stroke-width="6" stroke-linecap="round"/>
+    <path d="M-54 84l22-18 12 16 12-16 22 18" fill="#FFFCF6"/>
+    <path d="M-32 66l-18 10 20 14M32 66l18 10-20 14" fill="#20262C"/>
   </g>
-  <text x="368" y="478" fill="#5A6561" font-family="system-ui, sans-serif" font-size="18" text-anchor="middle">Concerned</text>
+  <text x="368" y="494" fill="#5A6561" font-family="system-ui, sans-serif" font-size="18" text-anchor="middle">Concerned</text>
 </svg>
