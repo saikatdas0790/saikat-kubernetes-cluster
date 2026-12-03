@@ -29,7 +29,9 @@ The same-origin transition proxies at `src/routes/user/[userId]/transition/+serv
 ## Build and runtime
 
 From this directory: `npm ci`, `npm run check`, `npm test`, `npm run build`.
-From the repository root: `mise run agent-please-web-checks`, `mise run agent-please-web-run`, `mise run agent-please-web-image`, and `mise run agent-please-web-validate`.
+From the repository root: `mise run agent-please-web-checks`, `mise run agent-please-web-watch`, `mise run agent-please-web-run`, `mise run agent-please-web-image`, and `mise run agent-please-web-validate`.
+
+`agent-please-web-watch` starts the Vite dev server as the `agent-please-web-dev` daemon on port 5173. `agent-please-web-run` starts the production build as the `agent-please-web` daemon on port 8082. Manage both with `mise daemons ls`, `mise daemons logs <name>`, `mise daemons restart <name>`, and `mise daemons stop <name>`; do not launch them with ad-hoc background shell commands.
 
 `npm run test:browser` builds first through its task and runs Playwright against the local SvelteKit server. The passkey suite covers mocked transition responses and a real Chromium virtual-authenticator WebAuthn ceremony. Set `PLAYWRIGHT_BASE_URL` only when intentionally testing an existing server. Production runs `node build` with `HOST`, `PORT`, `ORIGIN`, and `AGENT_PLEASE_AUTH_API_URL`.
 

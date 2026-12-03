@@ -23,8 +23,8 @@ run = "mise daemons restart agent-please-web"
 [agent-please-web-watch]
 description = "Run Agent Please with SvelteKit hot reload on port 5173"
 depends = ["agent-please-web-install"]
-dir = "apps/agent-please-web"
-run = "npm run dev -- --host 127.0.0.1 --port 5173"
+daemons = ["agent-please-web-dev"]
+run = "echo 'Agent Please dev server is running at http://127.0.0.1:5173'"
 
 [agent-please-web-test]
 description = "Run Agent Please unit tests"

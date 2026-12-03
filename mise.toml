@@ -107,17 +107,23 @@ fi
 ready_http = "http://localhost:8083/"
 
 [daemons.agent-please-durable-object]
-run = "npm run dev -- --var CHALLENGE_COOKIE_SECRET:$AGENT_PLEASE_CHALLENGE_COOKIE_SECRET --var WEBAUTHN_ORIGIN:http://localhost:5173 --var WEBAUTHN_RP_ID:localhost"
+run = "exec npm run dev -- --var CHALLENGE_COOKIE_SECRET:$AGENT_PLEASE_CHALLENGE_COOKIE_SECRET --var WEBAUTHN_ORIGIN:http://localhost:5173 --var WEBAUTHN_RP_ID:localhost"
 dir = "apps/agent-please-durable-object"
 ready_http = "http://localhost:8787/healthz"
 stop_signal = "SIGINT"
 
 [daemons.agent-please-web]
-run = "node build"
+run = "exec node build"
 dir = "apps/agent-please-web"
 ready_http = "http://localhost:8082/healthz"
 stop_signal = "SIGINT"
 env = { HOST = "127.0.0.1", PORT = "8082", ORIGIN = "http://localhost:8082" }
+
+[daemons.agent-please-web-dev]
+run = "exec npm run dev -- --host 127.0.0.1 --port 5173"
+dir = "apps/agent-please-web"
+ready_http = "http://127.0.0.1:5173/login"
+stop_signal = "SIGINT"
 
 [daemons.agent-please-web-container]
 run = '''

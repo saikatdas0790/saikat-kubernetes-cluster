@@ -62,7 +62,7 @@ The registration challenge lives in the encrypted cookie between the two HTTP re
 
 Use XState v5 stable. The app uses `@simplewebauthn/server`, `xstate`, and the Cloudflare Workers Vitest integration.
 
-From the repository root, `mise run agent-please-durable-object-dev` starts `wrangler dev` on `http://localhost:8787` and supplies `CHALLENGE_COOKIE_SECRET` from the root age-encrypted `AGENT_PLEASE_CHALLENGE_COOKIE_SECRET` value. It sets `WEBAUTHN_ORIGIN=http://localhost:5173` and `WEBAUTHN_RP_ID=localhost` for the Vite dev server. Do not create a per-app secret file. Direct `npm run dev` requires `CHALLENGE_COOKIE_SECRET` in the environment.
+From the repository root, `mise run agent-please-durable-object-dev` starts the `agent-please-durable-object` daemon with `wrangler dev` on `http://localhost:8787` and supplies `CHALLENGE_COOKIE_SECRET` from the root age-encrypted `AGENT_PLEASE_CHALLENGE_COOKIE_SECRET` value. It sets `WEBAUTHN_ORIGIN=http://localhost:5173` and `WEBAUTHN_RP_ID=localhost` for the Vite dev server. Manage it with `mise daemons ls`, `mise daemons logs agent-please-durable-object`, `mise daemons restart`, and `mise daemons stop`. Do not create a per-app secret file or launch it with an ad-hoc background shell command. Direct `npm run dev` requires `CHALLENGE_COOKIE_SECRET` in the environment.
 
 From this directory:
 
