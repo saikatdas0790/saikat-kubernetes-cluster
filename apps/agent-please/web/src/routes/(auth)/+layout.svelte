@@ -258,6 +258,27 @@
       >
         Try again
       </button>
+    {:else if $snapshot.matches('idle')}
+      <div class="actions">
+        <button
+          type="button"
+          class="primary-button"
+          data-testid="passkey-login-button"
+          disabled={!interactive}
+          onclick={() => send({ type: 'continue.requested' })}
+        >
+          Continue with passkey
+        </button>
+        <button
+          type="button"
+          class="secondary-button"
+          data-testid="create-account-button"
+          disabled={!interactive}
+          onclick={() => send({ type: 'create.requested' })}
+        >
+          Create a new account
+        </button>
+      </div>
     {:else if !$snapshot.matches('checkingSupport')}
       <button
         type="button"
@@ -276,8 +297,8 @@
 
     {#if $snapshot.matches('idle')}
       <p class="note">
-        New here? Continue and create a passkey, or link this device from an account
-        that is already signed in.
+        Create an account with a passkey, or link this device from an account that is
+        already signed in.
       </p>
     {/if}
   </section>

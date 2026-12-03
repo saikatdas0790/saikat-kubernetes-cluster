@@ -221,6 +221,20 @@ describe('passkey machine', () => {
     actor.stop();
   });
 
+  test('creates an account directly from the initial choices', async () => {
+    const actor = startPasskeyActor();
+    await waitFor(actor, (snapshot) => snapshot.matches('idle'));
+
+    actor.send({ type: 'create.requested' });
+    await waitFor(actor, (snapshot) => snapshot.matches('authenticated'));
+
+    expect(actor.getSnapshot().context.user).toEqual(user);
+    expect(actor.getSnapshot().context.userId).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+    );
+    actor.stop();
+  });
+
   test('creates an account without profile prompts and authenticates', async () => {
     const actor = startPasskeyActor({ assertionError: cancelledPrompt() });
     await waitFor(actor, (snapshot) => snapshot.matches('idle'));

@@ -115,6 +115,8 @@ test('the unified passkey flow logs in with a discoverable passkey', async ({
   await page.goto('/login');
   const passkeyState = page.getByTestId('passkey-state');
   await expect(passkeyState).toHaveAttribute('data-state', 'idle');
+  await expect(page.getByTestId('passkey-login-button')).toBeVisible();
+  await expect(page.getByTestId('create-account-button')).toBeVisible();
 
   await page.getByTestId('passkey-login-button').click();
   await page.waitForURL('http://127.0.0.1:4180/');
@@ -124,6 +126,79 @@ test('the unified passkey flow logs in with a discoverable passkey', async ({
     rawId: 'AQID',
     type: 'public-key'
   });
+});
+
+test('the unified flow creates an account from the initial choices', async ({
+  page
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'PublicKeyCredential', {
+      configurable: true,
+      value: class PublicKeyCredential {}
+    });
+    Object.defineProperty(navigator, 'credentials', {
+      configurable: true,
+      value: {
+        get: async () => {
+          throw new Error('Account creation must not request a login passkey.');
+        },
+        create: async () => ({
+          id: 'credential-id',
+          rawId: Uint8Array.from([1, 2, 3]).buffer,
+          response: {
+            attestationObject: Uint8Array.from([4]).buffer,
+            clientDataJSON: Uint8Array.from([6]).buffer,
+            getTransports: () => ['internal']
+          },
+          type: 'public-key',
+          authenticatorAttachment: 'platform',
+          getClientExtensionResults: () => ({})
+        })
+      }
+    });
+  });
+
+  const requestedTransitions: string[] = [];
+  await page.route('**/user/*/transition', async (route) => {
+    const request = route.request().postDataJSON() as { type: string };
+    requestedTransitions.push(request.type);
+    if (request.type === 'registration.options.requested') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          type: 'registration.options.issued',
+          payload: { options: registrationOptions }
+        })
+      });
+      return;
+    }
+    if (request.type === 'registration.submitted') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          type: 'registration.completed',
+          payload: { user: verifiedUser }
+        })
+      });
+      return;
+    }
+    await route.fulfill({ status: 400, body: '{}' });
+  });
+
+  await page.goto('/login');
+  await expect(page.getByTestId('passkey-state')).toHaveAttribute(
+    'data-state',
+    'idle'
+  );
+  await page.getByTestId('create-account-button').click();
+  await page.waitForURL('http://127.0.0.1:4180/');
+
+  expect(requestedTransitions).toEqual([
+    'registration.options.requested',
+    'registration.submitted'
+  ]);
 });
 
 test('the unified flow creates an account after the passkey prompt is dismissed', async ({
