@@ -549,6 +549,14 @@ DNS is self-hosted, not Cloudflare. PowerDNS Authoritative runs from `kubernetes
 - Connect through a local user-profile MCP server on the machine running Chrome;
   installing a server on the remote VS Code host does not grant local browser
   access. Never copy profiles, export cookies, or expose debugging ports publicly.
+- **Validate shipped UI through the real interface (Hard Rule).** After every UI
+  change, open the running app and exercise the changed path in the browser with
+  Chrome DevTools MCP; for native apps, use Computer Use. Type checks, unit tests,
+  and production builds do not replace clicking through the actual flow. Check
+  permission prompts, media streams, console errors, and network failures, then
+  repeat the validation against production after deployment. Fake devices and
+  mocked browser APIs supplement this validation; they do not replace opening the
+  UI.
 - Enter passwords and OTPs directly in the browser, never through chat. Browser
   access does not waive approval requirements or production mutation restrictions.
 

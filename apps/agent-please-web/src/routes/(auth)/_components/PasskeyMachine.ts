@@ -10,6 +10,7 @@ import {
 } from '@simplewebauthn/browser';
 import { assign, fromPromise, setup } from 'xstate';
 import type { PasskeyUser } from '#lib/authTypes.js';
+import { qrScannerMachine } from './QrScannerMachine.js';
 
 class PasskeyPromptCancelled extends Error {
   constructor() {
@@ -50,6 +51,7 @@ export type PasskeyEvent =
   | { type: 'scan.requested' }
   | { type: 'scan.cancelled' }
   | { type: 'scanner.ready'; videoElement: HTMLVideoElement }
+  | { type: 'scan.retry' }
   | { type: 'retry.requested' }
   | { type: 'session.cleared' };
 
@@ -408,42 +410,7 @@ export const passkeyMachine = setup({
       }
       return { id: user.id, name: user.name, displayName: user.displayName };
     }),
-    scanQrCode: fromPromise<string, { videoElement: HTMLVideoElement }>(
-      async ({ input, signal }) => {
-        const { default: QrScanner } = await import('qr-scanner');
-        return new Promise<string>((resolve, reject) => {
-          let settled = false;
-          const scanner = new QrScanner(
-            input.videoElement,
-            (result) => {
-              if (settled) return;
-              settled = true;
-              scanner.stop();
-              scanner.destroy();
-              resolve(result.data);
-            },
-            {
-              returnDetailedScanResult: true,
-              highlightScanRegion: true
-            }
-          );
-          const stop = () => {
-            if (settled) return;
-            settled = true;
-            scanner.stop();
-            scanner.destroy();
-            reject(new DOMException('The QR scan was cancelled.', 'AbortError'));
-          };
-          signal.addEventListener('abort', stop, { once: true });
-          scanner.start().catch((error: unknown) => {
-            if (settled) return;
-            settled = true;
-            scanner.destroy();
-            reject(error);
-          });
-        });
-      }
-    )
+    qrScanner: qrScannerMachine
   }
 }).createMachine({
   id: 'passkey',
@@ -716,30 +683,72 @@ export const passkeyMachine = setup({
                 videoElement: ({ event }) => event.videoElement
               })
             },
-            'scan.cancelled': { target: 'enteringCode' }
+            'scan.cancelled': {
+              target: 'enteringCode',
+              actions: assign({ videoElement: () => null })
+            }
           }
         },
         readingQrCode: {
           invoke: {
-            src: 'scanQrCode',
+            src: 'qrScanner',
             input: ({ context }) => {
               if (!context.videoElement) {
                 throw new Error('A camera preview is required.');
               }
               return { videoElement: context.videoElement };
             },
-            onDone: {
-              target: 'claiming',
-              actions: assign({ code: ({ event }) => event.output })
-            },
+            onDone: [
+              {
+                guard: ({ event }) => event.output.type === 'detected',
+                target: 'claiming',
+                actions: assign({
+                  code: ({ event }) =>
+                    event.output.type === 'detected' ? event.output.code : '',
+                  errorMessage: () => null
+                })
+              },
+              {
+                target: 'scannerFailed',
+                actions: assign({
+                  errorMessage: ({ event }) =>
+                    event.output.type === 'failed'
+                      ? event.output.errorMessage
+                      : 'The QR scan could not be completed.'
+                })
+              }
+            ],
             onError: {
-              target: 'enteringCode',
+              target: 'scannerFailed',
               actions: assign({
                 errorMessage: ({ event }) =>
-                  event.error instanceof Error &&
-                  event.error.name !== 'AbortError'
+                  event.error instanceof Error
                     ? event.error.message
-                    : null
+                    : 'The QR scan could not be started.'
+              })
+            }
+          },
+          on: {
+            'scan.cancelled': {
+              target: 'enteringCode',
+              actions: assign({ videoElement: () => null })
+            }
+          }
+        },
+        scannerFailed: {
+          on: {
+            'scan.retry': {
+              target: 'scanning',
+              actions: assign({
+                videoElement: () => null,
+                errorMessage: () => null
+              })
+            },
+            'scan.cancelled': {
+              target: 'enteringCode',
+              actions: assign({
+                videoElement: () => null,
+                errorMessage: () => null
               })
             }
           }

@@ -1,4 +1,4 @@
-import { createActor, fromPromise, waitFor } from 'xstate';
+import { createActor, fromCallback, fromPromise, waitFor } from 'xstate';
 import { describe, expect, test } from 'vitest';
 import type {
   AuthenticationResponseJSON,
@@ -7,6 +7,10 @@ import type {
   RegistrationResponseJSON
 } from '#lib/authTypes.js';
 import { passkeyMachine } from './PasskeyMachine.js';
+import {
+  qrScannerMachine,
+  type QrScannerActorEvent
+} from './QrScannerMachine.js';
 
 const loginOptions: PublicKeyCredentialRequestOptionsJSON = {
   challenge: 'Y2hhbGxlbmdl',
@@ -74,9 +78,18 @@ type ActorOverrides = {
   claimError?: unknown;
   enrollmentOptionsError?: unknown;
   enrollmentError?: unknown;
+  scannerEventSequences?: QrScannerActorEvent[][];
 };
 
 function startPasskeyActor(overrides: ActorOverrides = {}) {
+  let scannerAttempt = 0;
+  const scannerEventSequences = overrides.scannerEventSequences ?? [
+    [
+      { type: 'scanner.started' },
+      { type: 'scanner.codeDetected', code: 'alpha bravo delta echo' }
+    ]
+  ];
+
   return createActor(
     passkeyMachine.provide({
       actors: {
@@ -120,6 +133,21 @@ function startPasskeyActor(overrides: ActorOverrides = {}) {
         submitEnrollment: fromPromise(async () => {
           if (overrides.enrollmentError) throw overrides.enrollmentError;
           return user;
+        }),
+        qrScanner: qrScannerMachine.provide({
+          actors: {
+            observeScanner: fromCallback(({ sendBack }) => {
+              const events =
+                scannerEventSequences[
+                  Math.min(scannerAttempt, scannerEventSequences.length - 1)
+                ];
+              scannerAttempt += 1;
+              for (const event of events) {
+                sendBack(event);
+              }
+              return () => {};
+            })
+          }
         })
       }
     }),
@@ -189,6 +217,78 @@ describe('passkey machine', () => {
 
     expect(actor.getSnapshot().context.pairing).toEqual(pairing);
     expect(actor.getSnapshot().context.user).toEqual(user);
+    actor.stop();
+  });
+
+  test('links a device from a scanned QR code', async () => {
+    const actor = startPasskeyActor();
+    await waitFor(actor, (snapshot) => snapshot.matches('idle'));
+    actor.send({ type: 'link.requested' });
+    await waitFor(actor, (snapshot) =>
+      snapshot.matches({ linkingDevice: 'enteringCode' })
+    );
+    actor.send({ type: 'scan.requested' });
+    await waitFor(actor, (snapshot) =>
+      snapshot.matches({ linkingDevice: 'scanning' })
+    );
+    actor.send({
+      type: 'scanner.ready',
+      videoElement: {} as HTMLVideoElement
+    });
+
+    await waitFor(actor, (snapshot) => snapshot.matches('authenticated'));
+
+    expect(actor.getSnapshot().context.code).toBe('alpha bravo delta echo');
+    expect(actor.getSnapshot().context.pairing).toEqual(pairing);
+    actor.stop();
+  });
+
+  test('retries a failed camera start before scanning', async () => {
+    const actor = startPasskeyActor({
+      scannerEventSequences: [
+        [
+          {
+            type: 'scanner.failed',
+            errorMessage: 'Camera access was denied.'
+          }
+        ],
+        [
+          { type: 'scanner.started' },
+          { type: 'scanner.codeDetected', code: 'alpha bravo delta echo' }
+        ]
+      ]
+    });
+    await waitFor(actor, (snapshot) => snapshot.matches('idle'));
+    actor.send({ type: 'link.requested' });
+    await waitFor(actor, (snapshot) =>
+      snapshot.matches({ linkingDevice: 'enteringCode' })
+    );
+    actor.send({ type: 'scan.requested' });
+    await waitFor(actor, (snapshot) =>
+      snapshot.matches({ linkingDevice: 'scanning' })
+    );
+    actor.send({
+      type: 'scanner.ready',
+      videoElement: {} as HTMLVideoElement
+    });
+    await waitFor(actor, (snapshot) =>
+      snapshot.matches({ linkingDevice: 'scannerFailed' })
+    );
+
+    expect(actor.getSnapshot().context.errorMessage).toBe(
+      'Camera access was denied.'
+    );
+
+    actor.send({ type: 'scan.retry' });
+    await waitFor(actor, (snapshot) =>
+      snapshot.matches({ linkingDevice: 'scanning' })
+    );
+    actor.send({
+      type: 'scanner.ready',
+      videoElement: {} as HTMLVideoElement
+    });
+
+    await waitFor(actor, (snapshot) => snapshot.matches('authenticated'));
     actor.stop();
   });
 

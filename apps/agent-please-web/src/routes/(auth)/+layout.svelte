@@ -65,10 +65,15 @@
       currentStateName === 'creatingAccount' ||
       (currentStateName === 'linkingDevice' &&
         nestedState !== 'enteringCode' &&
-        nestedState !== 'scanning')
+        nestedState !== 'scanning' &&
+        nestedState !== 'readingQrCode' &&
+        nestedState !== 'scannerFailed')
   );
 
-  let videoElement = $state<HTMLVideoElement | undefined>(undefined);
+  function startScanner(node: HTMLVideoElement) {
+    send({ type: 'scanner.ready', videoElement: node });
+    return {};
+  }
 
   onMount(() => {
     if (previewState !== null || page.url.pathname !== '/link') return;
@@ -78,12 +83,6 @@
       send({ type: 'link.requested', code });
     } else {
       send({ type: 'link.requested' });
-    }
-  });
-
-  $effect(() => {
-    if (currentStateName === 'scanning' && videoElement) {
-      send({ type: 'scanner.ready', videoElement });
     }
   });
 
@@ -115,7 +114,13 @@
       Use your fingerprint, face, screen lock, or security key. No password needed.
     </p>
 
-    <p class="status" data-testid="passkey-state" data-state={currentStateName} aria-live="polite">
+    <p
+      class="status"
+      data-testid="passkey-state"
+      data-state={currentStateName}
+      data-substate={nestedState}
+      aria-live="polite"
+    >
       <span class="status-dot" aria-hidden="true"></span>
       {#if currentStateName === 'checkingSupport'}
         Checking passkey support…
@@ -228,8 +233,13 @@
       </form>
     {:else if currentStateName === 'linkingDevice' && (nestedState === 'scanning' || nestedState === 'readingQrCode')}
       <div class="scanner">
+        <p class="message">
+          {nestedState === 'scanning'
+            ? 'Requesting camera access…'
+            : 'Point your camera at the QR code.'}
+        </p>
         <!-- svelte-ignore a11y_media_has_caption -->
-        <video bind:this={videoElement} autoplay playsinline muted></video>
+        <video use:startScanner autoplay playsinline muted></video>
         <button
           type="button"
           class="secondary-button"
@@ -238,6 +248,28 @@
         >
           Cancel scan
         </button>
+      </div>
+    {:else if currentStateName === 'linkingDevice' && nestedState === 'scannerFailed'}
+      <div class="scanner">
+        <p class="error-message" role="alert">{errorMessage}</p>
+        <div class="actions">
+          <button
+            type="button"
+            class="primary-button"
+            disabled={previewState !== null}
+            onclick={() => send({ type: 'scan.retry' })}
+          >
+            Try camera again
+          </button>
+          <button
+            type="button"
+            class="secondary-button"
+            disabled={previewState !== null}
+            onclick={() => send({ type: 'scan.cancelled' })}
+          >
+            Enter code instead
+          </button>
+        </div>
       </div>
     {:else if currentStateName === 'failed'}
       {#if errorMessage}

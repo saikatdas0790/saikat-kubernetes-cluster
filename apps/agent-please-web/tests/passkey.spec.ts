@@ -1,5 +1,12 @@
 import { expect, test } from '@playwright/test';
 
+declare global {
+  interface Window {
+    __cameraCalls?: number;
+    __cameraTracks?: MediaStreamTrack[];
+  }
+}
+
 const verifiedUser = {
   id: '00000000-0000-4000-8000-000000000001',
   name: 'user-00000000-0000-4000-8000-000000000001',
@@ -277,6 +284,69 @@ test('the unified flow links a device with a pairing code', async ({ page }) => 
   await page.getByTestId('link-code-submit').click();
 
   await page.waitForURL('http://127.0.0.1:4180/');
+});
+
+test('the QR scanner starts the camera and releases it on cancel', async ({
+  page
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'PublicKeyCredential', {
+      configurable: true,
+      value: class PublicKeyCredential {}
+    });
+    const canvas = document.createElement('canvas');
+    canvas.width = 64;
+    canvas.height = 64;
+    const context = canvas.getContext('2d');
+    if (context) {
+      context.fillStyle = '#ffffff';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+    }
+    const stream = canvas.captureStream(1);
+    window.__cameraCalls = 0;
+    Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+      configurable: true,
+      value: async () => {
+        window.__cameraCalls = (window.__cameraCalls ?? 0) + 1;
+        return stream;
+      }
+    });
+  });
+
+  await page.goto('/link');
+  await page.getByTestId('scan-qr-button').click();
+
+  await expect(page.getByTestId('passkey-state')).toHaveAttribute(
+    'data-substate',
+    'readingQrCode'
+  );
+  await expect.poll(() => page.evaluate(() => window.__cameraCalls)).toBeGreaterThan(0);
+  await expect
+    .poll(() =>
+      page.locator('video').evaluate((video: HTMLVideoElement) => {
+        const stream = video.srcObject;
+        if (stream instanceof MediaStream) {
+          window.__cameraTracks = stream.getVideoTracks();
+          return true;
+        }
+        return false;
+      })
+    )
+    .toBe(true);
+
+  await page.getByRole('button', { name: 'Cancel scan' }).click();
+
+  await expect(page.getByTestId('passkey-state')).toHaveAttribute(
+    'data-substate',
+    'enteringCode'
+  );
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        window.__cameraTracks?.every((track) => track.readyState === 'ended')
+      )
+    )
+    .toBe(true);
 });
 
 test('the passkey frontend reports unsupported browsers', async ({ page }) => {
