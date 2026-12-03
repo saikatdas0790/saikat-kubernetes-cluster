@@ -7,28 +7,29 @@
   },
   "identity": {
     "name": "Agent P",
-    "summary": "A chibi anime-inspired secret-agent companion: cinematic tuxedo confidence, oversized sparkling eyes, and a warm, cuddly presence.",
-    "visual": "A 2.5-head-tall chibi human agent with an oversized head, huge anime eyes with teal irises and bright highlights, dark side-parted hair with one small cowlick, a black tuxedo, crisp white shirt, black bow tie, coral pocket square, and one small gold P pin. Small simplified hands, rounded shoes, clean cel shading, warm studio lighting, premium animated-feature quality, cute but not babyish.",
+    "summary": "A chibi panda secret-agent companion: a natural tuxedo and spy mask, oversized glossy eyes, and a warm, cuddly presence.",
+    "visual": "A round 2-to-2.5-head-tall chibi panda with an oversized white head, round black ears, black eye patches that read as a spy mask, and huge glossy anime eyes with teal irises and bright highlights. Natural black-and-white coat, tiny black bow tie, coral pocket square, and one small gold P pin. Short arms, soft belly, small rounded paws, clean cel-shaded fur, warm studio lighting, premium animated-feature quality, cute but not babyish.",
     "personality": "Capable, discreet, playful, kind, and on the user's side.",
-    "palette": ["#10151A", "#293139", "#FFE7D4", "#2A6F6B", "#F27D6D", "#D9A62E"],
+    "palette": ["#10151A", "#17211F", "#FFFCF6", "#2A6F6B", "#F27D6D", "#D9A62E"],
     "mustKeep": [
-      "oversized anime eyes with bright highlights",
-      "black tuxedo and black bow tie",
+      "round black panda ears",
+      "black eye patches that read as a spy mask",
+      "oversized glossy anime eyes with bright highlights",
+      "natural black-and-white panda coat",
+      "tiny black bow tie",
       "coral pocket square",
       "gold P pin",
-      "dark side-parted hair with one cowlick",
-      "2.5-head-tall chibi proportions"
+      "round chibi proportions"
     ],
     "mustAvoid": [
       "guns",
       "violence",
-      "exact likeness of an existing film, game, or anime character",
-      "Agent 47 barcode or shaved-head likeness",
-      "Naruto headband, outfit, or hair",
-      "007 logos or gun-barrel imagery",
-      "realistic adult anatomy",
-      "photorealistic celebrity likeness",
-      "extra fingers",
+      "exact likeness of an existing panda character",
+      "wildlife-brand logos",
+      "martial-arts-panda costumes or weapons",
+      "realistic wildlife anatomy",
+      "human hair or human clothing covering the coat",
+      "extra fingers or claws",
       "text other than the P pin"
     ]
   },
@@ -39,12 +40,12 @@
   ],
   "imagePrompts": {
     "characterSheet": {
-      "prompt": "Create a production character sheet for Agent P: front, three-quarter, side, and back views on a warm cream background. Show the oversized chibi head, big anime eyes, dark side-parted hair, tuxedo, bow tie, coral pocket square, and P pin. Keep the 2.5-head-tall proportions identical across views. Add a small scale bar. No words except the P pin.",
+      "prompt": "Create a production character sheet for Agent P: front, three-quarter, side, and back views on a warm cream background. Show the round panda head, black ears, spy-mask eye patches, oversized glossy eyes, natural black-and-white coat, tiny bow tie, coral pocket square, and P pin. Keep the 2-to-2.5-head-tall proportions identical across views. Add a small scale bar. No words except the P pin.",
       "aspectRatio": "16:9",
       "outputs": 4
     },
     "expressionSheet": {
-      "prompt": "Create an expression sheet for Agent P with nine matching head-and-shoulders portraits: neutral-attentive, happy, focused, thinking, surprised, concerned, apologetic, proud, and sleepy. Preserve eye spacing, face shape, bow tie, and palette exactly. Warm cream background, clean grid, no labels.",
+      "prompt": "Create an expression sheet for Agent P with nine matching panda head-and-shoulders portraits: neutral-attentive, happy, focused, thinking, surprised, concerned, apologetic, proud, and sleepy. Preserve the black ears, spy-mask eye patches, glossy eye spacing, bow tie, and palette exactly. Warm cream background, clean grid, no labels.",
       "aspectRatio": "1:1",
       "outputs": 4
     },
@@ -54,7 +55,7 @@
       "outputs": 4
     },
     "appIcon": {
-      "prompt": "Create a simple Agent P app icon: a front-facing chibi agent head with oversized sparkling anime eyes, dark side-parted hair, and a tuxedo bow tie, centered on a warm cream squircle with a small coral accent and gold glint. No text, no border, readable at 32 pixels, premium but friendly.",
+      "prompt": "Create a simple Agent P app icon: a front-facing chibi panda head with round black ears, spy-mask eye patches, oversized glossy anime eyes, and a tiny bow tie, centered on a warm cream squircle with a small coral accent and gold glint. No text, no border, readable at 32 pixels, premium but friendly.",
       "aspectRatio": "1:1",
       "outputs": 4
     }
@@ -66,12 +67,12 @@
       "aspectRatio": "1:1"
     },
     "workingLoop": {
-      "prompt": "A seamless 2-second loop of Agent P in a black tuxedo focused on a tiny notebook, making one small purposeful writing motion and looking up attentively with oversized anime eyes. Coral pocket square and gold P pin stay visible. Warm cream background, locked camera, no text.",
+      "prompt": "A seamless 2-second loop of Agent P the panda focused on a tiny notebook, making one small purposeful writing motion with a rounded paw and looking up attentively with oversized glossy eyes. Natural black-and-white coat, coral pocket square, and gold P pin stay visible. Warm cream background, locked camera, no text.",
       "durationSeconds": 2,
       "aspectRatio": "1:1"
     },
     "approval": {
-      "prompt": "Agent P notices something important, stops, and presents a blank rounded approval card toward the viewer with both small hands. The chibi tuxedoed character then holds still with a calm, trustworthy expression. Warm cream background, gentle cinematic lighting, no text on the card, no camera move.",
+      "prompt": "Agent P the panda notices something important, stops, and presents a blank rounded approval card toward the viewer with both rounded paws. The chibi panda then holds still with a calm, trustworthy expression and glossy eyes. Warm cream background, gentle cinematic lighting, no text on the card, no camera move.",
       "durationSeconds": 3,
       "aspectRatio": "1:1"
     },

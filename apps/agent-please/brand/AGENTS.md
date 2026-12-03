@@ -45,21 +45,21 @@ Agent P is **cinematic confidence without the coldness**. Think tailored silhoue
 
 ## Agent P character rules
 
-**Silhouette:** a chibi human agent, roughly 2.5 heads tall, with an oversized head and a compact tuxedoed body. The head should carry about 60% of the visual weight. The silhouette must read as "small agent in a tuxedo" before facial detail is added.
+Agent P is a panda. The species choice is deliberate: the black-and-white coat reads as formalwear, the eye patches read as a spy mask, and the animal's gentle reputation makes the character approachable. Keep the result an original panda, not a martial-arts or wildlife-brand character.
 
-**Face:** oversized anime/chibi eyes with large irises, dark pupils, and two or three bright highlights. Keep the nose and mouth tiny, eyebrows expressive, and cheeks softly blushed. Eyes are the emotional center of the character; they should feel curious and alive, not vacant or seductive.
+**Silhouette:** a chibi panda, roughly 2 to 2.5 heads tall, with an oversized round head, black ears, and a compact black-and-white body. The head carries most of the visual weight. The black eye patches must read as both panda markings and a subtle spy mask.
 
-**Hair:** dark, neatly side-parted hair with a clean silhouette and one small, playful cowlick. Avoid a shaved head or barcode; the character is an original agent, not a copy of Agent 47.
+**Face:** oversized glossy anime eyes inside the eye patches, with teal irises, dark pupils, and two or three bright highlights. Keep the nose and mouth tiny, and the cheeks softly blushed. The eyes should feel curious, warm, and alive.
 
-**Wardrobe:** a black tuxedo jacket, crisp white shirt, black bow tie, coral pocket square, and one small gold P pin. The tuxedo supplies the cinematic-agent cue; the pocket square keeps P connected to the brand palette.
+**Coat:** the panda's natural black-and-white fur is the tuxedo. Do not cover it with a full jacket. Add only a small black bow tie, a coral pocket square, and one small gold P pin.
 
 **Props:** useful, gentle objects: a notebook, tiny umbrella, key, map, magnifier, or a small glowing orb for generated media. No guns, weaponized gadgets, surveillance targets, or menace.
 
-**Proportions:** short arms and legs, small simplified hands, and stable rounded shoes. Avoid realistic anatomy, long limbs, sharp shoulders, or a tall athletic figure. Squash-and-stretch is allowed in motion, but the head-to-body ratio must stay consistent.
+**Proportions:** short arms and legs, small rounded paws, and a soft belly. Avoid realistic wildlife anatomy, long limbs, sharp claws, or a threatening stance. Squash-and-stretch is allowed in motion, but the head-to-body ratio and eye-patch shape must stay consistent.
 
 **Expression range:** neutral-attentive, happy, focused, thinking, surprised, concerned, apologetic, proud, sleepy. Expression changes must remain readable in a 24 px avatar.
 
-**Do not:** copy a specific Bond actor, Agent 47's barcode or exact costume, Naruto's hair/outfit/headband, a studio logo, or a gun-barrel sequence. Chibi anime and cinematic spies are broad genre references; Agent P must remain an original character.
+**Do not:** copy an existing panda character, a wildlife-brand logo, a martial-arts-panda costume, or a studio's trade dress. The panda is a broad species choice; Agent P's proportions, eye-patch shape, expression language, and accessories must remain original.
 
 ## Visual identity
 
@@ -81,7 +81,7 @@ Use sentence case. Avoid all-caps paragraphs, aggressive tracking, and condensed
 
 - Squircle and generously rounded shapes; soft corners at every size.
 - Soft ambient shadows and subtle depth, like a well-made physical toy rather than glassmorphism or neon.
-- Character artwork uses clean silhouettes, cel-shaded skin and hair, crisp tuxedo planes, and one tiny metallic accent. Keep the big eyes readable before adding fabric or lighting detail.
+- Character artwork uses clean silhouettes, soft cel-shaded fur, crisp black-and-white shapes, and one tiny metallic accent. Keep the eyes and spy-mask patches readable before adding lighting detail.
 - Product screenshots and generated scenes should feel warm, tactile, and optimistic. Avoid dark server rooms, holographic HUD clutter, and anonymous terminal windows.
 - Leave clear space around the mark equal to at least one quarter of its width. Never stretch, bevel, or recolor it outside the token palette.
 

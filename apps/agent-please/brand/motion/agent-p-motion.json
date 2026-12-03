@@ -11,7 +11,7 @@
     "idle": {
       "loop": true,
       "durationMs": 3200,
-      "description": "Relaxed posture, slow breathing, and an occasional blink. The character should feel present without asking for attention.",
+      "description": "Relaxed posture, slow breathing, an occasional blink, and a small ear twitch. The panda should feel present without asking for attention.",
       "keyframes": [
         { "at": 0, "pose": "relaxed", "scale": 1 },
         { "at": 0.45, "pose": "relaxed", "scale": 1.015, "offsetY": -2 },
@@ -40,7 +40,7 @@
     "working": {
       "loop": true,
       "durationMs": 1200,
-      "description": "Focused expression with a compact, purposeful task loop. A prop may change to match the task, but the silhouette stays stable.",
+      "description": "Focused expression with a compact, purposeful paw movement. A prop may change to match the task, but the round silhouette stays stable.",
       "keyframes": [
         { "at": 0, "pose": "focused", "offsetY": 0 },
         { "at": 0.5, "pose": "focusedTask", "offsetY": -4 },
