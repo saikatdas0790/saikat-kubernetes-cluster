@@ -11,7 +11,18 @@ struct QRCodeScannerView: View {
     @State private var machine = QRCodeScannerMachine()
 
     var body: some View {
-        CameraPreviewView(session: machine.captureSession)
+        CameraPreviewView(machine: machine)
+            .background(.black)
+            .overlay {
+                switch machine.state {
+                case .idle, .requestingPermission, .starting:
+                    ProgressView("Starting camera…")
+                        .tint(.white)
+                        .foregroundStyle(.white)
+                default:
+                    EmptyView()
+                }
+            }
             .onAppear {
                 machine.send(.startRequested)
             }
@@ -34,11 +45,12 @@ struct QRCodeScannerView: View {
 }
 
 private struct CameraPreviewView: UIViewRepresentable {
-    let session: AVCaptureSession
+    let machine: QRCodeScannerMachine
 
     func makeUIView(context: Context) -> PreviewView {
         let view = PreviewView()
-        view.previewLayer.session = session
+        machine.connectPreview(view.previewLayer)
+        view.previewLayer.videoGravity = .resizeAspectFill
         return view
     }
 

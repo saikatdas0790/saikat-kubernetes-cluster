@@ -40,21 +40,15 @@ public final class QRCodeScannerMachine {
         }
     }
 
-    public nonisolated struct Actors: Sendable {
+    nonisolated struct Actors: Sendable {
         public var requestPermission: @MainActor () async -> Bool
-        public var start: @MainActor (
-            AVCaptureSession,
-            AVCaptureMetadataOutput
-        ) async throws -> Void
-        public var stop: @MainActor (AVCaptureSession) -> Void
+        var start: @Sendable () async throws -> Void
+        var stop: @Sendable () async -> Void
 
         public init(
             requestPermission: @escaping @MainActor () async -> Bool,
-            start: @escaping @MainActor (
-                AVCaptureSession,
-                AVCaptureMetadataOutput
-            ) async throws -> Void,
-            stop: @escaping @MainActor (AVCaptureSession) -> Void
+            start: @escaping @Sendable () async throws -> Void,
+            stop: @escaping @Sendable () async -> Void
         ) {
             self.requestPermission = requestPermission
             self.start = start
@@ -66,6 +60,7 @@ public final class QRCodeScannerMachine {
         case cameraUnavailable
         case cannotAddInput
         case cannotAddOutput
+        case didNotStart
 
         public var errorDescription: String? {
             switch self {
@@ -75,24 +70,34 @@ public final class QRCodeScannerMachine {
                 "The camera could not be configured."
             case .cannotAddOutput:
                 "The camera could not read QR codes."
+            case .didNotStart:
+                "The camera could not start."
             }
         }
     }
 
-    public let captureSession = AVCaptureSession()
-    public let metadataOutput = AVCaptureMetadataOutput()
     public private(set) var state: State = .idle
 
+    private let capture: ScannerCapture
     private let actors: Actors
     private let metadataDelegate: MetadataDelegate
+    private var captureTask: Task<Void, Never>?
 
-    public init(actors: Actors? = nil) {
-        self.actors = actors ?? .live()
+    public convenience init() {
+        self.init(actors: nil)
+    }
+
+    init(actors: Actors?) {
         metadataDelegate = MetadataDelegate()
-        metadataOutput.setMetadataObjectsDelegate(metadataDelegate, queue: .main)
+        capture = ScannerCapture(delegate: metadataDelegate)
+        self.actors = actors ?? .live(capture: capture)
         metadataDelegate.onCode = { [weak self] code in
             self?.send(.codeDetected(code))
         }
+    }
+
+    func connectPreview(_ layer: AVCaptureVideoPreviewLayer) {
+        capture.connectPreview(layer)
     }
 
     public func send(_ event: Event) {
@@ -105,10 +110,8 @@ public final class QRCodeScannerMachine {
 
     public static func transition(from state: State, on event: Event) -> Transition {
         switch (state, event) {
-        case (.idle, .startRequested), (.failed, .startRequested):
+        case (.idle, .startRequested), (.failed, .startRequested), (.stopped, .startRequested):
             Transition(state: .requestingPermission, effect: .requestPermission)
-        case (.stopped, .startRequested):
-            Transition(state: .starting, effect: .start)
         case let (.requestingPermission, .permissionResolved(granted)):
             granted
                 ? Transition(state: .starting, effect: .start)
@@ -121,7 +124,9 @@ public final class QRCodeScannerMachine {
             Transition(state: .failed(message))
         case let (.scanning, .codeDetected(code)):
             Transition(state: .detected(code), effect: .stop)
-        case (.scanning, .stopRequested), (.detected, .stopRequested):
+        case (.requestingPermission, .stopRequested):
+            Transition(state: .stopped)
+        case (.starting, .stopRequested), (.scanning, .stopRequested):
             Transition(state: .stopped, effect: .stop)
         default:
             Transition(state: state)
@@ -129,25 +134,32 @@ public final class QRCodeScannerMachine {
     }
 
     private func run(_ effect: Effect) {
-        Task { [weak self] in
-            guard let self else { return }
-            switch effect {
-            case .requestPermission:
-                send(.permissionResolved(await actors.requestPermission()))
-            case .start:
+        switch effect {
+        case .requestPermission:
+            Task { [weak self, actors] in
+                let granted = await actors.requestPermission()
+                self?.send(.permissionResolved(granted))
+            }
+        case .start:
+            captureTask = Task { [weak self, actors, previousTask = captureTask] in
+                await previousTask?.value
+                guard self?.state == .starting else { return }
                 do {
-                    try await actors.start(captureSession, metadataOutput)
-                    send(.scannerStarted)
+                    try await actors.start()
+                    self?.send(.scannerStarted)
                 } catch {
-                    send(
+                    self?.send(
                         .scannerFailed(
                             (error as? LocalizedError)?.errorDescription
                                 ?? error.localizedDescription
                         )
                     )
                 }
-            case .stop:
-                actors.stop(captureSession)
+            }
+        case .stop:
+            captureTask = Task { [actors, previousTask = captureTask] in
+                await previousTask?.value
+                await actors.stop()
             }
         }
     }
@@ -175,9 +187,9 @@ private final class MetadataDelegate: NSObject,
     }
 }
 
-extension QRCodeScannerMachine.Actors {
+private extension QRCodeScannerMachine.Actors {
     @MainActor
-    static func live() -> QRCodeScannerMachine.Actors {
+    static func live(capture: ScannerCapture) -> QRCodeScannerMachine.Actors {
         QRCodeScannerMachine.Actors(
             requestPermission: {
                 switch AVCaptureDevice.authorizationStatus(for: .video) {
@@ -193,44 +205,64 @@ extension QRCodeScannerMachine.Actors {
                     false
                 }
             },
-            start: { session, output in
-                if session.inputs.isEmpty {
-                    guard
-                        let camera = AVCaptureDevice.default(
-                            .builtInWideAngleCamera,
-                            for: .video,
-                            position: .back
-                        ),
-                        let input = try? AVCaptureDeviceInput(device: camera)
-                    else {
-                        throw QRCodeScannerMachine.ScannerError.cameraUnavailable
-                    }
-
-                    session.beginConfiguration()
-                    defer { session.commitConfiguration() }
-
-                    guard session.canAddInput(input) else {
-                        throw QRCodeScannerMachine.ScannerError.cannotAddInput
-                    }
-                    session.addInput(input)
-
-                    if !session.outputs.contains(where: { $0 === output }) {
-                        guard session.canAddOutput(output) else {
-                            throw QRCodeScannerMachine.ScannerError.cannotAddOutput
-                        }
-                        session.addOutput(output)
-                        output.metadataObjectTypes = [.qr]
-                    }
-                }
-
-                if !session.isRunning {
-                    session.startRunning()
-                }
-            },
-            stop: { session in
-                session.stopRunning()
-            }
+            start: { try await capture.start() },
+            stop: { await capture.stop() }
         )
+    }
+}
+
+private actor ScannerCapture {
+    // ! The main actor only attaches the preview layer; this actor owns all capture-session mutations.
+    nonisolated(unsafe) private let session = AVCaptureSession()
+    private let output = AVCaptureMetadataOutput()
+    private let delegate: MetadataDelegate
+
+    init(delegate: MetadataDelegate) {
+        self.delegate = delegate
+    }
+
+    @MainActor
+    func connectPreview(_ layer: AVCaptureVideoPreviewLayer) {
+        layer.session = session
+    }
+
+    func start() throws {
+        try configure()
+        session.startRunning()
+        guard session.isRunning else {
+            stop()
+            throw QRCodeScannerMachine.ScannerError.didNotStart
+        }
+    }
+
+    func stop() {
+        session.stopRunning()
+        session.beginConfiguration()
+        defer { session.commitConfiguration() }
+        for input in session.inputs { session.removeInput(input) }
+        for output in session.outputs { session.removeOutput(output) }
+    }
+
+    private func configure() throws {
+        guard let camera = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) else {
+            throw QRCodeScannerMachine.ScannerError.cameraUnavailable
+        }
+        let input = try AVCaptureDeviceInput(device: camera)
+
+        session.beginConfiguration()
+        defer { session.commitConfiguration() }
+
+        guard session.canAddInput(input) else {
+            throw QRCodeScannerMachine.ScannerError.cannotAddInput
+        }
+        session.addInput(input)
+        guard session.canAddOutput(output) else {
+            session.removeInput(input)
+            throw QRCodeScannerMachine.ScannerError.cannotAddOutput
+        }
+        session.addOutput(output)
+        output.setMetadataObjectsDelegate(delegate, queue: .main)
+        output.metadataObjectTypes = [.qr]
     }
 }
 #endif

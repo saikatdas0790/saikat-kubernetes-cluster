@@ -42,6 +42,7 @@ public final class AuthMachine {
         case createRequested
         case createRequestedWithID(String)
         case linkRequested(code: String?)
+        case linkBackRequested
         case loginOptionsReceived(AuthenticationOptions)
         case loginOptionsFailed(String)
         case loginAssertionCompleted(PasskeyAuthenticationCredential)
@@ -237,6 +238,11 @@ public final class AuthMachine {
             Transition(state: .authenticated(user))
         case let (.creatingAccount(.submitting), .registrationVerificationFailed(message)):
             Transition(state: .failed(message))
+        case (.linkingDevice(.enteringCode), .linkBackRequested),
+             (.linkingDevice(.scanning), .linkBackRequested),
+             (.linkingDevice(.readingQRCode), .linkBackRequested),
+             (.linkingDevice(.scannerFailed), .linkBackRequested):
+            Transition(state: .choosingPath)
         case let (.linkingDevice(.enteringCode), .codeChanged(code)):
             Transition(state: .linkingDevice(.enteringCode(code: code)))
         case let (.linkingDevice(.enteringCode(code)), .codeSubmitted):

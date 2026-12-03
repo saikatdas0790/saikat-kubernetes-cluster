@@ -1,6 +1,10 @@
 import SwiftUI
 
 public struct AuthScreen: View {
+    private enum Destination: Hashable {
+        case linkDevice
+    }
+
     private let machine: AuthMachine
     private let interactive: Bool
 
@@ -10,29 +14,64 @@ public struct AuthScreen: View {
     }
 
     public var body: some View {
-        ScrollView {
-            BrandCard {
-                VStack(spacing: 18) {
-                    AgentPHero(
-                        headline: "Continue with a passkey",
-                        showsBrandName: true
-                    )
-
-                    Text(
-                        "Use your fingerprint, face, screen lock, or security key. No password needed."
-                    )
-                    .font(.body)
-                    .multilineTextAlignment(.center)
-                    .foregroundStyle(BrandTheme.secondaryText)
-
-                    statusLabel
-
-                    stateContent
-                }
+        NavigationStack(path: Binding<[Destination]>(
+            get: {
+                if case .linkingDevice = machine.state { return [.linkDevice] }
+                return []
+            },
+            set: { path in
+                if path.isEmpty { machine.send(.linkBackRequested) }
             }
-            .padding(20)
+        )) {
+            signInContent
+                .navigationDestination(for: Destination.self) { destination in
+                    switch (destination, machine.state) {
+                    case let (.linkDevice, .linkingDevice(linkingDevice)):
+                        let enrollmentInProgress = switch linkingDevice {
+                        case .claiming, .requestingEnrollmentOptions, .awaitingEnrollmentPasskey,
+                             .completingEnrollment: true
+                        case .enteringCode, .scanning, .readingQRCode, .scannerFailed: false
+                        }
+                        ScrollView {
+                            linkingDeviceContent(linkingDevice)
+                                .frame(maxWidth: 480)
+                                .padding(20)
+                                .frame(maxWidth: .infinity)
+                        }
+                        .background { BrandTheme.pageBackground.ignoresSafeArea() }
+                        .navigationTitle("Link this device")
+                        .navigationBarBackButtonHidden(enrollmentInProgress)
+                    default:
+                        EmptyView()
+                    }
+                }
         }
-        .background(BrandTheme.pageBackground)
+    }
+
+    private var signInContent: some View {
+        ScrollView {
+            VStack(spacing: 18) {
+                AgentPHero(
+                    headline: "Continue with a passkey",
+                    showsBrandName: true
+                )
+
+                Text(
+                    "Use your fingerprint, face, screen lock, or security key. No password needed."
+                )
+                .font(.body)
+                .multilineTextAlignment(.center)
+                .foregroundStyle(BrandTheme.secondaryText)
+
+                statusLabel
+
+                stateContent
+            }
+            .frame(maxWidth: 480)
+            .padding(20)
+            .frame(maxWidth: .infinity)
+        }
+        .background { BrandTheme.pageBackground.ignoresSafeArea() }
         .task {
             machine.send(.appeared)
         }
@@ -113,8 +152,8 @@ public struct AuthScreen: View {
             }
         case let .creatingAccount(creatingAccount):
             ProgressView(creatingAccountText(creatingAccount))
-        case let .linkingDevice(linkingDevice):
-            linkingDeviceContent(linkingDevice)
+        case .linkingDevice:
+            EmptyView()
         case let .authenticated(user):
             VStack(spacing: 12) {
                 Text("Welcome, \(user.displayName)")
@@ -179,6 +218,7 @@ public struct AuthScreen: View {
                     onCode: { machine.send(.qrCodeDetected($0)) },
                     onError: { machine.send(.scannerFailed($0)) }
                 )
+                .frame(maxWidth: .infinity)
                 .frame(height: 280)
                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                 #else
@@ -286,6 +326,15 @@ public struct AuthScreen: View {
         machine: AuthMachine(
             state: .linkingDevice(.enteringCode(code: "alpha bravo"))
         )
+    )
+}
+
+#Preview("Camera error") {
+    AuthScreen(
+        machine: AuthMachine(
+            state: .linkingDevice(.scannerFailed(code: "", message: "Camera access was denied."))
+        ),
+        interactive: false
     )
 }
 

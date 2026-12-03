@@ -24,10 +24,15 @@ Model every lifecycle as an explicit state machine, following the quiz app's `Qu
 - Define effect implementations as an `Actors` struct of async closures on the machine, mirroring XState's `setup({ actors })`. Live actor factories sit beside the machine in `Machine+LiveActors.swift`.
 - Keep HTTP serialization in the generic `TransitionTransport`. Actor implementations validate the response and decide the next event; the transport must not decide which response an operation expects.
 - Views are thin adapters: they render `machine.state` and call `machine.send(_:)`. Camera/UIKit lifecycle code belongs in a scanner machine, not in view-controller flags.
+- Follow [Apple's AVCam isolation pattern](https://developer.apple.com/documentation/avfoundation/avcam-building-a-camera-app): the scanner machine decides when to start or stop, and its invoked actor only performs capture-session configuration and I/O off the main thread. Do not infer lifecycle state from session properties. Attach the preview layer and publish UI state on the main actor.
 
 ## UI and previews
 
+Use native SwiftUI `NavigationStack` destinations for pushed routes. Derive presentation from the owning machine and send a back event when SwiftUI pops the destination; do not keep a parallel navigation flag.
+
 Use the brand tokens and Agent P artwork from `apps/agent-please/brand/`. The Swift package carries generated PNG exports in `Sources/AgentPleaseFeature/Resources/Assets.xcassets`; keep the editable SVG source in `brand/`.
+
+Let native routes fill the screen rather than wrapping the whole page in a card. Keep content within safe areas and readable on wide displays; reserve cards for discrete sections.
 
 Every screen file includes `#Preview` coverage for its meaningful states. Previews use explicit machine states and injected actors, not network calls. Keep native system typography and avoid downloading fonts.
 

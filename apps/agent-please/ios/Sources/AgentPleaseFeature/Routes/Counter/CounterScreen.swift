@@ -15,19 +15,19 @@ public struct CounterScreen: View {
     public var body: some View {
         NavigationStack {
             ScrollView {
-                BrandCard {
-                    VStack(spacing: 18) {
-                        AgentPHero(
-                            headline: "Your counter",
-                            imageSize: 120
-                        )
+                VStack(spacing: 18) {
+                    AgentPHero(
+                        headline: "Your counter",
+                        imageSize: 120
+                    )
 
-                        stateContent
-                    }
+                    stateContent
                 }
+                .frame(maxWidth: 480)
                 .padding(20)
+                .frame(maxWidth: .infinity)
             }
-            .background(BrandTheme.pageBackground)
+            .background { BrandTheme.pageBackground.ignoresSafeArea() }
             .navigationTitle("Agent Please")
         }
         .task {

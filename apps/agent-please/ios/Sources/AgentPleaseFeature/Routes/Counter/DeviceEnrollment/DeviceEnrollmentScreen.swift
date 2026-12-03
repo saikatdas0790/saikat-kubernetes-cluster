@@ -9,19 +9,12 @@ public struct DeviceEnrollmentScreen: View {
 
     public var body: some View {
         ScrollView {
-            BrandCard {
-                VStack(spacing: 18) {
-                    Text("Link a device")
-                        .font(.system(.largeTitle, design: .rounded, weight: .bold))
-                        .foregroundStyle(BrandTheme.primaryText)
-                        .accessibilityAddTraits(.isHeader)
-
-                    stateContent
-                }
-            }
-            .padding(20)
+            stateContent
+                .frame(maxWidth: 480)
+                .padding(20)
+                .frame(maxWidth: .infinity)
         }
-        .background(BrandTheme.pageBackground)
+        .background { BrandTheme.pageBackground.ignoresSafeArea() }
         .navigationTitle("Link a device")
     }
 
