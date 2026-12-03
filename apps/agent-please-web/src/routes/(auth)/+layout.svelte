@@ -1,74 +1,36 @@
-<script module lang="ts">
-  import type { PasskeyUser as PasskeyUserFixture } from '#lib/authTypes.js';
-
-  export const previewPasskeyUser: PasskeyUserFixture = {
-    id: 'preview-user-id',
-    name: 'user-preview-user-id',
-    displayName: 'Agent Please user'
-  };
-
-  export type PasskeyPreviewState =
-    | 'checkingSupport'
-    | 'unsupported'
-    | 'idle'
-    | 'requestingLoginOptions'
-    | 'awaitingLoginPasskey'
-    | 'verifyingLogin'
-    | 'choosingPath'
-    | 'creatingAccount'
-    | 'linkingDevice'
-    | 'authenticated'
-    | 'failed';
-</script>
-
 <script lang="ts">
   import { useMachine } from '@xstate/svelte';
   import { goto } from '$app/navigation';
+  import { browser } from '$app/env';
   import { page } from '$app/state';
-  import { onMount, type Snippet } from 'svelte';
+  import { onMount, untrack, type Snippet } from 'svelte';
+  import type { SnapshotFrom } from 'xstate';
   import { passkeyMachine } from './_components/PasskeyMachine.js';
-  import type { PasskeyUser } from '#lib/authTypes.js';
 
   type AuthLayoutProps = {
-    previewState?: PasskeyPreviewState | null;
-    previewUser?: PasskeyUser;
-    previewErrorMessage?: string;
+    initialSnapshot?: SnapshotFrom<typeof passkeyMachine>;
+    interactive?: boolean;
     children?: Snippet;
   };
 
   let {
-    previewState = null,
-    previewUser = previewPasskeyUser,
-    previewErrorMessage = 'The passkey request could not be completed.',
+    initialSnapshot,
+    interactive = true,
     children
   }: AuthLayoutProps = $props();
 
-  const { snapshot, send } = useMachine(passkeyMachine, { input: {} });
-  const currentState = $derived(previewState ?? $snapshot.value);
-  const currentStateName = $derived(
-    typeof currentState === 'string' ? currentState : Object.keys(currentState)[0]
+  const isLinkRoute = untrack(
+    () => interactive && page.url.pathname === '/link'
   );
-  const nestedState = $derived(
-    typeof currentState === 'string' ? null : Object.values(currentState)[0]
+  const initialLinkCode = untrack(() =>
+    isLinkRoute && browser
+      ? (new URLSearchParams(window.location.hash.slice(1)).get('code') ?? undefined)
+      : undefined
   );
-  const errorMessage = $derived(
-    previewState === null
-      ? $snapshot.context.errorMessage
-      : previewState === 'failed'
-        ? previewErrorMessage
-        : null
-  );
-  const isBusy = $derived(
-    currentStateName === 'requestingLoginOptions' ||
-      currentStateName === 'awaitingLoginPasskey' ||
-      currentStateName === 'verifyingLogin' ||
-      currentStateName === 'creatingAccount' ||
-      (currentStateName === 'linkingDevice' &&
-        nestedState !== 'enteringCode' &&
-        nestedState !== 'scanning' &&
-        nestedState !== 'readingQrCode' &&
-        nestedState !== 'scannerFailed')
-  );
+  const { snapshot, send } = useMachine(passkeyMachine, {
+    input: { autoLink: isLinkRoute, initialLinkCode },
+    snapshot: untrack(() => initialSnapshot)
+  });
 
   function startScanner(node: HTMLVideoElement) {
     send({ type: 'scanner.ready', videoElement: node });
@@ -76,18 +38,14 @@
   }
 
   onMount(() => {
-    if (previewState !== null || page.url.pathname !== '/link') return;
-    const code = new URLSearchParams(window.location.hash.slice(1)).get('code');
-    if (code) {
+    if (!interactive || page.url.pathname !== '/link') return;
+    if (window.location.hash.length > 0) {
       window.history.replaceState(null, '', window.location.pathname);
-      send({ type: 'link.requested', code });
-    } else {
-      send({ type: 'link.requested' });
     }
   });
 
   $effect(() => {
-    if (previewState === null && $snapshot.matches('authenticated')) {
+    if (interactive && $snapshot.matches('authenticated')) {
       void goto('/');
     }
   });
@@ -107,7 +65,11 @@
 </svelte:head>
 
 <main class="page-shell">
-  <section class="auth-card" aria-labelledby="auth-heading" aria-busy={isBusy}>
+  <section
+    class="auth-card"
+    aria-labelledby="auth-heading"
+    aria-busy={$snapshot.hasTag('busy')}
+  >
     <p class="eyebrow">Agent Please</p>
     <h1 id="auth-heading">Continue with a passkey</h1>
     <p class="description">
@@ -117,30 +79,34 @@
     <p
       class="status"
       data-testid="passkey-state"
-      data-state={currentStateName}
-      data-substate={nestedState}
+      data-state={typeof $snapshot.value === 'string'
+        ? $snapshot.value
+        : Object.keys($snapshot.value)[0]}
+      data-substate={typeof $snapshot.value === 'string'
+        ? undefined
+        : Object.values($snapshot.value)[0]}
       aria-live="polite"
     >
       <span class="status-dot" aria-hidden="true"></span>
-      {#if currentStateName === 'checkingSupport'}
+      {#if $snapshot.matches('checkingSupport')}
         Checking passkey support…
-      {:else if currentStateName === 'unsupported'}
+      {:else if $snapshot.matches('unsupported')}
         Passkeys unavailable
-      {:else if currentStateName === 'idle'}
+      {:else if $snapshot.matches('idle')}
         Ready to continue
-      {:else if currentStateName === 'requestingLoginOptions'}
+      {:else if $snapshot.matches('requestingLoginOptions')}
         Preparing passkey…
-      {:else if currentStateName === 'awaitingLoginPasskey'}
+      {:else if $snapshot.matches('awaitingLoginPasskey')}
         Waiting for your passkey…
-      {:else if currentStateName === 'verifyingLogin'}
+      {:else if $snapshot.matches('verifyingLogin')}
         Verifying your passkey…
-      {:else if currentStateName === 'choosingPath'}
+      {:else if $snapshot.matches('choosingPath')}
         No passkey was used
-      {:else if currentStateName === 'creatingAccount'}
+      {:else if $snapshot.matches('creatingAccount')}
         Creating your account…
-      {:else if currentStateName === 'linkingDevice'}
+      {:else if $snapshot.matches('linkingDevice')}
         Linking this device…
-      {:else if currentStateName === 'authenticated'}
+      {:else if $snapshot.matches('authenticated')}
         Signed in
       {:else}
         Something went wrong
@@ -151,17 +117,17 @@
       <p class="message">JavaScript is required to use a passkey.</p>
     </noscript>
 
-    {#if currentStateName === 'unsupported'}
+    {#if $snapshot.matches('unsupported')}
       <p class="message">
         This browser does not support passkeys. Try a current version of Chrome, Safari,
         or Edge.
       </p>
-    {:else if currentStateName === 'authenticated'}
+    {:else if $snapshot.matches('authenticated')}
       <div class="success-panel">
-        <p class="success-title">Welcome, {previewState ? previewUser.displayName : $snapshot.context.user?.displayName}</p>
+        <p class="success-title">Welcome, {$snapshot.context.user?.displayName}</p>
         <a class="continue-link" href="/">Continue to counter</a>
       </div>
-    {:else if currentStateName === 'choosingPath'}
+    {:else if $snapshot.matches('choosingPath')}
       <p class="message">
         Create a new account, or link this device to an account that is already signed
         in on another device.
@@ -171,7 +137,7 @@
           type="button"
           class="primary-button"
           data-testid="create-account-button"
-          disabled={previewState !== null}
+          disabled={!interactive}
           onclick={() => send({ type: 'create.requested' })}
         >
           Create a new account
@@ -180,7 +146,7 @@
           type="button"
           class="secondary-button"
           data-testid="link-device-button"
-          disabled={previewState !== null}
+          disabled={!interactive}
           onclick={() => send({ type: 'link.requested' })}
         >
           Link this device
@@ -188,13 +154,13 @@
         <button
           type="button"
           class="secondary-button"
-          disabled={previewState !== null}
+          disabled={!interactive}
           onclick={() => send({ type: 'continue.requested' })}
         >
           Try passkey again
         </button>
       </div>
-    {:else if currentStateName === 'linkingDevice' && nestedState === 'enteringCode'}
+    {:else if $snapshot.matches({ linkingDevice: 'enteringCode' })}
       <form onsubmit={submitCode}>
         <label>
           <span>Pairing words</span>
@@ -206,7 +172,7 @@
             spellcheck="false"
             required
             value={$snapshot.context.code}
-            disabled={previewState !== null}
+            disabled={!interactive}
             oninput={(event) =>
               send({ type: 'code.changed', code: event.currentTarget.value })}
           />
@@ -216,7 +182,7 @@
             type="submit"
             class="primary-button"
             data-testid="link-code-submit"
-            disabled={previewState !== null || $snapshot.context.code.trim().length === 0}
+            disabled={!interactive || $snapshot.context.code.trim().length === 0}
           >
             Link this device
           </button>
@@ -224,17 +190,17 @@
             type="button"
             class="secondary-button"
             data-testid="scan-qr-button"
-            disabled={previewState !== null}
+            disabled={!interactive}
             onclick={() => send({ type: 'scan.requested' })}
           >
             Scan QR code
           </button>
         </div>
       </form>
-    {:else if currentStateName === 'linkingDevice' && (nestedState === 'scanning' || nestedState === 'readingQrCode')}
+    {:else if $snapshot.matches({ linkingDevice: 'scanning' }) || $snapshot.matches({ linkingDevice: 'readingQrCode' })}
       <div class="scanner">
         <p class="message">
-          {nestedState === 'scanning'
+          {$snapshot.matches({ linkingDevice: 'scanning' })
             ? 'Requesting camera access…'
             : 'Point your camera at the QR code.'}
         </p>
@@ -243,20 +209,20 @@
         <button
           type="button"
           class="secondary-button"
-          disabled={previewState !== null}
+          disabled={!interactive}
           onclick={() => send({ type: 'scan.cancelled' })}
         >
           Cancel scan
         </button>
       </div>
-    {:else if currentStateName === 'linkingDevice' && nestedState === 'scannerFailed'}
+    {:else if $snapshot.matches({ linkingDevice: 'scannerFailed' })}
       <div class="scanner">
-        <p class="error-message" role="alert">{errorMessage}</p>
+        <p class="error-message" role="alert">{$snapshot.context.errorMessage}</p>
         <div class="actions">
           <button
             type="button"
             class="primary-button"
-            disabled={previewState !== null}
+            disabled={!interactive}
             onclick={() => send({ type: 'scan.retry' })}
           >
             Try camera again
@@ -264,35 +230,35 @@
           <button
             type="button"
             class="secondary-button"
-            disabled={previewState !== null}
+            disabled={!interactive}
             onclick={() => send({ type: 'scan.cancelled' })}
           >
             Enter code instead
           </button>
         </div>
       </div>
-    {:else if currentStateName === 'failed'}
-      {#if errorMessage}
-        <p class="error-message" role="alert">{errorMessage}</p>
+    {:else if $snapshot.matches('failed')}
+      {#if $snapshot.context.errorMessage}
+        <p class="error-message" role="alert">{$snapshot.context.errorMessage}</p>
       {/if}
       <button
         type="button"
         class="primary-button"
         data-testid="passkey-retry-button"
-        disabled={previewState !== null}
+        disabled={!interactive}
         onclick={() => send({ type: 'retry.requested' })}
       >
         Try again
       </button>
-    {:else if currentStateName !== 'checkingSupport'}
+    {:else if !$snapshot.matches('checkingSupport')}
       <button
         type="button"
         class="primary-button"
         data-testid="passkey-login-button"
-        disabled={previewState !== null || isBusy}
+        disabled={!interactive || $snapshot.hasTag('busy')}
         onclick={() => send({ type: 'continue.requested' })}
       >
-        {#if isBusy}
+        {#if $snapshot.hasTag('busy')}
           Waiting…
         {:else}
           Continue with passkey
@@ -300,7 +266,7 @@
       </button>
     {/if}
 
-    {#if currentStateName === 'idle'}
+    {#if $snapshot.matches('idle')}
       <p class="note">
         New here? Continue and create a passkey, or link this device from an account
         that is already signed in.

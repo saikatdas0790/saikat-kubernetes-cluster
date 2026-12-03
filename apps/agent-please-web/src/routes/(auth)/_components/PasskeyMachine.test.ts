@@ -180,6 +180,37 @@ describe('passkey machine', () => {
     actor.stop();
   });
 
+  test('marks in-flight authentication states as busy', async () => {
+    const actor = startPasskeyActor();
+    await waitFor(actor, (snapshot) => snapshot.matches('idle'));
+    expect(actor.getSnapshot().hasTag('busy')).toBe(false);
+
+    actor.send({ type: 'continue.requested' });
+    expect(actor.getSnapshot().hasTag('busy')).toBe(true);
+
+    await waitFor(actor, (snapshot) => snapshot.matches('authenticated'));
+    expect(actor.getSnapshot().hasTag('busy')).toBe(false);
+    actor.stop();
+  });
+
+  test('marks device linking request states as busy', async () => {
+    const actor = startPasskeyActor();
+    await waitFor(actor, (snapshot) => snapshot.matches('idle'));
+    actor.send({ type: 'link.requested' });
+    await waitFor(actor, (snapshot) =>
+      snapshot.matches({ linkingDevice: 'enteringCode' })
+    );
+    expect(actor.getSnapshot().hasTag('busy')).toBe(false);
+
+    actor.send({ type: 'code.changed', code: 'alpha bravo' });
+    actor.send({ type: 'code.submitted' });
+    expect(actor.getSnapshot().hasTag('busy')).toBe(true);
+
+    await waitFor(actor, (snapshot) => snapshot.matches('authenticated'));
+    expect(actor.getSnapshot().hasTag('busy')).toBe(false);
+    actor.stop();
+  });
+
   test('offers account creation and device linking when no passkey is used', async () => {
     const actor = startPasskeyActor({ assertionError: cancelledPrompt() });
     await waitFor(actor, (snapshot) => snapshot.matches('idle'));

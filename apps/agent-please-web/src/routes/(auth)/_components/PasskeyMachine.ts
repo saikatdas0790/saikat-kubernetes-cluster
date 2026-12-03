@@ -42,6 +42,28 @@ export type PasskeyContext = {
   errorMessage: string | null;
 };
 
+export type PasskeyInput = {
+  autoLink?: boolean;
+  initialLinkCode?: string;
+};
+
+export function createInitialPasskeyContext(input: PasskeyInput): PasskeyContext {
+  return {
+    userId: null,
+    options: null,
+    registrationOptions: null,
+    credential: null,
+    registrationCredential: null,
+    user: null,
+    code: input.initialLinkCode ?? '',
+    autoLink: input.autoLink ?? false,
+    autoSubmitCode: Boolean(input.initialLinkCode),
+    pairing: null,
+    videoElement: null,
+    errorMessage: null
+  };
+}
+
 export type PasskeyEvent =
   | { type: 'continue.requested' }
   | { type: 'create.requested' }
@@ -59,7 +81,7 @@ export const passkeyMachine = setup({
   types: {
     context: {} as PasskeyContext,
     events: {} as PasskeyEvent,
-    input: {} as { autoLink?: boolean; initialLinkCode?: string }
+    input: {} as PasskeyInput
   },
   actors: {
     checkSupport: fromPromise<boolean, void>(async () => browserSupportsWebAuthn()),
@@ -415,20 +437,7 @@ export const passkeyMachine = setup({
 }).createMachine({
   id: 'passkey',
   initial: 'checkingSupport',
-  context: ({ input }) => ({
-    userId: null,
-    options: null,
-    registrationOptions: null,
-    credential: null,
-    registrationCredential: null,
-    user: null,
-    code: input.initialLinkCode ?? '',
-    autoLink: input.autoLink ?? false,
-    autoSubmitCode: Boolean(input.initialLinkCode),
-    pairing: null,
-    videoElement: null,
-    errorMessage: null
-  }),
+  context: ({ input }) => createInitialPasskeyContext(input),
   states: {
     checkingSupport: {
       on: {
@@ -472,6 +481,7 @@ export const passkeyMachine = setup({
       }
     },
     requestingLoginOptions: {
+      tags: ['busy'],
       invoke: {
         src: 'requestLoginOptions',
         onDone: {
@@ -490,6 +500,7 @@ export const passkeyMachine = setup({
       }
     },
     awaitingLoginPasskey: {
+      tags: ['busy'],
       invoke: {
         src: 'getPasskeyAssertion',
         input: ({ context }) => {
@@ -521,6 +532,7 @@ export const passkeyMachine = setup({
       }
     },
     verifyingLogin: {
+      tags: ['busy'],
       invoke: {
         src: 'verifyLogin',
         input: ({ context }) => {
@@ -567,6 +579,7 @@ export const passkeyMachine = setup({
       }
     },
     creatingAccount: {
+      tags: ['busy'],
       initial: 'requestingRegistrationOptions',
       states: {
         requestingRegistrationOptions: {
@@ -754,6 +767,7 @@ export const passkeyMachine = setup({
           }
         },
         claiming: {
+          tags: ['busy'],
           invoke: {
             src: 'claimPairing',
             input: ({ context }) => ({ code: context.code }),
@@ -776,6 +790,7 @@ export const passkeyMachine = setup({
           }
         },
         requestingEnrollmentOptions: {
+          tags: ['busy'],
           invoke: {
             src: 'requestEnrollmentOptions',
             input: ({ context }) => {
@@ -800,6 +815,7 @@ export const passkeyMachine = setup({
           }
         },
         awaitingEnrollmentPasskey: {
+          tags: ['busy'],
           invoke: {
             src: 'createPasskey',
             input: ({ context }) => {
@@ -826,6 +842,7 @@ export const passkeyMachine = setup({
           }
         },
         completingEnrollment: {
+          tags: ['busy'],
           invoke: {
             src: 'submitEnrollment',
             input: ({ context }) => {

@@ -1,9 +1,11 @@
 <script lang="ts">
   import DeviceEnrollmentScreen from '../_components/DeviceEnrollmentScreen.svelte';
-  import AuthLayout, {
-    previewPasskeyUser
-  } from '../(auth)/+layout.svelte';
+  import AuthLayout from '../(auth)/+layout.svelte';
   import HomePage from '../+page.svelte';
+  import {
+    createInitialPasskeyContext,
+    passkeyMachine
+  } from '../(auth)/_components/PasskeyMachine.js';
 
   const previewUser = {
     id: 'preview-user-id',
@@ -16,21 +18,45 @@
     counter: 42,
     loadErrorMessage: null
   };
+  const passkeyContext = (
+    overrides: Partial<ReturnType<typeof createInitialPasskeyContext>> = {}
+  ) => ({
+    ...createInitialPasskeyContext({}),
+    ...overrides
+  });
+  const idleSnapshot = passkeyMachine.resolveState({
+    value: 'idle',
+    context: passkeyContext()
+  });
+  const choosingPathSnapshot = passkeyMachine.resolveState({
+    value: 'choosingPath',
+    context: passkeyContext()
+  });
+  const authenticatedSnapshot = passkeyMachine.resolveState({
+    value: 'authenticated',
+    context: passkeyContext({ user: previewUser })
+  });
+  const failedSnapshot = passkeyMachine.resolveState({
+    value: 'failed',
+    context: passkeyContext({
+      errorMessage: 'The passkey request could not be completed.'
+    })
+  });
 </script>
 
 <h1>Offline fixture previews</h1>
 
 <h2>Passkey: idle</h2>
-<AuthLayout previewState="idle" />
+<AuthLayout initialSnapshot={idleSnapshot} interactive={false} />
 
 <h2>Passkey: choose path</h2>
-<AuthLayout previewState="choosingPath" />
+<AuthLayout initialSnapshot={choosingPathSnapshot} interactive={false} />
 
 <h2>Passkey: authenticated</h2>
-<AuthLayout previewState="authenticated" previewUser={previewPasskeyUser} />
+<AuthLayout initialSnapshot={authenticatedSnapshot} interactive={false} />
 
 <h2>Passkey: failed</h2>
-<AuthLayout previewState="failed" />
+<AuthLayout initialSnapshot={failedSnapshot} interactive={false} />
 
 <h2>Device enrollment: idle</h2>
 <DeviceEnrollmentScreen userId="preview-user-id" previewState="idle" />

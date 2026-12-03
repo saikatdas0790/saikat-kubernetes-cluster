@@ -16,6 +16,8 @@ SvelteKit server code follows the same rule. `+page.server.ts` and `+server.ts` 
 
 Page-level screens live in the route files themselves, not in components. The home counter screen is `src/routes/+page.svelte`; its state machine and the device-enrollment section live in `src/routes/_components/`. The auth screen is the route-group layout `src/routes/(auth)/+layout.svelte`, shared by `/login`, `/register`, and `/link`; its state machine lives in `src/routes/(auth)/_components/`.
 
+The auth route reads `$snapshot` directly: `$snapshot.matches(...)` selects UI, `$snapshot.hasTag('busy')` drives busy state, and `$snapshot.context` supplies values. Do not derive a parallel `currentStateName`/`nestedState`/`isBusy` view model. Machine states carry the `busy` tag. Offline previews pass real machine snapshots created with `passkeyMachine.resolveState(...)` and `createInitialPasskeyContext(...)`; they do not maintain a second state representation.
+
 `_components/` is for a route's state machines, tests, and subcomponents that are part of a page rather than the entire screen. `src/lib/shared-components/` is only for UI shared by multiple unrelated routes, organized by atomic design (`atoms/`, `molecules/`, and `organisms/` when needed). `src/lib/authTypes.ts` contains shared type-only declarations. `/previews` renders the offline fixtures in development only.
 
 ## Passkey frontend
