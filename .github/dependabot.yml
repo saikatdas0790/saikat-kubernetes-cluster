@@ -3,8 +3,8 @@ updates:
   - package-ecosystem: "npm"
     directories:
       - "/apps/agent-please-web"
+      - "/apps/agent-please-durable-object"
       - "/apps/my-website"
-      - "/apps/workerd-hello-typescript"
     schedule:
       interval: "daily"
 
