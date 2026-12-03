@@ -109,7 +109,7 @@ auto-merge for Dependabot PRs.
 
 [Renovate-managed auto-merge](https://docs.renovatebot.com/key-concepts/automerge/)
 squash-merges updates after reported CI checks pass and refreshes branches behind
-`main`. Infrastructure Releases (Linux and macOS) and Website Checks run on PRs.
+`main`. Infrastructure Releases (Linux) and Website Checks run on PRs.
 GitHub does not independently require those checks: a missing check is not a
 failure. Flux continues writing image tags directly to `main`.
 
@@ -570,7 +570,7 @@ DNS is self-hosted, not Cloudflare. PowerDNS Authoritative runs from `kubernetes
 ### Local Environment & Parity
 The root `mise.toml` is the single source of truth for tool versions, plaintext environment values, age-encrypted local secrets, and daemon definitions. Task definitions live in owner-scoped `mise/tasks/<owner>.toml` files, selected explicitly by root `[task_config].includes`. Do not add per-application tooling or secret configuration files. Keep application-specific values beside their existing root declarations.
 
-**Linux and macOS compatibility is required for shared workflows.** Windows development runs this repository inside a Linux guest; macOS runs the full stack, including native iOS development. Verify each workflow's actual CI runner rather than assuming Linux; Xcode/iOS checks require macOS. Validate shared bootstrap changes on both Linux and macOS. Use portable shell commands or explicit platform branches; Linux-only validation does not establish macOS compatibility.
+**Linux and macOS compatibility is required for shared workflows.** Windows development runs this repository inside a Linux guest; macOS runs the full stack, including native iOS development. Verify each workflow's actual CI runner rather than assuming Linux; Xcode/iOS checks require macOS. Validate shared bootstrap changes on both Linux and macOS. Use portable shell commands or explicit platform branches; Linux-only validation does not establish macOS compatibility. A workflow may run on one OS in CI when the other is covered by local validation: Infrastructure Releases runs on Ubuntu only, with macOS covered by the operator's local checks.
 
 **User dotfiles live in `~/.dotfiles`, never as a cluster-repo submodule.** Root `[bootstrap.repos]` declares the checkout. `mise run bootstrap` invokes `dotfiles-setup` after provisioning the SSH identity; the standalone task uses pinned GitHub host keys and applies only `~/.gitconfig` from the dotfiles repo's own declaration. Other machine-wide changes require explicit review in that repo. Use [mise repository bootstrap](https://mise.jdx.dev/bootstrap/repos.html) and [targeted dotfile application](https://mise.jdx.dev/cli/dotfiles/apply.html); never copy Git identity values into this repo.
 
