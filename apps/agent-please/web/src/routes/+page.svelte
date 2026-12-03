@@ -11,7 +11,7 @@
   import { useMachine } from '@xstate/svelte';
   import { untrack } from 'svelte';
   import type { PasskeyUser } from '#lib/authTypes.js';
-  import agentPReference from '#lib/assets/agent-p-reference.jpg';
+  import agentPConcept from '#lib/assets/agent-p-concept.svg';
   import brandMark from '#lib/assets/agent-please-mark.svg';
   import DeviceEnrollmentScreen from './_components/DeviceEnrollmentScreen.svelte';
   import { userCounterMachine } from './_components/UserCounterMachine.js';
@@ -146,7 +146,7 @@
 {:else}
   <main class="page-shell">
     <section class="welcome-card" aria-labelledby="welcome-heading">
-      <img class="agent-p-hero" src={agentPReference} alt="Agent P the panda" />
+      <img class="agent-p-hero" src={agentPConcept} width="176" height="176" alt="Agent P the panda" />
       <div class="brand-lockup">
         <img class="brand-mark" src={brandMark} alt="" />
         <p class="eyebrow">Agent Please</p>
@@ -194,7 +194,6 @@
     width: 11rem;
     height: auto;
     margin: 0 auto 0.75rem;
-    border-radius: 1rem;
   }
 
   .brand-lockup {

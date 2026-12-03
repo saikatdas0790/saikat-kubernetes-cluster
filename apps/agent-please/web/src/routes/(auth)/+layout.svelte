@@ -5,7 +5,7 @@
   import { page } from '$app/state';
   import { onMount, untrack, type Snippet } from 'svelte';
   import type { SnapshotFrom } from 'xstate';
-  import agentPReference from '#lib/assets/agent-p-reference.jpg';
+  import agentPConcept from '#lib/assets/agent-p-concept.svg';
   import brandMark from '#lib/assets/agent-please-mark.svg';
   import { passkeyMachine } from './_components/PasskeyMachine.js';
 
@@ -20,6 +20,7 @@
     interactive = true,
     children
   }: AuthLayoutProps = $props();
+  const headingIdentifier = $props.id();
 
   const isLinkRoute = untrack(
     () => interactive && page.url.pathname === '/link'
@@ -69,15 +70,15 @@
 <main class="page-shell">
   <section
     class="auth-card"
-    aria-labelledby="auth-heading"
+    aria-labelledby={headingIdentifier}
     aria-busy={$snapshot.hasTag('busy')}
   >
-    <img class="agent-p-hero" src={agentPReference} alt="Agent P the panda" />
+    <img class="agent-p-hero" src={agentPConcept} width="160" height="160" alt="Agent P the panda" />
     <div class="brand-lockup">
       <img class="brand-mark" src={brandMark} alt="" />
       <p class="eyebrow">Agent Please</p>
     </div>
-    <h1 id="auth-heading">Continue with a passkey</h1>
+    <h1 id={headingIdentifier}>Continue with a passkey</h1>
     <p class="description">
       Use your fingerprint, face, screen lock, or security key. No password needed.
     </p>
@@ -307,7 +308,6 @@
     width: 10rem;
     height: auto;
     margin: 0 auto 0.75rem;
-    border-radius: 1rem;
   }
 
   .brand-lockup {

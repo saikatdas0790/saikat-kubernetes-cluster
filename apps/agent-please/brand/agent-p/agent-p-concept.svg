@@ -1,65 +1,60 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title description">
-  <title id="title">Agent P concept</title>
-  <desc id="description">A round chibi panda with black ears, spy-mask eye patches, oversized glossy eyes, a tiny bow tie, coral pocket square, and gold P pin.</desc>
-  <defs>
-    <linearGradient id="whiteFur" x1="176" y1="70" x2="336" y2="296" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#FFFCF6"/>
-      <stop offset="1" stop-color="#F1E8DC"/>
-    </linearGradient>
-    <linearGradient id="blackFur" x1="160" y1="90" x2="350" y2="440" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#2B333A"/>
-      <stop offset="1" stop-color="#10151A"/>
-    </linearGradient>
-    <radialGradient id="shadow" cx="0" cy="0" r="1" gradientTransform="translate(256 454) rotate(90) scale(22 124)" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#10151A" stop-opacity="0.22"/>
-      <stop offset="1" stop-color="#10151A" stop-opacity="0"/>
-    </radialGradient>
-  </defs>
-
-  <ellipse cx="256" cy="454" rx="124" ry="22" fill="url(#shadow)"/>
-
-  <ellipse cx="198" cy="432" rx="48" ry="26" fill="url(#blackFur)"/>
-  <ellipse cx="314" cy="432" rx="48" ry="26" fill="url(#blackFur)"/>
-  <ellipse cx="146" cy="348" rx="34" ry="70" transform="rotate(18 146 348)" fill="url(#blackFur)"/>
-  <ellipse cx="366" cy="348" rx="34" ry="70" transform="rotate(-18 366 348)" fill="url(#blackFur)"/>
-  <circle cx="132" cy="410" r="22" fill="#17211F"/>
-  <circle cx="380" cy="410" r="22" fill="#17211F"/>
-  <ellipse cx="132" cy="414" rx="10" ry="8" fill="#3A444C"/>
-  <ellipse cx="380" cy="414" rx="10" ry="8" fill="#3A444C"/>
-
-  <path d="M184 306c44-30 100-30 144 0l12 106c-44 36-124 36-168 0Z" fill="url(#whiteFur)"/>
-  <ellipse cx="256" cy="374" rx="66" ry="58" fill="#FFFCF6"/>
-
-  <path d="M254 310l-28-12c-8 12-8 24 0 32l28-10Z" fill="#10151A"/>
-  <path d="M258 310l28-12c8 12 8 24 0 32l-28-10Z" fill="#10151A"/>
-  <circle cx="256" cy="312" r="8" fill="#D9A62E"/>
-
-  <path d="M296 350l24-10 4 28c-12 10-24 12-36 6Z" fill="#F27D6D"/>
-  <circle cx="208" cy="356" r="20" fill="#D9A62E"/>
-  <text x="208" y="365" fill="#17211F" font-family="ui-rounded, 'SF Pro Rounded', system-ui, sans-serif" font-size="23" font-weight="800" text-anchor="middle">P</text>
-
-  <circle cx="158" cy="104" r="48" fill="url(#blackFur)"/>
-  <circle cx="354" cy="104" r="48" fill="url(#blackFur)"/>
-  <circle cx="158" cy="108" r="26" fill="#39434B"/>
-  <circle cx="354" cy="108" r="26" fill="#39434B"/>
-  <circle cx="256" cy="180" r="118" fill="url(#whiteFur)"/>
-
-  <ellipse cx="208" cy="180" rx="38" ry="48" transform="rotate(18 208 180)" fill="#17211F"/>
-  <ellipse cx="304" cy="180" rx="38" ry="48" transform="rotate(-18 304 180)" fill="#17211F"/>
-
-  <ellipse cx="214" cy="184" rx="23" ry="29" fill="#FFFFFF"/>
-  <ellipse cx="298" cy="184" rx="23" ry="29" fill="#FFFFFF"/>
-  <ellipse cx="218" cy="192" rx="15" ry="21" fill="#2A6F6B"/>
-  <ellipse cx="294" cy="192" rx="15" ry="21" fill="#2A6F6B"/>
-  <ellipse cx="220" cy="198" rx="9" ry="14" fill="#102421"/>
-  <ellipse cx="292" cy="198" rx="9" ry="14" fill="#102421"/>
-  <circle cx="208" cy="176" r="8" fill="#FFFFFF"/>
-  <circle cx="288" cy="176" r="8" fill="#FFFFFF"/>
-  <circle cx="226" cy="207" r="4" fill="#FFFFFF"/>
-  <circle cx="304" cy="207" r="4" fill="#FFFFFF"/>
-
-  <ellipse cx="178" cy="238" rx="20" ry="11" fill="#F27D6D" opacity="0.28"/>
-  <ellipse cx="334" cy="238" rx="20" ry="11" fill="#F27D6D" opacity="0.28"/>
-  <ellipse cx="256" cy="230" rx="13" ry="10" fill="#17211F"/>
-  <path d="M236 250c10 16 30 16 40 0" fill="none" stroke="#8E443D" stroke-width="7" stroke-linecap="round"/>
+  <title id="title">Agent P in a tuxedo</title>
+  <desc id="description">A smiling chibi panda with glossy teal eyes, a black tuxedo, a coral pocket square, and a gold P pin.</desc>
+  <g id="legs" fill="#1D2329">
+    <path d="M165 409h91l-13 68c-3 15-19 18-42 18-29 0-41-6-33-19l5-7c-11-17-14-38-8-60Z"/>
+    <path d="M347 409h-91l13 68c3 15 19 18 42 18 29 0 41-6 33-19l-5-7c11-17 14-38 8-60Z"/>
+    <path d="M162 414h188c-18 26-49 43-94 43s-76-17-94-43Z" fill="#10151A"/>
+  </g>
+  <path id="belly" d="M160 382h192c-4 42-43 63-96 63s-92-21-96-63Z" fill="#F7F3E8"/>
+  <g id="sleeves">
+    <path d="M174 264c-32 16-53 50-68 91l49 20 36-88Zm164 0c32 16 53 50 68 91l-49 20-36-88Z" fill="#1D2329"/>
+    <path d="m106 355 49 17-3 12-49-17Zm300 0-49 17 3 12 49-17Z" fill="#F7F3E8"/>
+    <path d="m103 364 48 17c1 18-4 26-13 23-3 17-15 19-25 12-14-8-17-28-10-52Zm306 0-48 17c-1 18 4 26 13 23 3 17 15 19 25 12 14-8 17-28 10-52Z" fill="#1D2329"/>
+  </g>
+  <g id="tuxedo">
+    <path d="M163 279q93-49 186 0l13 135q-39 18-73 17-23 0-33-23-10 23-33 23-34 1-73-17Z" fill="#1D2329"/>
+    <path d="M198 272h116l-58 99Z" fill="#FFFCF6"/>
+    <path d="M254 305h4v54h-4Zm2 22a3 3 0 1 0 0 6 3 3 0 0 0 0-6Zm0 16a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z" fill="#C7D4D4"/>
+    <path d="m176 270 26-5 54 106-69-48 8-14-15-4Zm160 0-26-5-54 106 69-48-8-14 15-4Z" fill="#394149" stroke="#10151A" stroke-width="4" stroke-linejoin="round"/>
+    <path id="pocket-square" d="m297 353 31-22 8 18Z" fill="#F27D6D"/>
+    <g id="lapel-pin" transform="translate(304 318)">
+      <circle r="9" fill="#D9A62E"/>
+      <path d="M-3 5V-5h4a3 3 0 0 1 0 6h-2v4Zm2-6h2a1 1 0 0 0 0-2h-2Z" fill="#17211F"/>
+    </g>
+    <path id="bow-tie" d="M250 300q-10-7-19-10-5 9-1 25 11 0 20-8h12q9 8 20 8 4-16-1-25-9 3-19 10Z" fill="#10151A"/>
+    <ellipse cx="256" cy="303" rx="8" ry="7" fill="#1D2329"/>
+    <circle cx="260" cy="387" r="5" fill="#10151A"/>
+  </g>
+  <g id="head" transform="translate(256 153)">
+    <g id="ears">
+      <circle cx="-112" cy="-82" r="54" fill="#1D2329"/>
+      <circle cx="112" cy="-82" r="54" fill="#1D2329"/>
+      <circle cx="-112" cy="-79" r="33" fill="#343E46"/>
+      <circle cx="112" cy="-79" r="33" fill="#343E46"/>
+    </g>
+    <path d="M0-124c79 0 139 55 147 137 8 74-52 124-147 124S-155 87-147 13C-139-69-79-124 0-124Z" fill="#E5D7C6"/>
+    <path d="M0-124c41 0 77 15 103 41 23 28 35 65 30 102-9 64-69 101-146 101-59 0-105-20-124-59-8-15-12-31-10-48C-139-69-79-124 0-124Z" fill="#F7F3E8"/>
+    <g id="eye-patches" fill="#17211F">
+      <path d="M-54-43c31 0 47 27 41 53-6 29-29 53-61 53-27 0-46-22-43-47 3-27 33-59 63-59Z"/>
+      <path d="M54-43c-31 0-47 27-41 53 6 29 29 53 61 53 27 0 46-22 43-47-3-27-33-59-63-59Z"/>
+    </g>
+    <g id="eyes">
+      <circle cx="-58" cy="12" r="34" fill="#FAFFFC"/>
+      <circle cx="58" cy="12" r="34" fill="#FAFFFC"/>
+      <circle cx="-53" cy="13" r="29" fill="#2A6F6B"/>
+      <circle cx="53" cy="13" r="29" fill="#2A6F6B"/>
+      <path d="M-82 12c3 18 17 22 32 19 11-2 18-9 25-13-2 15-14 24-28 24-16 0-29-13-29-30Zm106 0c3 18 17 22 32 19 11-2 18-9 25-13-2 15-14 24-28 24-16 0-29-13-29-30Z" fill="#57A995"/>
+      <circle cx="-53" cy="13" r="21" fill="#102421"/>
+      <circle cx="53" cy="13" r="21" fill="#102421"/>
+      <path d="M-60-1a9 9 0 1 0-18 0 9 9 0 0 0 18 0Zm106 0a9 9 0 1 0-18 0 9 9 0 0 0 18 0ZM-34 29a5 5 0 1 0-10 0 5 5 0 0 0 10 0Zm106 0a5 5 0 1 0-10 0 5 5 0 0 0 10 0Z" fill="#FAFFFC"/>
+    </g>
+    <g id="cheeks" fill="#F3B9B0">
+      <ellipse cx="-89" cy="77" rx="20" ry="10"/>
+      <ellipse cx="89" cy="77" rx="20" ry="10"/>
+    </g>
+    <path id="nose" d="M0 40c12 0 20 5 16 11-4 7-12 10-16 10s-12-3-16-10C-20 45-12 40 0 40Z" fill="#17211F"/>
+    <ellipse cx="-5" cy="46" rx="5" ry="2" fill="#52605D"/>
+    <path id="smile" d="M-27 72c11 16 43 16 54 0" fill="none" stroke="#8E443D" stroke-width="5" stroke-linecap="round"/>
+  </g>
 </svg>

@@ -20,7 +20,9 @@ The auth route reads `$snapshot` directly: `$snapshot.matches(...)` selects UI, 
 
 `_components/` is for a route's state machines, tests, and subcomponents that are part of a page rather than the entire screen. `src/lib/shared-components/` is only for UI shared by multiple unrelated routes, organized by atomic design (`atoms/`, `molecules/`, and `organisms/` when needed). `src/lib/authTypes.ts` contains shared type-only declarations. `/previews` renders the offline fixtures in development only.
 
-`src/lib/assets/agent-please-mark.svg`, `agent-p-reference.jpg`, and `favicon.svg` are symlinks into `apps/agent-please/brand/`. Keep them as symlinks rather than copying the artwork. Vite's dev server allows the parent directory in `vite.config.ts`; the Docker builder copies `apps/agent-please/brand/` to `/brand/` so the same links resolve during image builds.
+`src/lib/assets/agent-please-mark.svg`, `agent-p-concept.svg`, and `favicon.svg` are symlinks into `apps/agent-please/brand/`. Keep them as symlinks rather than copying the artwork. Vite's dev server allows the parent directory in `vite.config.ts`; the Docker builder copies `apps/agent-please/brand/` to `/brand/` so the same links resolve during image builds.
+
+Use native system font stacks; do not serve or fetch font files. Panda Jade is the web default: pale sage in light mode, neutral charcoal with jade accents in dark mode. Plum remains available for comparison on the development-only `/previews` page.
 
 ## Passkey frontend
 

@@ -7,8 +7,8 @@
   },
   "identity": {
     "name": "Agent P",
-    "summary": "A chibi panda secret-agent companion: a natural tuxedo and spy mask, oversized glossy eyes, and a warm, cuddly presence.",
-    "visual": "A round 2-to-2.5-head-tall chibi panda with an oversized white head, round black ears, black eye patches that read as a spy mask, and huge glossy anime eyes with teal irises and bright highlights. Natural black-and-white coat, tiny black bow tie, coral pocket square, and one small gold P pin. Short arms, soft belly, small rounded paws, clean cel-shaded fur, warm studio lighting, premium animated-feature quality, cute but not babyish.",
+    "summary": "A chibi panda secret-agent companion in a tuxedo: spy-mask markings, oversized glossy eyes, and a warm, cuddly presence.",
+    "visual": "A round chibi panda with an oversized cream head, round black ears, rounded black eye patches that read as a spy mask, and huge glossy eyes with teal irises and bright highlights. Short black tuxedo jacket with satin lapels, white shirt front and cuffs, tiny black bow tie, coral pocket square, and one small gold P pin. Short arms, visible soft belly, small rounded paws, cute but not babyish. For vector artwork, use clean closed shapes and flat cel shading without gradients or fur texture.",
     "personality": "Capable, discreet, playful, kind, and on the user's side.",
     "palette": ["#10151A", "#17211F", "#FFFCF6", "#2A6F6B", "#F27D6D", "#D9A62E"],
     "mustKeep": [
@@ -16,6 +16,7 @@
       "black eye patches that read as a spy mask",
       "oversized glossy anime eyes with bright highlights",
       "natural black-and-white panda coat",
+      "short black tuxedo jacket with visible cream belly and rounded paws",
       "tiny black bow tie",
       "coral pocket square",
       "gold P pin",
@@ -28,7 +29,7 @@
       "wildlife-brand logos",
       "martial-arts-panda costumes or weapons",
       "realistic wildlife anatomy",
-      "human hair or human clothing covering the coat",
+      "human hair or additional clothing that obscures the panda silhouette",
       "extra fingers or claws",
       "text other than the P pin"
     ]
@@ -41,7 +42,7 @@
   ],
   "imagePrompts": {
     "characterSheet": {
-      "prompt": "Create a production character sheet for Agent P: front, three-quarter, side, and back views on a warm cream background. Show the round panda head, black ears, spy-mask eye patches, oversized glossy eyes, natural black-and-white coat, tiny bow tie, coral pocket square, and P pin. Keep the 2-to-2.5-head-tall proportions identical across views. Add a small scale bar. No words except the P pin.",
+      "prompt": "Create a production character sheet for Agent P: front, three-quarter, side, and back views on a warm cream background. Match the head-to-body proportions, rounded eye patches, glossy teal eyes, and short black tuxedo in the approved full-body vector. Keep the white shirt front and cuffs, tiny bow tie, coral pocket square, gold P pin, and visible cream belly consistent across views. Add a small scale bar. No words except the P pin.",
       "aspectRatio": "16:9",
       "outputs": 4
     },

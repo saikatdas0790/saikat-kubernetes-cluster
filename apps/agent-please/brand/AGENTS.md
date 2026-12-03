@@ -51,7 +51,7 @@ Agent P is a panda. The species choice is deliberate: the black-and-white coat r
 
 **Face:** oversized glossy anime eyes inside the eye patches, with teal irises, dark pupils, and two or three bright highlights. Keep the nose and mouth tiny, and the cheeks softly blushed. The eyes should feel curious, warm, and alive.
 
-**Coat:** the panda's natural black-and-white fur is the tuxedo. Do not cover it with a full jacket. Add only a small black bow tie, a coral pocket square, and one small gold P pin.
+**Coat and tuxedo:** keep the natural black-and-white panda markings visible. Match the approved Gemini design: a short black tuxedo jacket with satin lapels, a white shirt front and cuffs, a small black bow tie, a coral pocket square, and one small gold P pin. Leave the cream belly and rounded paws visible.
 
 **Props:** useful, gentle objects: a notebook, tiny umbrella, key, map, magnifier, or a small glowing orb for generated media. No guns, weaponized gadgets, surveillance targets, or menace.
 
@@ -67,11 +67,11 @@ Agent P is a panda. The species choice is deliberate: the black-and-white coat r
 
 The palette balances **deep teal** (competence), **warm cream** (approachability), **coral** (affection and energy), and **small gold details** (cinematic polish). Coral and gold are accents, not body text colors.
 
-Source values live in `apps/agent-please/brand/tokens/agent-please.tokens.json`. The web app mirrors them as CSS custom properties. Do not introduce a second palette in a native app.
+Core brand and illustration values live in `apps/agent-please/brand/tokens/agent-please.tokens.json`. The web UI uses Panda Jade, inspired by Agent P's eyes: pale sage surfaces in light mode and neutral charcoal surfaces in dark mode. Jade marks actions and focus without tinting dark surfaces. Illustration colors are unchanged.
 
 ### Typography
 
-- **Display:** rounded geometric sans. Prefer `ui-rounded`, SF Pro Rounded on Apple platforms, then the platform's rounded system face. Use for the wordmark, headlines, and short expressive moments.
+- **Display:** prefer native rounded typography (`ui-rounded` or SF Pro Rounded where available), then `system-ui`. Use for the wordmark, headlines, and short expressive moments. Do not download a display font to replace a native fallback.
 - **Body/UI:** the platform's native text face (SF Pro, Roboto, Segoe UI, system-ui). Optimize for reading and dense workflows.
 - **Monospace:** platform monospace for logs and technical detail only. It is not the brand's primary voice.
 
@@ -140,9 +140,9 @@ These are brand behaviors, not just visual rules:
 | `apps/agent-please/brand/tokens/agent-please.tokens.json` | Canonical color, typography, spacing, radius, and motion tokens. |
 | `apps/agent-please/brand/logo/agent-please-mark.svg` | Primary P mark for light backgrounds. |
 | `apps/agent-please/brand/logo/agent-please-mark-mono.svg` | Single-color mark for small sizes, engraving, and platform masks. |
-| `apps/agent-please/brand/agent-p/agent-p-concept.svg` | Vector character concept and proportions. |
-| `apps/agent-please/brand/agent-p/agent-p-reference.jpg` | Provisional rendered reference used by the web app. |
-| `apps/agent-please/brand/agent-p/agent-p-expressions.svg` | Expression sheet for animation and UI states. |
+| `apps/agent-please/brand/agent-p/agent-p-concept.svg` | Editable full-body redraw of the approved Nano Banana 2.1 flat-style follow-up; used on web welcome and passkey screens. |
+| `apps/agent-please/brand/agent-p/agent-p-reference.jpg` | Provisional 3D reference for future imagery and motion. |
+| `apps/agent-please/brand/agent-p/agent-p-expressions.svg` | Four editable expressions using the same face geometry and tuxedo as the full-body vector. |
 | `apps/agent-please/brand/explorations/` | Generated candidates and their prompt/model provenance. |
 | `apps/agent-please/brand/motion/agent-p-motion.json` | State-to-animation contract shared by all platforms. |
 | `apps/agent-please/brand/prompts/agent-p-generation.json` | Imagen/Veo prompt library and provenance fields for future iterations. |
@@ -170,7 +170,7 @@ These are interaction references, not visual targets. Agent P must remain visual
 ## Next iterations
 
 - Choose the primary reference from the Nano Banana 2.1 candidates in `explorations/` and keep its provenance manifest current.
-- Produce a turnaround and expression sheet from that reference, then trace/clean the approved design into vector source.
+- Produce a turnaround and extend the four-expression vector sheet using the approved flat design.
 - Validate the panda silhouette at 16, 24, 48, and 128 px before finalizing the app icon.
 - Prototype the `idle`, `working`, `needsApproval`, and `success` states in the web app before native implementation.
 - Test the character with users: "competent", "warm", and "trustworthy" should score higher than "childish", "corporate", or "creepy".
