@@ -2,6 +2,9 @@
 .DS_Store
 .ruff_cache/
 DerivedData/
+.build/
+.swiftpm/
+xcshareddata/
 .saikat-machine-access-ed25519
 .venv/
 .venv-azure/

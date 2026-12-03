@@ -10,6 +10,12 @@
       "Base",
     ],
   },
+  "packages": [
+    {
+      "kind": "local",
+      "path": ".",
+    },
+  ],
   "files": [
     { "kind": "folder", "path": "agent-please-ios", "target-membership": [ "agent-please-ios" ] },
     {
@@ -31,7 +37,15 @@
         "frameworks",
         "resources",
       ],
+      "package-product-members": [
+        {
+          "package": ".",
+          "product-name": "AgentPleaseFeature",
+          "build-phase": { "build-phase": "frameworks" },
+        },
+      ],
       "build-settings": {
+        "CODE_SIGN_ENTITLEMENTS": "agent-please-ios.entitlements",
         "CODE_SIGN_STYLE": "Automatic",
         "CURRENT_PROJECT_VERSION": "1",
         "DEVELOPMENT_TEAM": "78Q48Y9XW2",
@@ -41,6 +55,8 @@
         "GENERATE_INFOPLIST_FILE": "YES",
         "INFOPLIST_KEY_CFBundleDisplayName": "Agent Please!",
         "INFOPLIST_KEY_LSApplicationCategoryType": "public.app-category.productivity",
+        "INFOPLIST_KEY_NSCameraUsageDescription": "Agent Please uses the camera to scan device-linking QR codes.",
+        "INFOPLIST_KEY_NSFaceIDUsageDescription": "Agent Please uses Face ID to sign in with your passkey.",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]": "YES",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]": "YES",
         "INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]": "YES",

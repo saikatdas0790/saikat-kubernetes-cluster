@@ -2,6 +2,8 @@
 
 Backend for Agent Please. A stateless Worker routes transitions to per-user Durable Objects. The production deployment is declared in `kubernetes/apps/agent-please-durable-object/` and exposed at `api.agentp.lease`.
 
+`openapi.yaml` is the hand-maintained contract for native clients. Cloudflare Workers and Durable Objects have no native OpenAPI generation; the official Chanfana library only covers Hono/itty-router endpoints, not Durable Object RPC. Revisit generation if native support or a suitable router migration lands.
+
 ## Transition API
 
 `GET /healthz` is the only operational route. All application commands use:
@@ -42,6 +44,8 @@ Responses use `{ type, payload }` envelopes. HTTP status codes still describe tr
 `pairingActor.ts` is the per-code rendezvous actor. It owns only ephemeral claim state and forwards claims to the user actor. The user actor remains the source of truth for pairing grants and passkeys. `pairingCodeMachine.ts` owns word-code generation and hashing; `pairingMachine.ts` owns the rendezvous lifecycle. Do not reintroduce standalone helper modules for these operations.
 
 The user machine starts in `initializing`, creates the SQLite schema in an invoked actor, and queues commands until initialization finishes. The constructor does not perform table operations.
+
+Cloudflare's [Durable Objects rules](https://developers.cloudflare.com/durable-objects/best-practices/rules-of-durable-objects/) recommend `blockConcurrencyWhile()` for constructor migrations and a versioned migration library. [`@cloudflare/actors`](https://github.com/cloudflare/actors) is Cloudflare's beta actor framework and includes SQL migration/storage utilities; evaluate those utilities for the next schema change rather than extending `CREATE TABLE IF NOT EXISTS` indefinitely. Do not adopt the actor framework itself just for migrations without review.
 
 ## Persistence
 

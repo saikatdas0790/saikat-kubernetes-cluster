@@ -80,6 +80,7 @@ age = "YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IHNzaC1lZDI1NTE5IG5QMTlMdyAxYkF3d3BNZjZtQ
 [task_config]
 includes = [
   "mise/tasks/agent-please-durable-object.toml",
+  "mise/tasks/agent-please-ios.toml",
   "mise/tasks/agent-please-web.toml",
   "mise/tasks/ansible.toml",
   "mise/tasks/infrastructure.toml",

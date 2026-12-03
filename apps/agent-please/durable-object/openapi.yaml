@@ -1,0 +1,680 @@
+openapi: 3.0.3
+info:
+  title: Agent Please API
+  version: 1.0.0
+  description: Transition API for Agent Please passkeys, sessions, counters, and device pairing.
+servers:
+  - url: https://api.agentp.lease
+paths:
+  /healthz:
+    get:
+      operationId: getHealth
+      responses:
+        "200":
+          description: The service is healthy.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+  /user/{userId}/transition:
+    post:
+      operationId: postUserTransition
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserTransitionRequest"
+      responses:
+        "200":
+          description: The transition completed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserTransitionResponse"
+        default:
+          description: The transition failed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /pairing/{pairingId}/transition:
+    post:
+      operationId: postPairingTransition
+      parameters:
+        - name: pairingId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PairingTransitionRequest"
+      responses:
+        "200":
+          description: The pairing claim completed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PairingTransitionResponse"
+        default:
+          description: The pairing claim failed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+components:
+  schemas:
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+    EmptyPayload:
+      type: object
+      additionalProperties: false
+    PasskeyUser:
+      type: object
+      required: [id, name, displayName]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        displayName:
+          type: string
+    ErrorDetail:
+      type: object
+      required: [code, message, retryable]
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        retryable:
+          type: boolean
+    ErrorResponse:
+      type: object
+      required: [type, payload]
+      properties:
+        type:
+          type: string
+        payload:
+          type: object
+          required: [error]
+          properties:
+            error:
+              $ref: "#/components/schemas/ErrorDetail"
+    PublicKeyCredentialDescriptor:
+      type: object
+      required: [id, type]
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          enum: [public-key]
+        transports:
+          type: array
+          items:
+            type: string
+    PublicKeyCredentialParameters:
+      type: object
+      required: [type, alg]
+      properties:
+        type:
+          type: string
+          enum: [public-key]
+        alg:
+          type: integer
+    AuthenticatorSelection:
+      type: object
+      properties:
+        residentKey:
+          type: string
+        userVerification:
+          type: string
+        requireResidentKey:
+          type: boolean
+    RegistrationOptions:
+      type: object
+      required: [challenge, rp, user, pubKeyCredParams]
+      properties:
+        challenge:
+          type: string
+        rp:
+          type: object
+          required: [name]
+          properties:
+            name:
+              type: string
+            id:
+              type: string
+        user:
+          type: object
+          required: [id, name, displayName]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+            displayName:
+              type: string
+        pubKeyCredParams:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicKeyCredentialParameters"
+        timeout:
+          type: integer
+        attestation:
+          type: string
+        excludeCredentials:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicKeyCredentialDescriptor"
+        authenticatorSelection:
+          $ref: "#/components/schemas/AuthenticatorSelection"
+        extensions:
+          type: object
+          additionalProperties: true
+        hints:
+          type: array
+          items:
+            type: string
+    AuthenticationOptions:
+      type: object
+      required: [challenge]
+      properties:
+        challenge:
+          type: string
+        rpId:
+          type: string
+        allowCredentials:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicKeyCredentialDescriptor"
+        timeout:
+          type: integer
+        userVerification:
+          type: string
+    RegistrationCredentialResponse:
+      type: object
+      required: [clientDataJSON, attestationObject]
+      properties:
+        clientDataJSON:
+          type: string
+        attestationObject:
+          type: string
+        transports:
+          type: array
+          items:
+            type: string
+    AuthenticationCredentialResponse:
+      type: object
+      required: [clientDataJSON, authenticatorData, signature]
+      properties:
+        clientDataJSON:
+          type: string
+        authenticatorData:
+          type: string
+        signature:
+          type: string
+        userHandle:
+          type: string
+    RegistrationCredential:
+      type: object
+      required: [id, rawId, response, type]
+      properties:
+        id:
+          type: string
+        rawId:
+          type: string
+        response:
+          $ref: "#/components/schemas/RegistrationCredentialResponse"
+        type:
+          type: string
+          enum: [public-key]
+        clientExtensionResults:
+          type: object
+          additionalProperties: true
+        authenticatorAttachment:
+          type: string
+    AuthenticationCredential:
+      type: object
+      required: [id, rawId, response, type]
+      properties:
+        id:
+          type: string
+        rawId:
+          type: string
+        response:
+          $ref: "#/components/schemas/AuthenticationCredentialResponse"
+        type:
+          type: string
+          enum: [public-key]
+        clientExtensionResults:
+          type: object
+          additionalProperties: true
+        authenticatorAttachment:
+          type: string
+    RegistrationOptionsRequest:
+      type: object
+      required: [type, payload]
+      properties:
+        type:
+          type: string
+          enum: [registration.options.requested]
+        payload:
+          $ref: "#/components/schemas/EmptyPayload"
+    RegistrationSubmittedRequest:
+      type: object
+      required: [type, payload]
+      properties:
+        type:
+          type: string
+          enum: [registration.submitted]
+        payload:
+          type: object
+          required: [credential]
+          properties:
+            credential:
+              $ref: "#/components/schemas/RegistrationCredential"
+    LoginOptionsRequest:
+      type: object
+      required: [type, payload]
+      properties:
+        type:
+          type: string
+          enum: [login.options.requested]
+        payload:
+          $ref: "#/components/schemas/EmptyPayload"
+    LoginSubmittedRequest:
+      type: object
+      required: [type, payload]
+      properties:
+        type:
+          type: string
+          enum: [login.submitted]
+        payload:
+          type: object
+          required: [credential]
+          properties:
+            credential:
+              $ref: "#/components/schemas/AuthenticationCredential"
+    CounterReadRequest:
+      type: object
+      required: [type, payload]
+      properties:
+        type:
+          type: string
+          enum: [counter.read]
+        payload:
+          $ref: "#/components/schemas/EmptyPayload"
+    CounterIncrementRequest:
+      type: object
+      required: [type, payload]
+      properties:
+        type:
+          type: string
+          enum: [counter.increment]
+        payload:
+          $ref: "#/components/schemas/EmptyPayload"
+    SessionEndedRequest:
+      type: object
+      required: [type, payload]
+      properties:
+        type:
+          type: string
+          enum: [session.ended]
+        payload:
+          $ref: "#/components/schemas/EmptyPayload"
+    PairingStartedRequest:
+      type: object
+      required: [type, payload]
+      properties:
+        type:
+          type: string
+          enum: [pairing.started]
+        payload:
+          $ref: "#/components/schemas/EmptyPayload"
+    PairingStatusRequest:
+      type: object
+      required: [type, payload]
+      properties:
+        type:
+          type: string
+          enum: [pairing.status.requested]
+        payload:
+          type: object
+          required: [pairingId]
+          properties:
+            pairingId:
+              type: string
+    PairingCancelledRequest:
+      type: object
+      required: [type, payload]
+      properties:
+        type:
+          type: string
+          enum: [pairing.cancelled]
+        payload:
+          type: object
+          required: [pairingId]
+          properties:
+            pairingId:
+              type: string
+    PairingRegistrationOptionsRequest:
+      type: object
+      required: [type, payload]
+      properties:
+        type:
+          type: string
+          enum: [pairing.registration.options.requested]
+        payload:
+          type: object
+          required: [pairingId, claimId, claimSecret]
+          properties:
+            pairingId:
+              type: string
+            claimId:
+              type: string
+            claimSecret:
+              type: string
+    PairingRegistrationSubmittedRequest:
+      type: object
+      required: [type, payload]
+      properties:
+        type:
+          type: string
+          enum: [pairing.registration.submitted]
+        payload:
+          type: object
+          required: [credential, pairingId, claimId, claimSecret]
+          properties:
+            credential:
+              $ref: "#/components/schemas/RegistrationCredential"
+            pairingId:
+              type: string
+            claimId:
+              type: string
+            claimSecret:
+              type: string
+    UserTransitionRequest:
+      oneOf:
+        - $ref: "#/components/schemas/RegistrationOptionsRequest"
+        - $ref: "#/components/schemas/RegistrationSubmittedRequest"
+        - $ref: "#/components/schemas/LoginOptionsRequest"
+        - $ref: "#/components/schemas/LoginSubmittedRequest"
+        - $ref: "#/components/schemas/CounterReadRequest"
+        - $ref: "#/components/schemas/CounterIncrementRequest"
+        - $ref: "#/components/schemas/SessionEndedRequest"
+        - $ref: "#/components/schemas/PairingStartedRequest"
+        - $ref: "#/components/schemas/PairingStatusRequest"
+        - $ref: "#/components/schemas/PairingCancelledRequest"
+        - $ref: "#/components/schemas/PairingRegistrationOptionsRequest"
+        - $ref: "#/components/schemas/PairingRegistrationSubmittedRequest"
+      discriminator:
+        propertyName: type
+        mapping:
+          registration.options.requested: "#/components/schemas/RegistrationOptionsRequest"
+          registration.submitted: "#/components/schemas/RegistrationSubmittedRequest"
+          login.options.requested: "#/components/schemas/LoginOptionsRequest"
+          login.submitted: "#/components/schemas/LoginSubmittedRequest"
+          counter.read: "#/components/schemas/CounterReadRequest"
+          counter.increment: "#/components/schemas/CounterIncrementRequest"
+          session.ended: "#/components/schemas/SessionEndedRequest"
+          pairing.started: "#/components/schemas/PairingStartedRequest"
+          pairing.status.requested: "#/components/schemas/PairingStatusRequest"
+          pairing.cancelled: "#/components/schemas/PairingCancelledRequest"
+          pairing.registration.options.requested: "#/components/schemas/PairingRegistrationOptionsRequest"
+          pairing.registration.submitted: "#/components/schemas/PairingRegistrationSubmittedRequest"
+    PairingClaimRequest:
+      type: object
+      required: [type, payload]
+      properties:
+        type:
+          type: string
+          enum: [pairing.claim]
+        payload:
+          type: object
+          required: [code]
+          properties:
+            code:
+              type: string
+    PairingTransitionRequest:
+      oneOf:
+        - $ref: "#/components/schemas/PairingClaimRequest"
+      discriminator:
+        propertyName: type
+        mapping:
+          pairing.claim: "#/components/schemas/PairingClaimRequest"
+    RegistrationOptionsIssuedResponse:
+      type: object
+      required: [type, payload]
+      properties:
+        type:
+          type: string
+          enum: [registration.options.issued]
+        payload:
+          type: object
+          required: [options]
+          properties:
+            options:
+              $ref: "#/components/schemas/RegistrationOptions"
+    RegistrationCompletedResponse:
+      type: object
+      required: [type, payload]
+      properties:
+        type:
+          type: string
+          enum: [registration.completed]
+        payload:
+          type: object
+          required: [user]
+          properties:
+            user:
+              $ref: "#/components/schemas/PasskeyUser"
+    LoginOptionsIssuedResponse:
+      type: object
+      required: [type, payload]
+      properties:
+        type:
+          type: string
+          enum: [login.options.issued]
+        payload:
+          type: object
+          required: [options]
+          properties:
+            options:
+              $ref: "#/components/schemas/AuthenticationOptions"
+    LoginCompletedResponse:
+      type: object
+      required: [type, payload]
+      properties:
+        type:
+          type: string
+          enum: [login.completed]
+        payload:
+          type: object
+          required: [user]
+          properties:
+            user:
+              $ref: "#/components/schemas/PasskeyUser"
+    CounterReadResponse:
+      type: object
+      required: [type, payload]
+      properties:
+        type:
+          type: string
+          enum: [counter.read]
+        payload:
+          type: object
+          required: [user, counter]
+          properties:
+            user:
+              $ref: "#/components/schemas/PasskeyUser"
+            counter:
+              type: integer
+    CounterIncrementedResponse:
+      type: object
+      required: [type, payload]
+      properties:
+        type:
+          type: string
+          enum: [counter.incremented]
+        payload:
+          type: object
+          required: [user, counter]
+          properties:
+            user:
+              $ref: "#/components/schemas/PasskeyUser"
+            counter:
+              type: integer
+    SessionEndedResponse:
+      type: object
+      required: [type, payload]
+      properties:
+        type:
+          type: string
+          enum: [session.ended]
+        payload:
+          $ref: "#/components/schemas/EmptyPayload"
+    PairingStartedResponse:
+      type: object
+      required: [type, payload]
+      properties:
+        type:
+          type: string
+          enum: [pairing.started]
+        payload:
+          type: object
+          required: [code, pairingId, expiresAt]
+          properties:
+            code:
+              type: string
+            pairingId:
+              type: string
+            expiresAt:
+              type: number
+    PairingStatusResponse:
+      type: object
+      required: [type, payload]
+      properties:
+        type:
+          type: string
+          enum: [pairing.status]
+        payload:
+          type: object
+          required: [status]
+          properties:
+            status:
+              type: string
+              enum: [pending, claimed, consumed, cancelled, expired, failed]
+    PairingCancelledResponse:
+      type: object
+      required: [type, payload]
+      properties:
+        type:
+          type: string
+          enum: [pairing.cancelled]
+        payload:
+          type: object
+          required: [status]
+          properties:
+            status:
+              type: string
+              enum: [pending, claimed, consumed, cancelled, expired, failed]
+    PairingRegistrationOptionsIssuedResponse:
+      type: object
+      required: [type, payload]
+      properties:
+        type:
+          type: string
+          enum: [pairing.registration.options.issued]
+        payload:
+          type: object
+          required: [options]
+          properties:
+            options:
+              $ref: "#/components/schemas/RegistrationOptions"
+    PairingCompletedResponse:
+      type: object
+      required: [type, payload]
+      properties:
+        type:
+          type: string
+          enum: [pairing.completed]
+        payload:
+          type: object
+          required: [user]
+          properties:
+            user:
+              $ref: "#/components/schemas/PasskeyUser"
+    UserTransitionResponse:
+      oneOf:
+        - $ref: "#/components/schemas/RegistrationOptionsIssuedResponse"
+        - $ref: "#/components/schemas/RegistrationCompletedResponse"
+        - $ref: "#/components/schemas/LoginOptionsIssuedResponse"
+        - $ref: "#/components/schemas/LoginCompletedResponse"
+        - $ref: "#/components/schemas/CounterReadResponse"
+        - $ref: "#/components/schemas/CounterIncrementedResponse"
+        - $ref: "#/components/schemas/SessionEndedResponse"
+        - $ref: "#/components/schemas/PairingStartedResponse"
+        - $ref: "#/components/schemas/PairingStatusResponse"
+        - $ref: "#/components/schemas/PairingCancelledResponse"
+        - $ref: "#/components/schemas/PairingRegistrationOptionsIssuedResponse"
+        - $ref: "#/components/schemas/PairingCompletedResponse"
+      discriminator:
+        propertyName: type
+        mapping:
+          registration.options.issued: "#/components/schemas/RegistrationOptionsIssuedResponse"
+          registration.completed: "#/components/schemas/RegistrationCompletedResponse"
+          login.options.issued: "#/components/schemas/LoginOptionsIssuedResponse"
+          login.completed: "#/components/schemas/LoginCompletedResponse"
+          counter.read: "#/components/schemas/CounterReadResponse"
+          counter.incremented: "#/components/schemas/CounterIncrementedResponse"
+          session.ended: "#/components/schemas/SessionEndedResponse"
+          pairing.started: "#/components/schemas/PairingStartedResponse"
+          pairing.status: "#/components/schemas/PairingStatusResponse"
+          pairing.cancelled: "#/components/schemas/PairingCancelledResponse"
+          pairing.registration.options.issued: "#/components/schemas/PairingRegistrationOptionsIssuedResponse"
+          pairing.completed: "#/components/schemas/PairingCompletedResponse"
+    PairingClaimedResponse:
+      type: object
+      required: [type, payload]
+      properties:
+        type:
+          type: string
+          enum: [pairing.claimed]
+        payload:
+          type: object
+          required: [userId, pairingId, claimId, claimSecret, expiresAt]
+          properties:
+            userId:
+              type: string
+            pairingId:
+              type: string
+            claimId:
+              type: string
+            claimSecret:
+              type: string
+            expiresAt:
+              type: number
+    PairingTransitionResponse:
+      oneOf:
+        - $ref: "#/components/schemas/PairingClaimedResponse"
+      discriminator:
+        propertyName: type
+        mapping:
+          pairing.claimed: "#/components/schemas/PairingClaimedResponse"

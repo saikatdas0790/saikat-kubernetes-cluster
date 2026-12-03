@@ -1,0 +1,47 @@
+# Agent Please iOS
+
+The iOS app is a thin shell around the local `AgentPleaseFeature` Swift package. Open `Package.swift` in VS Code or Xcode to build the package with the Swift extension; the app target in `agent-please-ios.xcodeproj` only hosts `AgentPleaseRootView`.
+
+## Source layout
+
+Mirror the web app's route hierarchy and shared-component tiers:
+
+- `App/` — the root view and app composition.
+- `Routes/Auth/` — the auth route, its machine, passkey actors, and QR scanner.
+- `Routes/Counter/` — the counter route and its machine.
+- `Routes/Counter/DeviceEnrollment/` — the nested device-linking route, its machine, and QR rendering.
+- `Shared/Theme/` and `Shared/Transport/` — brand tokens and the generated-client transport.
+- `SharedComponents/Atoms/`, `SharedComponents/Molecules/`, `SharedComponents/Organisms/` — reusable UI, promoted only after a second consumer exists. Route-specific UI stays in its route folder.
+
+## State machines
+
+Model every lifecycle as an explicit state machine, following the quiz app's `QuizListMachine` pattern and XState's `(state, event) -> (state, effects)` model:
+
+- A machine is an `@MainActor @Observable final class` with a nested `State` enum, `Event` enum, `Effect` enum, and `Transition` struct.
+- `send(_:)` is the only entry point. It calls a pure static `transition(from:on:)`, stores the returned state, and runs the returned effect.
+- State-specific payloads live in the state cases. Do not add boolean flags for mutually exclusive modes; add a state case instead.
+- Nest payload types inside the machine that owns them, as `QuizListMachine.QuizMachine.Quiz` does. Do not create a shared `Models` grab-bag.
+- Define effect implementations as an `Actors` struct of async closures on the machine, mirroring XState's `setup({ actors })`. Live actor factories sit beside the machine in `Machine+LiveActors.swift`.
+- Keep HTTP serialization in the generic `TransitionTransport`. Actor implementations validate the response and decide the next event; the transport must not decide which response an operation expects.
+- Views are thin adapters: they render `machine.state` and call `machine.send(_:)`. Camera/UIKit lifecycle code belongs in a scanner machine, not in view-controller flags.
+
+## UI and previews
+
+Use the brand tokens and Agent P artwork from `apps/agent-please/brand/`. The Swift package carries generated PNG exports in `Sources/AgentPleaseFeature/Resources/Assets.xcassets`; keep the editable SVG source in `brand/`.
+
+Every screen file includes `#Preview` coverage for its meaningful states. Previews use explicit machine states and injected actors, not network calls. Keep native system typography and avoid downloading fonts.
+
+## Passkeys and device linking
+
+Passkeys use AuthenticationServices with relying party `agentp.lease`. The app target carries `webcredentials:agentp.lease` in `agent-please-ios.entitlements`, and the web app serves the matching `/.well-known/apple-app-site-association` document. Keep the app identifier in that document aligned with `PRODUCT_BUNDLE_IDENTIFIER` and `DEVELOPMENT_TEAM`.
+
+The API contract lives at `apps/agent-please/durable-object/openapi.yaml`. The package symlinks it into the target and generates the Swift client with Swift OpenAPI Generator at build time. Do not hand-write parallel API DTOs.
+
+## Build and test
+
+From this directory:
+
+- `swift build`
+- `swift test`
+
+From the repository root, use the `agent-please-ios-*` mise tasks when available. The app target can also be built from `agent-please-ios.xcodeproj`.
