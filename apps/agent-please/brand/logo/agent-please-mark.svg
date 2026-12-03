@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+  <title id="title">Agent Please</title>
+  <defs>
+    <linearGradient id="teal" x1="18" y1="8" x2="110" y2="122" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#176B4D"/>
+      <stop offset="1" stop-color="#0F4C4A"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="34" fill="url(#teal)"/>
+  <text x="64" y="88" fill="#FFFCF6" font-family="ui-rounded, 'SF Pro Rounded', system-ui, sans-serif" font-size="84" font-weight="800" text-anchor="middle">p</text>
+  <circle cx="98" cy="30" r="9" fill="#F27D6D"/>
+</svg>

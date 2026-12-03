@@ -1,6 +1,6 @@
 # Agent Please Web Deployment
 
-The SvelteKit source lives in `apps/agent-please-web`. The UI is served at `https://agentp.lease`; the build webhook is `https://agent-please-web-build.agentp.lease`.
+The SvelteKit source lives in `apps/agent-please/web`. The UI is served at `https://agentp.lease`; the build webhook is `https://agent-please-web-build.agentp.lease`.
 
 The Deployment calls the workerd counter through its in-cluster Service. The browser only talks to the SvelteKit origin, so the worker does not need CORS. The public counter hostname remains the local-development default.
 

@@ -1,0 +1,144 @@
+{
+  "$description": "Agent P cross-platform motion contract. Map product state machines to these states; do not invent platform-specific character behavior.",
+  "version": 1,
+  "defaults": {
+    "frameRate": 30,
+    "loop": false,
+    "reducedMotion": "staticPose",
+    "sound": "none"
+  },
+  "states": {
+    "idle": {
+      "loop": true,
+      "durationMs": 3200,
+      "description": "Relaxed posture, slow breathing, and an occasional blink. The character should feel present without asking for attention.",
+      "keyframes": [
+        { "at": 0, "pose": "relaxed", "scale": 1 },
+        { "at": 0.45, "pose": "relaxed", "scale": 1.015, "offsetY": -2 },
+        { "at": 0.52, "pose": "blink" },
+        { "at": 1, "pose": "relaxed", "scale": 1 }
+      ],
+      "reducedMotion": {
+        "type": "static",
+        "pose": "relaxed"
+      }
+    },
+    "listening": {
+      "loop": true,
+      "durationMs": 1600,
+      "description": "Leans toward the input with attentive eyes and a small ear or tuft movement.",
+      "keyframes": [
+        { "at": 0, "pose": "attentive", "rotation": -2 },
+        { "at": 0.5, "pose": "attentive", "rotation": 2, "offsetY": -2 },
+        { "at": 1, "pose": "attentive", "rotation": -2 }
+      ],
+      "reducedMotion": {
+        "type": "static",
+        "pose": "attentive"
+      }
+    },
+    "working": {
+      "loop": true,
+      "durationMs": 1200,
+      "description": "Focused expression with a compact, purposeful task loop. A prop may change to match the task, but the silhouette stays stable.",
+      "keyframes": [
+        { "at": 0, "pose": "focused", "offsetY": 0 },
+        { "at": 0.5, "pose": "focusedTask", "offsetY": -4 },
+        { "at": 1, "pose": "focused", "offsetY": 0 }
+      ],
+      "reducedMotion": {
+        "type": "crossfade",
+        "poses": ["focused", "focusedTask"],
+        "durationMs": 1200
+      }
+    },
+    "needsApproval": {
+      "loop": false,
+      "durationMs": 400,
+      "description": "Stops moving, presents the relevant object, and holds a clear pause. Approval controls remain still and explicit.",
+      "keyframes": [
+        { "at": 0, "pose": "focused" },
+        { "at": 0.6, "pose": "presenting", "scale": 1.03 },
+        { "at": 1, "pose": "presenting", "scale": 1 }
+      ],
+      "reducedMotion": {
+        "type": "static",
+        "pose": "presenting"
+      }
+    },
+    "success": {
+      "loop": false,
+      "durationMs": 600,
+      "description": "A small bow or delighted bounce, then a clean return to idle. Do not use confetti for routine completion.",
+      "keyframes": [
+        { "at": 0, "pose": "happy", "scale": 1 },
+        { "at": 0.45, "pose": "happy", "scale": 1.06, "offsetY": -8 },
+        { "at": 0.75, "pose": "bow", "scale": 1 },
+        { "at": 1, "pose": "relaxed", "scale": 1 }
+      ],
+      "reducedMotion": {
+        "type": "static",
+        "pose": "happy",
+        "holdMs": 600
+      }
+    },
+    "error": {
+      "loop": false,
+      "durationMs": 400,
+      "description": "Concerned but composed. Pair with a clear recovery action; never use the character to minimize the problem.",
+      "keyframes": [
+        { "at": 0, "pose": "attentive" },
+        { "at": 1, "pose": "concerned" }
+      ],
+      "reducedMotion": {
+        "type": "static",
+        "pose": "concerned"
+      }
+    },
+    "background": {
+      "loop": true,
+      "durationMs": 4800,
+      "description": "A quiet, low-amplitude loop for work continuing out of view. It must not compete with foreground content.",
+      "keyframes": [
+        { "at": 0, "pose": "relaxed", "opacity": 0.8 },
+        { "at": 0.5, "pose": "relaxed", "opacity": 1 },
+        { "at": 1, "pose": "relaxed", "opacity": 0.8 }
+      ],
+      "reducedMotion": {
+        "type": "static",
+        "pose": "relaxed"
+      }
+    },
+    "sleeping": {
+      "loop": true,
+      "durationMs": 4800,
+      "description": "Eyes closed with slow breathing for a paused or offline agent.",
+      "keyframes": [
+        { "at": 0, "pose": "sleeping", "scale": 1 },
+        { "at": 0.5, "pose": "sleeping", "scale": 1.01 },
+        { "at": 1, "pose": "sleeping", "scale": 1 }
+      ],
+      "reducedMotion": {
+        "type": "static",
+        "pose": "sleeping"
+      }
+    }
+  },
+  "transitions": {
+    "enter": {
+      "durationMs": 400,
+      "easing": [0, 0, 0, 1],
+      "description": "A confident glide into place with a soft settle."
+    },
+    "exit": {
+      "durationMs": 240,
+      "easing": [0.4, 0, 1, 1],
+      "description": "A quick, unobtrusive departure."
+    },
+    "stateChange": {
+      "durationMs": 240,
+      "easing": [0.2, 0, 0, 1],
+      "description": "Crossfade or morph between poses without losing the silhouette."
+    }
+  }
+}

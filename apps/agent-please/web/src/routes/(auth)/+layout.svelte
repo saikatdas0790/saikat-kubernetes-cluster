@@ -5,6 +5,7 @@
   import { page } from '$app/state';
   import { onMount, untrack, type Snippet } from 'svelte';
   import type { SnapshotFrom } from 'xstate';
+  import brandMark from '#lib/assets/agent-please-mark.svg';
   import { passkeyMachine } from './_components/PasskeyMachine.js';
 
   type AuthLayoutProps = {
@@ -70,7 +71,10 @@
     aria-labelledby="auth-heading"
     aria-busy={$snapshot.hasTag('busy')}
   >
-    <p class="eyebrow">Agent Please</p>
+    <div class="brand-lockup">
+      <img class="brand-mark" src={brandMark} alt="" />
+      <p class="eyebrow">Agent Please</p>
+    </div>
     <h1 id="auth-heading">Continue with a passkey</h1>
     <p class="description">
       Use your fingerprint, face, screen lock, or security key. No password needed.
@@ -296,8 +300,22 @@
     text-align: center;
   }
 
+  .brand-lockup {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .brand-mark {
+    width: 2rem;
+    height: 2rem;
+    border-radius: 0.6rem;
+  }
+
   .eyebrow {
-    margin: 0 0 0.75rem;
+    margin: 0;
     color: var(--accent-color);
     font-size: 0.75rem;
     font-weight: 700;

@@ -129,7 +129,7 @@ spec:
             name: cel
           params:
             - name: filter
-              value: "body.ref == 'refs/heads/main' && body.head_commit.author.username != 'fluxcdbot' && body.commits.exists(c, (c.added + c.modified + c.removed).exists(f, f.startsWith('apps/agent-please-web/') || f.startsWith('kubernetes/apps/agent-please-web/')))"
+              value: "body.ref == 'refs/heads/main' && body.head_commit.author.username != 'fluxcdbot' && body.commits.exists(c, (c.added + c.modified + c.removed).exists(f, f.startsWith('apps/agent-please/web/') || f.startsWith('kubernetes/apps/agent-please-web/')))"
             - name: overlays
               value:
                 - key: image_tag

@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "esbuild src/worker.ts --bundle --minify --legal-comments=none --format=esm --target=es2024 --platform=neutral --main-fields=module,main --external:cloudflare:workers --outfile=../../kubernetes/apps/agent-please-durable-object/dist/worker.js",
+    "build": "esbuild src/worker.ts --bundle --minify --legal-comments=none --format=esm --target=es2024 --platform=neutral --main-fields=module,main --external:cloudflare:workers --outfile=../../../kubernetes/apps/agent-please-durable-object/dist/worker.js",
     "check": "tsc --noEmit",
     "dev": "wrangler dev --port 8787",
     "test": "vitest run",

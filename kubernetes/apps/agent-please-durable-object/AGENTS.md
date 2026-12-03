@@ -1,6 +1,6 @@
 # Agent Please Durable Object deployment
 
-Clustered workerd deployment for the Agent Please backend. The Worker bundle is built from `apps/agent-please-durable-object` with esbuild and committed at `dist/worker.js`; the upstream no-bundle runtime does not transpile TypeScript or resolve npm packages.
+Clustered workerd deployment for the Agent Please backend. The Worker bundle is built from `apps/agent-please/durable-object` with esbuild and committed at `dist/worker.js`; the upstream no-bundle runtime does not transpile TypeScript or resolve npm packages.
 
 Run `mise run agent-please-durable-object-build` after changing backend source and commit the regenerated bundle with the source. The bundle externalizes only `cloudflare:workers`, which workerd provides.
 

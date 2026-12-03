@@ -248,6 +248,8 @@ When the operator makes manual changes in parallel with agent work (dependency b
 
    Atomic design is technology-agnostic (Frost applies it to native Instagram, not CSS) — the taxonomy is for placement and naming, not for a particular framework.
 
+**Brand assets are shared across platforms.** Cross-platform identity, design tokens, Agent P source artwork, motion contracts, and generation prompts live in `apps/agent-please/brand/`; read its `AGENTS.md` before changing product UI. Web and native apps consume those tokens and assets rather than inventing per-app palettes, mascots, or motion languages.
+
 ### Zero Warnings in Maintained Code (Hard Rule)
 Code we maintain compiles and lints with **zero warnings** — not "acceptable" warnings, zero. A warning is a fix-item, never background noise: it either gets fixed in the same change that introduced it, or the change isn't done. This covers compiler warnings, linter violations, and generator/tool warnings emitted while processing our inputs. Warnings originating in an upstream dependency's OUTPUT (e.g. swift-openapi-generator warnings caused by anyOf-null schemas in a service's OpenAPI spec) are fixed by a PR to the upstream repo — the same contract-improvement flow as spec defects — never ignored. The bar: `mise run <app>-checks` (or the equivalent suite) ends clean, including the toolchain's warning output.
 

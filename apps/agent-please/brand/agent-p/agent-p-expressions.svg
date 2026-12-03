@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title description">
+  <title id="title">Agent P expression sheet</title>
+  <desc id="description">Four Agent P expressions: attentive, happy, thinking, and concerned.</desc>
+  <defs>
+    <g id="head">
+      <circle r="96" fill="#0F4C4A"/>
+      <ellipse cy="8" rx="72" ry="64" fill="#FFFCF6"/>
+    </g>
+  </defs>
+
+  <g transform="translate(144 136)">
+    <use href="#head"/>
+    <ellipse cx="-26" cy="-2" rx="9" ry="12" fill="#17211F"/>
+    <ellipse cx="26" cy="-2" rx="9" ry="12" fill="#17211F"/>
+    <circle cx="-23" cy="-6" r="3" fill="#FFFFFF"/>
+    <circle cx="29" cy="-6" r="3" fill="#FFFFFF"/>
+    <path d="M-18 30c10 12 26 12 36 0" fill="none" stroke="#17211F" stroke-width="6" stroke-linecap="round"/>
+    <path d="M-48-30c8-6 18-8 28-6M20-36c10-2 20 0 28 6" fill="none" stroke="#0F4C4A" stroke-width="6" stroke-linecap="round"/>
+  </g>
+  <text x="144" y="254" fill="#5A6561" font-family="system-ui, sans-serif" font-size="18" text-anchor="middle">Attentive</text>
+
+  <g transform="translate(368 136)">
+    <use href="#head"/>
+    <path d="M-40-2c10 14 24 14 34 0M6-2c10 14 24 14 34 0" fill="none" stroke="#17211F" stroke-width="7" stroke-linecap="round"/>
+    <path d="M-24 24c12 26 40 26 52 0" fill="#17211F"/>
+    <path d="M-16 32c10 8 24 8 34 0" fill="none" stroke="#F27D6D" stroke-width="6" stroke-linecap="round"/>
+    <ellipse cx="-48" cy="24" rx="13" ry="8" fill="#F27D6D" opacity="0.35"/>
+    <ellipse cx="48" cy="24" rx="13" ry="8" fill="#F27D6D" opacity="0.35"/>
+  </g>
+  <text x="368" y="254" fill="#5A6561" font-family="system-ui, sans-serif" font-size="18" text-anchor="middle">Happy</text>
+
+  <g transform="translate(144 360)">
+    <use href="#head"/>
+    <ellipse cx="-24" cy="-4" rx="9" ry="12" fill="#17211F"/>
+    <ellipse cx="28" cy="-8" rx="9" ry="12" fill="#17211F"/>
+    <circle cx="-21" cy="-9" r="3" fill="#FFFFFF"/>
+    <circle cx="31" cy="-13" r="3" fill="#FFFFFF"/>
+    <path d="M-50-32c10-10 24-12 36-6M18-40c12-4 24 0 34 8" fill="none" stroke="#0F4C4A" stroke-width="6" stroke-linecap="round"/>
+    <circle cx="4" cy="32" r="8" fill="#17211F"/>
+  </g>
+  <text x="144" y="478" fill="#5A6561" font-family="system-ui, sans-serif" font-size="18" text-anchor="middle">Thinking</text>
+
+  <g transform="translate(368 360)">
+    <use href="#head"/>
+    <ellipse cx="-26" cy="-2" rx="9" ry="12" fill="#17211F"/>
+    <ellipse cx="26" cy="-2" rx="9" ry="12" fill="#17211F"/>
+    <circle cx="-23" cy="-6" r="3" fill="#FFFFFF"/>
+    <circle cx="29" cy="-6" r="3" fill="#FFFFFF"/>
+    <path d="M-50-24c10 6 22 8 34 6M16-18c12 2 24 0 34-6" fill="none" stroke="#0F4C4A" stroke-width="6" stroke-linecap="round"/>
+    <path d="M-18 38c12-12 26-12 38 0" fill="none" stroke="#17211F" stroke-width="6" stroke-linecap="round"/>
+  </g>
+  <text x="368" y="478" fill="#5A6561" font-family="system-ui, sans-serif" font-size="18" text-anchor="middle">Concerned</text>
+</svg>

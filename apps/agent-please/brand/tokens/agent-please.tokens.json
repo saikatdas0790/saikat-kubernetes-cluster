@@ -1,0 +1,137 @@
+{
+  "$description": "Agent Please cross-platform design tokens. Semantic themes are the source of truth for product UI; primitives are for illustration and brand moments.",
+  "color": {
+    "primitive": {
+      "teal": {
+        "900": { "$type": "color", "$value": "#0A2F2E" },
+        "800": { "$type": "color", "$value": "#0F4C4A" },
+        "700": { "$type": "color", "$value": "#176B4D" },
+        "300": { "$type": "color", "$value": "#8AD8B4" },
+        "100": { "$type": "color", "$value": "#DDF2E7" }
+      },
+      "cream": {
+        "50": { "$type": "color", "$value": "#FFFCF6" },
+        "100": { "$type": "color", "$value": "#FAF7F0" },
+        "200": { "$type": "color", "$value": "#F1EADF" }
+      },
+      "coral": {
+        "500": { "$type": "color", "$value": "#F27D6D" },
+        "300": { "$type": "color", "$value": "#FF9D8F" }
+      },
+      "gold": {
+        "500": { "$type": "color", "$value": "#D9A62E" },
+        "300": { "$type": "color", "$value": "#F5CE6B" }
+      },
+      "ink": {
+        "900": { "$type": "color", "$value": "#17211F" },
+        "700": { "$type": "color", "$value": "#5A6561" },
+        "100": { "$type": "color", "$value": "#EDF3ED" }
+      }
+    },
+    "light": {
+      "background": { "$type": "color", "$value": "#FAF7F0" },
+      "surface": { "$type": "color", "$value": "#FFFCF6" },
+      "text": { "$type": "color", "$value": "#17211F" },
+      "textMuted": { "$type": "color", "$value": "#5A6561" },
+      "border": { "$type": "color", "$value": "#E3DCD0" },
+      "accent": { "$type": "color", "$value": "#0F4C4A" },
+      "accentText": { "$type": "color", "$value": "#FFFFFF" },
+      "focus": { "$type": "color", "$value": "#0F4C4A" },
+      "success": { "$type": "color", "$value": "#176B4D" },
+      "error": { "$type": "color", "$value": "#A12B2B" },
+      "errorSurface": { "$type": "color", "$value": "#FFF1F0" },
+      "errorBorder": { "$type": "color", "$value": "#F0C7C3" },
+      "characterAccent": { "$type": "color", "$value": "#F27D6D" },
+      "characterDetail": { "$type": "color", "$value": "#D9A62E" }
+    },
+    "dark": {
+      "background": { "$type": "color", "$value": "#101715" },
+      "surface": { "$type": "color", "$value": "#17231F" },
+      "text": { "$type": "color", "$value": "#EDF3ED" },
+      "textMuted": { "$type": "color", "$value": "#A8B4AD" },
+      "border": { "$type": "color", "$value": "#2C3A34" },
+      "accent": { "$type": "color", "$value": "#8AD8B4" },
+      "accentText": { "$type": "color", "$value": "#0C2421" },
+      "focus": { "$type": "color", "$value": "#8AD8B4" },
+      "success": { "$type": "color", "$value": "#8AD8B4" },
+      "error": { "$type": "color", "$value": "#FFB4AB" },
+      "errorSurface": { "$type": "color", "$value": "#321B19" },
+      "errorBorder": { "$type": "color", "$value": "#663733" },
+      "characterAccent": { "$type": "color", "$value": "#FF9D8F" },
+      "characterDetail": { "$type": "color", "$value": "#F5CE6B" }
+    }
+  },
+  "font": {
+    "family": {
+      "display": {
+        "$type": "fontFamily",
+        "$value": ["ui-rounded", "SF Pro Rounded", "Nunito", "system-ui", "sans-serif"]
+      },
+      "body": {
+        "$type": "fontFamily",
+        "$value": ["system-ui", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "sans-serif"]
+      },
+      "mono": {
+        "$type": "fontFamily",
+        "$value": ["ui-monospace", "SFMono-Regular", "Consolas", "monospace"]
+      }
+    },
+    "size": {
+      "xs": { "$type": "dimension", "$value": "0.75rem" },
+      "sm": { "$type": "dimension", "$value": "0.875rem" },
+      "md": { "$type": "dimension", "$value": "1rem" },
+      "lg": { "$type": "dimension", "$value": "1.25rem" },
+      "xl": { "$type": "dimension", "$value": "1.75rem" },
+      "display": { "$type": "dimension", "$value": "2.5rem" }
+    },
+    "weight": {
+      "regular": { "$type": "fontWeight", "$value": 400 },
+      "semibold": { "$type": "fontWeight", "$value": 600 },
+      "bold": { "$type": "fontWeight", "$value": 700 },
+      "heavy": { "$type": "fontWeight", "$value": 800 }
+    }
+  },
+  "space": {
+    "1": { "$type": "dimension", "$value": "0.25rem" },
+    "2": { "$type": "dimension", "$value": "0.5rem" },
+    "3": { "$type": "dimension", "$value": "0.75rem" },
+    "4": { "$type": "dimension", "$value": "1rem" },
+    "5": { "$type": "dimension", "$value": "1.25rem" },
+    "6": { "$type": "dimension", "$value": "1.5rem" },
+    "8": { "$type": "dimension", "$value": "2rem" },
+    "10": { "$type": "dimension", "$value": "2.5rem" },
+    "12": { "$type": "dimension", "$value": "3rem" },
+    "16": { "$type": "dimension", "$value": "4rem" }
+  },
+  "radius": {
+    "sm": { "$type": "dimension", "$value": "0.5rem" },
+    "md": { "$type": "dimension", "$value": "0.75rem" },
+    "lg": { "$type": "dimension", "$value": "1.25rem" },
+    "xl": { "$type": "dimension", "$value": "1.75rem" },
+    "full": { "$type": "dimension", "$value": "999px" }
+  },
+  "motion": {
+    "duration": {
+      "instant": { "$type": "duration", "$value": "80ms" },
+      "fast": { "$type": "duration", "$value": "160ms" },
+      "normal": { "$type": "duration", "$value": "240ms" },
+      "slow": { "$type": "duration", "$value": "400ms" },
+      "deliberate": { "$type": "duration", "$value": "600ms" }
+    },
+    "easing": {
+      "standard": { "$type": "cubicBezier", "$value": [0.2, 0, 0, 1] },
+      "entrance": { "$type": "cubicBezier", "$value": [0, 0, 0, 1] },
+      "exit": { "$type": "cubicBezier", "$value": [0.4, 0, 1, 1] },
+      "gentleBounce": { "$type": "cubicBezier", "$value": [0.34, 1.56, 0.64, 1] }
+    }
+  },
+  "character": {
+    "size": {
+      "xs": { "$type": "dimension", "$value": "24px" },
+      "sm": { "$type": "dimension", "$value": "32px" },
+      "md": { "$type": "dimension", "$value": "48px" },
+      "lg": { "$type": "dimension", "$value": "96px" },
+      "xl": { "$type": "dimension", "$value": "160px" }
+    }
+  }
+}

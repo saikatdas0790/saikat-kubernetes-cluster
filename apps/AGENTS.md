@@ -1,13 +1,15 @@
 # Application Source
 
-Application code lives in `apps/<application>/`. Its cluster deployment declarations live separately in `kubernetes/apps/<application>/`, which Flux reconciles from Git. Repository-wide operating rules live in the root `AGENTS.md`; application-specific contracts belong in the application's own `AGENTS.md`.
+Application code lives in `apps/<application>/` or a product umbrella such as `apps/agent-please/`. Its cluster deployment declarations live separately in `kubernetes/apps/<application>/`, which Flux reconciles from Git. Repository-wide operating rules live in the root `AGENTS.md`; application-specific contracts belong in the application's own `AGENTS.md`.
 
 ## Maintained Applications
 
 | Application | Deployment |
 | --- | --- |
-| [`agent-please-durable-object`](agent-please-durable-object/) | `api.agentp.lease` |
-| [`agent-please-web`](agent-please-web/) | `agentp.lease` |
+| [`agent-please/durable-object`](agent-please/durable-object/) | `api.agentp.lease` |
+| [`agent-please/web`](agent-please/web/) | `agentp.lease` |
+| [`agent-please/ios`](agent-please/ios/) | Native iOS shell |
+| [`agent-please/brand`](agent-please/brand/) | Shared brand and design assets |
 | `my-website` | `saikat.dev` |
 
 The website and Agent Please web use SvelteKit, TypeScript, and XState. The Agent Please Durable Object backend uses workerd, Durable Objects, and XState. All stateful JS/TS logic uses XState with the official framework binding, not hand-rolled state machines. Dependency manifests and lockfiles live with each application. Tools, tasks, local configuration, secrets, and daemons remain centralized at the repository root; follow the root onboarding conventions rather than adding per-application tooling configuration.

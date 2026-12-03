@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title description">
+  <title id="title">Agent P concept</title>
+  <desc id="description">A soft teal agent with a warm cream face, coral bow tie, and gold P pin.</desc>
+  <defs>
+    <linearGradient id="body" x1="150" y1="88" x2="372" y2="452" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#176B4D"/>
+      <stop offset="1" stop-color="#0F4C4A"/>
+    </linearGradient>
+    <linearGradient id="face" x1="190" y1="154" x2="318" y2="302" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFCF6"/>
+      <stop offset="1" stop-color="#F7EBDD"/>
+    </linearGradient>
+    <radialGradient id="shadow" cx="0" cy="0" r="1" gradientTransform="translate(256 444) rotate(90) scale(24 132)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0A2F2E" stop-opacity="0.24"/>
+      <stop offset="1" stop-color="#0A2F2E" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <ellipse cx="256" cy="444" rx="132" ry="24" fill="url(#shadow)"/>
+
+  <path d="M238 92c-10-32 8-58 38-54 2 26-8 44-24 58" fill="#0F4C4A"/>
+  <path d="M256 86c2-26 20-42 42-34-2 24-14 40-32 48" fill="#176B4D"/>
+
+  <ellipse cx="132" cy="318" rx="30" ry="58" transform="rotate(24 132 318)" fill="#0F4C4A"/>
+  <ellipse cx="380" cy="318" rx="30" ry="58" transform="rotate(-24 380 318)" fill="#0F4C4A"/>
+  <circle cx="104" cy="274" r="27" fill="#FFFCF6"/>
+  <circle cx="408" cy="274" r="27" fill="#FFFCF6"/>
+
+  <path d="M256 72c-96 0-152 64-152 154v72c0 90 62 148 152 148s152-58 152-148v-72c0-90-56-154-152-154Z" fill="url(#body)"/>
+
+  <ellipse cx="196" cy="440" rx="48" ry="22" fill="#0A2F2E"/>
+  <ellipse cx="316" cy="440" rx="48" ry="22" fill="#0A2F2E"/>
+
+  <ellipse cx="256" cy="220" rx="98" ry="88" fill="url(#face)"/>
+
+  <path d="M202 184c10-8 22-10 34-6" fill="none" stroke="#0F4C4A" stroke-width="8" stroke-linecap="round"/>
+  <path d="M276 178c12-4 24-2 34 6" fill="none" stroke="#0F4C4A" stroke-width="8" stroke-linecap="round"/>
+
+  <ellipse cx="222" cy="216" rx="13" ry="17" fill="#17211F"/>
+  <ellipse cx="290" cy="216" rx="13" ry="17" fill="#17211F"/>
+  <circle cx="227" cy="210" r="5" fill="#FFFFFF"/>
+  <circle cx="295" cy="210" r="5" fill="#FFFFFF"/>
+
+  <ellipse cx="198" cy="254" rx="18" ry="10" fill="#F27D6D" opacity="0.35"/>
+  <ellipse cx="314" cy="254" rx="18" ry="10" fill="#F27D6D" opacity="0.35"/>
+  <path d="M232 254c12 20 36 20 48 0" fill="none" stroke="#17211F" stroke-width="8" stroke-linecap="round"/>
+
+  <path d="M254 342 206 320c-14 4-20 18-14 32l50 14" fill="#F27D6D"/>
+  <path d="M258 342l48-22c14 4 20 18 14 32l-50 14" fill="#F27D6D"/>
+  <circle cx="256" cy="348" r="18" fill="#D9A62E"/>
+  <circle cx="256" cy="348" r="9" fill="#F5CE6B"/>
+
+  <circle cx="330" cy="326" r="24" fill="#D9A62E"/>
+  <text x="330" y="335" fill="#0F4C4A" font-family="ui-rounded, 'SF Pro Rounded', system-ui, sans-serif" font-size="27" font-weight="800" text-anchor="middle">P</text>
+
+  <path d="M256 372v62" fill="none" stroke="#0A2F2E" stroke-opacity="0.25" stroke-width="6" stroke-linecap="round"/>
+</svg>

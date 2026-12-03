@@ -14,7 +14,7 @@ spec:
     kind: ClusterBuildStrategy
   paramValues:
     - name: dockerfile
-      value: apps/agent-please-web/Dockerfile.buildkit
+      value: apps/agent-please/web/Dockerfile.buildkit
     - name: cache
       value: registry
   output:

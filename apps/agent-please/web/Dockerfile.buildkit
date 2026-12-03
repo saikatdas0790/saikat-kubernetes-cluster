@@ -1,9 +1,10 @@
 FROM docker.io/node:26.14.0-bookworm-slim AS builder
 
 WORKDIR /app
-COPY apps/agent-please-web/package.json apps/agent-please-web/package-lock.json ./
+COPY apps/agent-please/web/package.json apps/agent-please/web/package-lock.json ./
 RUN npm ci
-COPY apps/agent-please-web/ ./
+COPY apps/agent-please/brand/ /brand/
+COPY apps/agent-please/web/ ./
 RUN npm run check && npm test && npm run build
 RUN npm prune --omit=dev
 
