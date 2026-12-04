@@ -122,7 +122,7 @@ export const realtimeMachine = setup({
     socketUrl: null,
     counter: null,
     status: 'connecting',
-    fetch: input.fetch ?? fetch,
+    fetch: input.fetch ?? globalThis.fetch.bind(globalThis),
     webSocketFactory:
       input.webSocketFactory ?? ((url: string) => new WebSocket(url))
   }),

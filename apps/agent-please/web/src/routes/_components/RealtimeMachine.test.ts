@@ -50,9 +50,31 @@ function ticketResponse(url = 'wss://api.example.com/user/user-id/ws?ticket=t') 
 
 afterEach(() => {
   FakeWebSocket.instances = [];
+  vi.unstubAllGlobals();
 });
 
 describe('realtime machine', () => {
+  test('requests a ticket with the browser fetch receiver', async () => {
+    const browserFetch = vi.fn(function (this: unknown) {
+      if (this !== globalThis) throw new TypeError('Illegal invocation');
+      return Promise.resolve(Response.json({ url: 'wss://api.example.com/user/user-id/ws' }));
+    });
+    vi.stubGlobal('fetch', browserFetch);
+    const actor = createActor(realtimeMachine, {
+      input: { ticketUrl: '/realtime/ticket', webSocketFactory }
+    }).start();
+
+    try {
+      await waitFor(actor, (state) => state.matches('connecting') || state.matches('retrying'), {
+        timeout: 1000
+      });
+      expect(actor.getSnapshot().matches({ connecting: 'opening' })).toBe(true);
+      expect(browserFetch.mock.contexts).toEqual([globalThis]);
+    } finally {
+      actor.stop();
+    }
+  });
+
   test('stays disabled without a ticket endpoint', async () => {
     const fetchStub = vi.fn();
     const actor = createActor(realtimeMachine, {

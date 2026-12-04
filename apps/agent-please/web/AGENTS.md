@@ -10,6 +10,8 @@ The home page is the authenticated user's counter. `src/routes/+page.server.ts` 
 
 `AGENT_PLEASE_AUTH_API_URL` defaults to `http://localhost:8787` for local use. Production overrides it with the in-cluster `agent-please-durable-object` Service so the UI does not hairpin through public DNS and the Gateway. The browser never calls the transition backend directly. `AGENT_PLEASE_REALTIME_URL` defaults to `ws://localhost:8787`; production sets it to `wss://api.agentp.lease`. The ticket endpoint keeps the session cookie server-side, so the browser only receives a short-lived single-use ticket in the WebSocket URL.
 
+When passing browser `fetch` through an actor's input, bind it to `globalThis`. Chrome rejects calls made with the input object as the receiver; Node-based mocks do not enforce that requirement.
+
 ## PWA
 
 `static/manifest.webmanifest` declares the installable app, and `src/app.html` links it plus the Apple touch icon and standalone-mode metadata. Icons are generated from `apps/agent-please/brand/logo/agent-please-mark.svg` into `static/icons/` and `static/apple-touch-icon.png`; regenerate them when the brand mark changes.
