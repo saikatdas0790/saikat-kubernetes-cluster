@@ -1,7 +1,7 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: agent-please-durable-object-reset-v1
+  name: agent-please-durable-object-reset-v2
 spec:
   backoffLimit: 0
   activeDeadlineSeconds: 600
@@ -26,12 +26,17 @@ spec:
             - |
               rclone size rustfs:workerd/agent-please/durable-object --json
               rclone purge rustfs:workerd/agent-please/durable-object --verbose
-              remaining=$(rclone lsf rustfs:workerd/agent-please/durable-object --recursive)
-              if [ -n "$remaining" ]; then
-                printf 'Bucket prefix is not empty after purge:\n%s\n' "$remaining" >&2
-                exit 1
-              fi
-              printf 'Bucket prefix is empty\n'
+              after=$(rclone size rustfs:workerd/agent-please/durable-object --json)
+              printf '%s\n' "$after"
+              case "$after" in
+                *'"count":0'*)
+                  printf 'Bucket prefix is empty\n'
+                  ;;
+                *)
+                  printf 'Bucket prefix is not empty after purge\n' >&2
+                  exit 1
+                  ;;
+              esac
           env:
             - name: HOME
               value: /tmp
