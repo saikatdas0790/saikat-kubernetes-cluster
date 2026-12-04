@@ -38,6 +38,16 @@ depends = ["agent-please-web-build"]
 dir = "apps/agent-please/web"
 run = "npm run test:browser"
 
+[agent-please-web-fullstack-test]
+description = "Run the full-stack local browser regression with a real backend"
+dir = "apps/agent-please/web"
+run = '''
+set -euo pipefail
+if [[ ! -d node_modules ]]; then npm ci; fi
+if [[ ! -d ../durable-object/node_modules ]]; then npm --prefix ../durable-object ci; fi
+npm run test:fullstack
+'''
+
 [agent-please-web-image]
 description = "Build the Agent Please container image locally"
 depends = ["container-system-start"]

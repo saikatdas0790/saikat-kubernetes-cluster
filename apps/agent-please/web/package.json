@@ -13,6 +13,7 @@
 		"prepare": "svelte-kit sync",
 		"test": "vitest run",
 		"test:browser": "playwright test",
+		"test:fullstack": "playwright test --config=playwright.fullstack.config.ts",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch"
 	},

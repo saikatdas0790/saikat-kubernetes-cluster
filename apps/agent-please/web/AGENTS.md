@@ -45,4 +45,6 @@ From the repository root: `mise run agent-please-web-checks`, `mise run agent-pl
 
 `npm run test:browser` builds first through its task and runs Playwright against the local SvelteKit server. The passkey suite covers mocked transition responses and a real Chromium virtual-authenticator WebAuthn ceremony. Set `PLAYWRIGHT_BASE_URL` only when intentionally testing an existing server. Production runs `node build` with `HOST`, `PORT`, `ORIGIN`, and `AGENT_PLEASE_AUTH_API_URL`.
 
+`npm run test:fullstack` (or `mise run agent-please-web-fullstack-test`) runs the full-stack Playwright regression against the running `agent-please-web-dev` and `agent-please-durable-object` daemons on `localhost:5173` and `localhost:8787`. Playwright reuses them and only starts a server when its URL is not responding. The test registers with a virtual passkey, opens a second tab, increments, and asserts both tabs update over the realtime socket. Run this before every push; it is the local browser validation for user-facing changes.
+
 The production namespace has no Pod Security enforcement because Shipwright's BuildKit pods need unconfined AppArmor and seccomp profiles. The application container itself remains restricted-compatible.

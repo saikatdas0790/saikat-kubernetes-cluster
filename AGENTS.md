@@ -145,6 +145,11 @@ This exception applies to the mise-only wording elsewhere in this document, incl
 ### Local Pull Request Validation (Preference)
 Run the same existing mise tasks locally against the exact changes being merged, and proceed when the relevant local checks pass rather than waiting for GitHub Actions. Keep CI and Renovate auto-merging enabled; do not rerun or watch Actions merely to duplicate successful local validation. Respect any enforced GitHub required checks without administrator bypasses. This preference does not waive post-push Flux reconciliation and production health verification.
 
+### Local Browser Validation Before Push (Hard Rule)
+**Never use production as the test environment for user-facing changes.** Before pushing, run the local app and exercise the changed flow in a real browser through Chrome DevTools MCP: sign in, perform the action, verify the visible result and realtime updates, and check the console for errors. A passing build, unit test, or type-check does not replace this.
+
+If local development servers break while working (for example Vite serving stale optimized dependencies after `npm ci`, or a hung workerd after a file move), restart them and confirm the browser flow works before continuing. Do not push first and wait for a deployment to discover local breakage. This rule applies to every UI change, including refactors that look behavior-preserving.
+
 ### Worktrees (Opt-in)
 Work directly on `main` in the current checkout by default. Do not create a separate Git worktree unless the operator explicitly asks for one. Preserve other sessions' and the operator's changes: never switch branches, stage, or commit another task's checkout. If edits conflict, stop and coordinate before proceeding. When a worktree is requested, start from the appropriate committed base and validate the combined result before merging. Worktrees isolate files, not cluster operations or ports.
 
