@@ -11,3 +11,7 @@ The cluster uses the shared `workerd` bucket with the dedicated prefix `s3://wor
 `api.agentp.lease` routes to the Service through the Gateway. WebAuthn uses RP ID `agentp.lease` and origin `https://agentp.lease`, because the browser performs ceremonies on the frontend origin. The frontend calls this backend server-side through `agent-please-durable-object.agent-please-durable-object.svc.cluster.local`.
 
 The cluster port 7000 is private to the pods. Do not expose it through a Service. Verify handoff before workerd upgrades; cluster protocol compatibility is not guaranteed.
+
+workerd 1.20261201.1 moved the container's HTTP listener from 8080 to 8787. Keep `containerPort`, the Service target, and the NetworkPolicy aligned on every upgrade.
+
+workerd 1.20261202.1 replaced the per-object `own.json` leadership record with `leader.json`. The two formats do not interoperate: a mixed-version rollout splits Durable Object leadership, and starting the new version against an unconverted bucket starts objects empty. Crossing that release requires a planned full stop: scale the Deployment to zero, then either purge the prefix for a clean start (only when its data is disposable) or back up the prefix and copy every released `own.json` to `leader.json` before starting the new version. Keep the old prefix unchanged for rollback. Renovate requires dashboard approval for this image; do not merge a tag-only PR.

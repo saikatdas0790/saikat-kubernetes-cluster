@@ -113,5 +113,9 @@ const privateImages = configuration.packageRules.find(rule => rule.enabled === f
 assert(new RegExp(privateImages.matchDepNames[0].slice(1, -1)).test('harbor.saikat.dev/my-website/my-website'));
 assert(!new RegExp(privateImages.matchDepNames[0].slice(1, -1)).test('rustfs/rustfs'));
 console.log('PASS: floating public images get digest PRs; Flux-owned private images remain untouched');
+const workerd = configuration.packageRules.find(rule => rule.matchDepNames?.includes('docker.io/cloudflare/workerd'));
+assert.equal(workerd.automerge, false);
+assert.equal(workerd.dependencyDashboardApproval, true);
+console.log('PASS: workerd runtime upgrades require explicit approval');
 """], check=True)
 '''
