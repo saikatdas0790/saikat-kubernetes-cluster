@@ -1,7 +1,7 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: agent-please-durable-object-reset-v2
+  name: agent-please-durable-object-reset-v3
 spec:
   backoffLimit: 0
   activeDeadlineSeconds: 600
@@ -44,6 +44,8 @@ spec:
               value: s3
             - name: RCLONE_CONFIG_RUSTFS_PROVIDER
               value: Other
+            - name: RCLONE_CONFIG_RUSTFS_LIST_VERSION
+              value: "2"
             - name: RCLONE_CONFIG_RUSTFS_ENDPOINT
               value: http://rustfs-svc.rustfs.svc.cluster.local:9000
             - name: RCLONE_CONFIG_RUSTFS_REGION
