@@ -7,7 +7,6 @@ resources:
   - credentials.sops.yaml
   - wrangler.sops.yaml
   - reference-grant.yaml
-  - bucket-reset-job.yaml
 configMapGenerator:
   - name: agent-please-durable-object-project
     files:

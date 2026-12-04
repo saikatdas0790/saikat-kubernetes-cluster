@@ -5,7 +5,7 @@ metadata:
   annotations:
     secret.reloader.stakater.com/reload: "agent-please-durable-object-config,agent-please-durable-object-credentials"
 spec:
-  replicas: 0
+  replicas: 3
   minReadySeconds: 10
   strategy:
     rollingUpdate:
@@ -37,11 +37,11 @@ spec:
               app.kubernetes.io/name: agent-please-durable-object
       containers:
         - name: workerd
-          image: docker.io/cloudflare/workerd:1.20261129.1
+          image: docker.io/cloudflare/workerd:1.20261202.1
           args: [--experimental, '--cluster-addr=$(POD_IP):7000', --data-dir=/data]
           ports:
             - name: http
-              containerPort: 8080
+              containerPort: 8787
             - name: cluster
               containerPort: 7000
           env:
@@ -141,7 +141,7 @@ spec:
   policyTypes: [Ingress]
   ingress:
     - ports:
-        - port: 8080
+        - port: 8787
     - from:
         - podSelector:
             matchLabels:
