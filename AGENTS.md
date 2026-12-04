@@ -113,6 +113,11 @@ squash-merges updates after reported CI checks pass and refreshes branches behin
 GitHub does not independently require those checks: a missing check is not a
 failure. Flux continues writing image tags directly to `main`.
 
+**Automerge is universal (Hard Rule).** Never add per-package `automerge: false`,
+`dependencyDashboardApproval`, or similar opt-outs. If an upgrade needs
+coordination, make the declaration forward-compatible and encode the safety in
+validation; do not disable automerge for that dependency.
+
 **New image declarations must be automatically discoverable without per-image changes to `renovate.json`.** Prefer built-in managers and generic structured-data discovery. Use complete `image: repository:tag` references, or declare `repository` alongside `tag`/`version` in Helm image objects; never leave a tag-only override whose repository exists only in chart defaults. Do not add image-specific extractors. Validate additions with `mise run renovate-configuration-checks`. Flux retains ownership of internally built application image updates.
 
 ### Latest Stable Versions (Hard Preference)

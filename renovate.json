@@ -143,17 +143,6 @@
             "enabled": false
         },
         {
-            "description": "workerd cluster upgrades require a stopped migration or clean-slate reset",
-            "matchDatasources": [
-                "docker"
-            ],
-            "matchDepNames": [
-                "docker.io/cloudflare/workerd"
-            ],
-            "automerge": false,
-            "dependencyDashboardApproval": true
-        },
-        {
             "description": "Keep all references to each upstream release in one tested PR",
             "matchManagers": [
                 "custom.regex"
