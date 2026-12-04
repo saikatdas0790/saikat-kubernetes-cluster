@@ -24,12 +24,15 @@ public final class CounterMachine {
         case signOutRequested
         case signOutCompleted
         case signOutFailed(String)
+        case realtimeCounterReceived(Int)
     }
 
     public nonisolated enum Effect: Equatable, Sendable {
         case readCounter
         case incrementCounter
         case endSession
+        case startRealtime
+        case stopRealtime
     }
 
     public nonisolated struct Transition: Equatable, Sendable {
@@ -59,15 +62,21 @@ public final class CounterMachine {
     }
 
     public private(set) var state: State
+    public let realtime: RealtimeMachine
 
     private let actors: Actors
 
     public init(
         state: State = .loading,
-        actors: Actors? = nil
+        actors: Actors? = nil,
+        realtime: RealtimeMachine? = nil
     ) {
         self.state = state
         self.actors = actors ?? .live()
+        self.realtime = realtime ?? RealtimeMachine()
+        self.realtime.onCounter = { [weak self] counter in
+            self?.send(.realtimeCounterReceived(counter))
+        }
     }
 
     public func send(_ event: Event) {
@@ -83,7 +92,7 @@ public final class CounterMachine {
         case (.loading, .appeared), (.loadFailed, .appeared):
             Transition(state: .loading, effect: .readCounter)
         case let (.loading, .counterLoaded(snapshot)):
-            Transition(state: .ready(snapshot))
+            Transition(state: .ready(snapshot), effect: .startRealtime)
         case let (.loading, .counterLoadFailed(message)):
             Transition(state: .loadFailed(message))
         case (.ready, .incrementRequested),
@@ -93,11 +102,30 @@ public final class CounterMachine {
             Transition(state: .ready(snapshot))
         case let (.incrementing(snapshot), .incrementFailed(message)):
             Transition(state: .failed(snapshot, message))
+        case let (.ready(snapshot), .realtimeCounterReceived(counter)):
+            Transition(
+                state: .ready(
+                    CounterSnapshot(
+                        user: snapshot.user,
+                        counter: counter
+                    )
+                )
+            )
+        case let (.failed(snapshot, message), .realtimeCounterReceived(counter)):
+            Transition(
+                state: .failed(
+                    CounterSnapshot(
+                        user: snapshot.user,
+                        counter: counter
+                    ),
+                    message
+                )
+            )
         case (.ready, .signOutRequested),
              (.failed, .signOutRequested):
             signOutTransition(from: state)
         case (.signingOut, .signOutCompleted):
-            Transition(state: .signedOut)
+            Transition(state: .signedOut, effect: .stopRealtime)
         case let (.signingOut(snapshot), .signOutFailed(message)):
             Transition(state: .failed(snapshot, message))
         default:
