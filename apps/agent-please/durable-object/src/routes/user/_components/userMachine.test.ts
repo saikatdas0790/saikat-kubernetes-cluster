@@ -3,7 +3,7 @@ import { env } from 'cloudflare:workers';
 import { runInDurableObject } from 'cloudflare:test';
 import { createActor, fromPromise, waitFor } from 'xstate';
 import { describe, expect, test } from 'vitest';
-import type { User } from './user.js';
+import type { User } from '../user.js';
 import type {
   PasskeyUser,
   RealtimeServerMessage,
@@ -11,7 +11,7 @@ import type {
   RegistrationResult,
   UserResult,
   VerifiedRegistration
-} from './types.js';
+} from '../../../lib/types.js';
 import { userMachine } from './userMachine.js';
 
 const user: PasskeyUser = {

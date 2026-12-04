@@ -1,11 +1,11 @@
 import { DurableObject } from 'cloudflare:workers';
 import { createActor, waitFor, type Actor } from 'xstate';
-import { pairingMachine } from './pairingMachine.js';
+import { pairingMachine } from './_components/pairingMachine.js';
 import type {
   PairingCommand,
   PairingResult,
   WorkerEnvironment
-} from './types.js';
+} from '../../lib/types.js';
 
 export class Pairing extends DurableObject<WorkerEnvironment> {
   private readonly actor: Actor<typeof pairingMachine>;

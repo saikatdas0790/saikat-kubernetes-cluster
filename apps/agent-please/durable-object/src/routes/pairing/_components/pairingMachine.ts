@@ -3,7 +3,7 @@ import type {
   PairingCommand,
   PairingResult,
   WorkerEnvironment
-} from './types.js';
+} from '../../../lib/types.js';
 
 const maximumPairingAttempts = 5;
 

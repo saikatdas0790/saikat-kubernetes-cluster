@@ -2,8 +2,11 @@ import { assign, fromPromise, setup } from 'xstate';
 import type {
   RealtimeAttachment,
   RealtimeServerMessage
-} from './types.js';
-import { realtimeSessionHeader, realtimeUserHeader } from './types.js';
+} from '../../../lib/types.js';
+import {
+  realtimeSessionHeader,
+  realtimeUserHeader
+} from '../../../lib/types.js';
 
 const jsonHeaders = {
   'Cache-Control': 'no-store',

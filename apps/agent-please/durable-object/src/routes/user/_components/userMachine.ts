@@ -4,8 +4,8 @@ import {
 } from '@simplewebauthn/server';
 import { isoBase64URL } from '@simplewebauthn/server/helpers';
 import { assign, createActor, emit, fromPromise, setup, waitFor } from 'xstate';
-import { pairingCodeMachine } from './pairingCodeMachine.js';
-import type { Pairing } from './pairingActor.js';
+import { pairingCodeMachine } from '../../pairing/_components/pairingCodeMachine.js';
+import type { Pairing } from '../../pairing/pairing.js';
 import type {
   CounterCommand,
   LoginCommand,
@@ -29,7 +29,7 @@ import type {
   UserResult,
   VerifiedLogin,
   VerifiedRegistration
-} from './types.js';
+} from '../../../lib/types.js';
 
 type PairingRow = {
   id: string;

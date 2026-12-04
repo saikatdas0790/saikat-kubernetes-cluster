@@ -4,15 +4,15 @@ import {
   realtimeMachine,
   type RealtimeEvent,
   type RealtimePorts
-} from './realtimeMachine.js';
+} from './_components/realtimeMachine.js';
 import type {
   RealtimeAttachment,
   RealtimeServerMessage,
   UserCommand,
   UserResult,
   WorkerEnvironment
-} from './types.js';
-import { userMachine } from './userMachine.js';
+} from '../../lib/types.js';
+import { userMachine } from './_components/userMachine.js';
 
 export class User extends DurableObject<WorkerEnvironment> {
   private readonly actor: Actor<typeof userMachine>;

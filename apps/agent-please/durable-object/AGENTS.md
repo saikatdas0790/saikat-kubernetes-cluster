@@ -10,6 +10,20 @@ Backend for Agent Please. A stateless Worker routes transitions to per-user Dura
 
 `src/env.d.ts` contains only source-owned additions to the generated `Cloudflare.Env`, currently the runtime-injected `CHALLENGE_COOKIE_SECRET`. Keep custom environment declarations there rather than editing the generated file.
 
+## Source layout
+
+`src/worker.ts` is the Worker entry point and exports the `User` and `Pairing` Durable Object classes. `src/workerMachine.ts` and `src/worker.test.ts` stay beside it because they own the top-level HTTP router.
+
+Durable Objects are organized by their route, with their state machines colocated in a `_components/` folder, mirroring the web app:
+
+- `src/routes/user/user.ts` — the per-user Durable Object.
+- `src/routes/user/_components/userMachine.ts` — registration, login, sessions, counters, pairing, and tickets.
+- `src/routes/user/_components/realtimeMachine.ts` — hibernatable WebSocket protocol decisions.
+- `src/routes/pairing/pairing.ts` — the per-code rendezvous Durable Object.
+- `src/routes/pairing/_components/pairingMachine.ts` — the rendezvous lifecycle.
+- `src/routes/pairing/_components/pairingCodeMachine.ts` — word-code generation and hashing.
+- `src/lib/types.ts` — shared type-only declarations.
+
 ## Transition API
 
 `GET /healthz` is the only operational route. All application commands use:
@@ -46,7 +60,7 @@ Responses use `{ type, payload }` envelopes. HTTP status codes still describe tr
 
 `GET /user/<uuid>/ws?ticket=<ticket>` upgrades to a hibernatable WebSocket. The Worker validates the `Origin` when one is present, consumes the single-use ticket through the user actor, and forwards the upgrade to the User Durable Object with the authenticated identity in internal headers. Tickets live in `realtime_tickets` for 60 seconds and are deleted on use.
 
-`user.ts` is a thin runtime adapter: it creates the socket pair through `realtimeMachine` ports, calls `ctx.acceptWebSocket`, persists the identity with `serializeAttachment`, and forwards `webSocketMessage`/`webSocketClose`/`webSocketError` events to `realtimeMachine`. Protocol decisions are states and guards in `realtimeMachine`, not imperative branches in the Durable Object class.
+`routes/user/user.ts` is a thin runtime adapter: it creates the socket pair through `realtimeMachine` ports, calls `ctx.acceptWebSocket`, persists the identity with `serializeAttachment`, and forwards `webSocketMessage`/`webSocketClose`/`webSocketError` events to `realtimeMachine`. Protocol decisions are states and guards in `realtimeMachine`, not imperative branches in the Durable Object class.
 
 The runtime owns connection state. Do not keep an in-memory registry of sockets: hibernation discards it, while `ctx.getWebSockets()` still returns connected clients. Broadcast uses `getWebSockets()` so devices that connected before a hibernation cycle keep receiving updates. Each connection's identity is restored from `deserializeAttachment()` when the Durable Object wakes.
 
@@ -56,9 +70,9 @@ On connect the socket receives `{ "type": "counter.snapshot", "payload": { "coun
 
 `worker.ts` only starts `workerMachine` and returns its response. `workerMachine` owns HTTP routing, transition validation, WebAuthn option creation, challenge-cookie encryption and expiry, and the call to the user actor.
 
-`user.ts` starts `userMachine`, exposes the generic `transition(command)` RPC adapter, and adapts the Hibernation WebSocket runtime handlers to `realtimeMachine`. `userMachine` owns storage initialization, WebAuthn verification, relational persistence, idempotency, and command completion. `realtimeMachine` owns realtime protocol decisions as states and guards. The Durable Object is the per-user actor; XState is the explicit transition layer. Do not add registration-specific methods or protocol branches to `user.ts`.
+`routes/user/user.ts` starts `userMachine`, exposes the generic `transition(command)` RPC adapter, and adapts the Hibernation WebSocket runtime handlers to `realtimeMachine`. `userMachine` owns storage initialization, WebAuthn verification, relational persistence, idempotency, and command completion. `realtimeMachine` owns realtime protocol decisions as states and guards. The Durable Object is the per-user actor; XState is the explicit transition layer. Do not add registration-specific methods or protocol branches to `user.ts`.
 
-`pairingActor.ts` is the per-code rendezvous actor. It owns only ephemeral claim state and forwards claims to the user actor. The user actor remains the source of truth for pairing grants and passkeys. `pairingCodeMachine.ts` owns word-code generation and hashing; `pairingMachine.ts` owns the rendezvous lifecycle. Do not reintroduce standalone helper modules for these operations.
+`routes/pairing/pairing.ts` is the per-code rendezvous actor. It owns only ephemeral claim state and forwards claims to the user actor. The user actor remains the source of truth for pairing grants and passkeys. `pairingCodeMachine.ts` owns word-code generation and hashing; `pairingMachine.ts` owns the rendezvous lifecycle. Do not reintroduce standalone helper modules for these operations.
 
 The user machine starts in `initializing`, creates the SQLite schema in an invoked actor, and queues commands until initialization finishes. The constructor does not perform table operations.
 

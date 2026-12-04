@@ -5,8 +5,11 @@ import {
   type RealtimeEvent,
   type RealtimePorts
 } from './realtimeMachine.js';
-import type { RealtimeServerMessage } from './types.js';
-import { realtimeSessionHeader, realtimeUserHeader } from './types.js';
+import type { RealtimeServerMessage } from '../../../lib/types.js';
+import {
+  realtimeSessionHeader,
+  realtimeUserHeader
+} from '../../../lib/types.js';
 
 const client = { name: 'client' } as unknown as WebSocket;
 const server = { name: 'server' } as unknown as WebSocket;

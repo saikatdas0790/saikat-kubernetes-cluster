@@ -8,7 +8,7 @@ import {
 } from '@simplewebauthn/server';
 import { isoBase64URL } from '@simplewebauthn/server/helpers';
 import { assign, fromPromise, setup } from 'xstate';
-import { pairingCodeMachine } from './pairingCodeMachine.js';
+import { pairingCodeMachine } from './routes/pairing/_components/pairingCodeMachine.js';
 import type {
   LoginChallenge,
   PairingRegistrationChallenge,
@@ -18,11 +18,11 @@ import type {
   SessionCookie,
   UserResult,
   WorkerEnvironment
-} from './types.js';
+} from './lib/types.js';
 import {
   realtimeSessionHeader,
   realtimeUserHeader
-} from './types.js';
+} from './lib/types.js';
 
 const challengeLifetimeMilliseconds = 5 * 60 * 1000;
 const sessionLifetimeMilliseconds = 30 * 24 * 60 * 60 * 1000;

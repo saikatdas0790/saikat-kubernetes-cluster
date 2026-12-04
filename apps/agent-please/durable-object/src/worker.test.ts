@@ -6,8 +6,8 @@ import { env, exports } from 'cloudflare:workers';
 import { runInDurableObject } from 'cloudflare:test';
 import { createActor, fromPromise, waitFor } from 'xstate';
 import { describe, expect, test, vi } from 'vitest';
-import type { User } from './user.js';
-import type { RealtimeServerMessage, UserResult } from './types.js';
+import type { User } from './routes/user/user.js';
+import type { RealtimeServerMessage, UserResult } from './lib/types.js';
 import { workerMachine, type VerifyRegistrationInput } from './workerMachine.js';
 
 const transitionBaseUrl = 'https://agentp.lease/user';
