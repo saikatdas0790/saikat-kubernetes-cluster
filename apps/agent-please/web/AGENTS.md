@@ -6,11 +6,15 @@ SvelteKit 3 / Svelte 5, strict TypeScript, and the Node adapter. Root tooling, i
 
 The home page is the authenticated user's counter. `src/routes/+page.server.ts` reads the session cookie and calls the Durable Object backend's `counter.read` transition during load. When no valid session exists, the page renders sign-in and registration links. The browser increments and signs out through the same-origin transition proxy at `/user/<uuid>/transition`; the per-user state machine owns those requests.
 
-`AGENT_PLEASE_AUTH_API_URL` defaults to `http://localhost:8787` for local use. Production overrides it with the in-cluster `agent-please-durable-object` Service so the UI does not hairpin through public DNS and the Gateway. The browser never calls the backend directly.
+`UserCounterMachine` also invokes `RealtimeMachine`, which requests a single-use ticket from the same-origin `/realtime/ticket` endpoint and opens a WebSocket to `AGENT_PLEASE_REALTIME_URL`. The socket receives `counter.snapshot` on connect and `counter.updated` after every increment, so a change on one device appears on the user's other devices. The socket is a notification channel; increments still use the transition proxy.
+
+`AGENT_PLEASE_AUTH_API_URL` defaults to `http://localhost:8787` for local use. Production overrides it with the in-cluster `agent-please-durable-object` Service so the UI does not hairpin through public DNS and the Gateway. The browser never calls the transition backend directly. `AGENT_PLEASE_REALTIME_URL` defaults to `ws://localhost:8787`; production sets it to `wss://api.agentp.lease`. The ticket endpoint keeps the session cookie server-side, so the browser only receives a short-lived single-use ticket in the WebSocket URL.
 
 ## State and component organization
 
 All state in JS/TS uses XState with `@xstate/svelte`, not only complex flows. Any value that changes over time belongs in a machine; components read `$snapshot` and send events. Side effects such as WebAuthn ceremonies and HTTP transition calls live inside machine actors. Do not add standalone API-client modules.
+
+`RealtimeMachine` owns the browser connection lifecycle (`requestingTicket`, `connecting`, `live`, `retrying`, `disabled`). `UserCounterMachine` invokes it and mirrors its counter/status through `onSnapshot`; `signedOut` stops it. The page enables it only in the browser for authenticated sessions, so SSR never opens a socket. Previews pass `realtimeTicketUrl: null`, which puts the child in `disabled` so previews render offline.
 
 SvelteKit server code follows the same rule. `+page.server.ts` and `+server.ts` files are thin actor adapters: they create the machine, wait for its final output, and return or throw it. Route-local machines own cache headers, request construction, response validation, and response mapping. `src/routes/_components/HomePageLoadMachine.ts` and the transition route's `TransitionProxyMachine.ts` are the examples. Pure guards and validators remain plain functions.
 

@@ -6,6 +6,7 @@ import { describe, expect, test } from 'vitest';
 import type { User } from './user.js';
 import type {
   PasskeyUser,
+  RealtimeServerMessage,
   RegistrationCommand,
   RegistrationResult,
   UserResult,
@@ -348,6 +349,162 @@ describe('user machine', () => {
           )
           .one().count
       ).toBe(0);
+      actor.stop();
+    });
+  });
+
+  test('broadcasts only counter changes and consumes realtime tickets once', async () => {
+    const realtimeUser: PasskeyUser = {
+      ...user,
+      id: crypto.randomUUID()
+    };
+    const realtimeCommand: RegistrationCommand = {
+      ...command,
+      userId: realtimeUser.id
+    };
+    const stub = env.USER.getByName(realtimeUser.id);
+    await runInDurableObject(stub, async (_instance: User, state) => {
+      const broadcasts: RealtimeServerMessage[] = [];
+      const actor = createActor(
+        userMachine.provide({
+          actors: {
+            verifyRegistration: fromPromise(async () => verification),
+            verifyLogin: fromPromise(async () => ({
+              credentialId: verification.credentialId,
+              newCounter: 1
+            }))
+          }
+        }),
+        {
+          input: {
+            storage: state.storage,
+            pairing: env.PAIRING,
+            broadcast: (message) => broadcasts.push(message)
+          }
+        }
+      ).start();
+      const completions: UserResult[] = [];
+      const failures: UserResult[] = [];
+      actor.on('command.completed', (event) => {
+        completions.push(event.result);
+      });
+      actor.on('command.failed', (event) => {
+        failures.push(event.result);
+      });
+
+      actor.send(realtimeCommand);
+      await waitFor(
+        actor,
+        (snapshot) => snapshot.matches('idle') && completions.length === 1
+      );
+
+      actor.send({
+        type: 'login.verify',
+        commandId: 'login:realtime-ceremony',
+        userId: realtimeUser.id,
+        challenge: 'challenge',
+        expectedOrigin: 'https://agentp.lease',
+        expectedRpId: 'agentp.lease',
+        credential: {
+          id: 'credential-id',
+          rawId: 'credential-id',
+          type: 'public-key',
+          response: {
+            clientDataJSON: 'client-data',
+            authenticatorData: 'authenticator-data',
+            signature: 'signature',
+            userHandle: 'user-handle'
+          },
+          clientExtensionResults: {}
+        }
+      });
+      await waitFor(
+        actor,
+        (snapshot) => snapshot.matches('idle') && completions.length === 2
+      );
+      const loginResult = completions[1];
+      if (!loginResult.ok || loginResult.kind !== 'login') {
+        throw new Error('Expected a successful login result.');
+      }
+
+      actor.send({
+        type: 'counter.read',
+        commandId: 'counter:read:realtime',
+        userId: realtimeUser.id,
+        sessionId: loginResult.sessionId
+      });
+      await waitFor(
+        actor,
+        (snapshot) => snapshot.matches('idle') && completions.length === 3
+      );
+      expect(broadcasts).toEqual([]);
+
+      actor.send({
+        type: 'counter.increment',
+        commandId: 'counter:increment:realtime',
+        userId: realtimeUser.id,
+        sessionId: loginResult.sessionId
+      });
+      await waitFor(
+        actor,
+        (snapshot) => snapshot.matches('idle') && completions.length === 4
+      );
+      expect(broadcasts).toEqual([
+        { type: 'counter.updated', payload: { counter: 1 } }
+      ]);
+
+      const currentTime = Date.now();
+      actor.send({
+        type: 'realtime.ticket',
+        commandId: 'realtime:ticket:1',
+        userId: realtimeUser.id,
+        sessionId: loginResult.sessionId,
+        currentTime
+      });
+      await waitFor(
+        actor,
+        (snapshot) => snapshot.matches('idle') && completions.length === 5
+      );
+      const ticketResult = completions[4];
+      if (!ticketResult.ok || ticketResult.kind !== 'realtimeTicket') {
+        throw new Error('Expected a realtime ticket.');
+      }
+      expect(ticketResult.userId).toBe(realtimeUser.id);
+      expect(ticketResult.expiresAt).toBeGreaterThan(currentTime);
+
+      actor.send({
+        type: 'realtime.ticket.consume',
+        commandId: 'realtime:consume:1',
+        userId: realtimeUser.id,
+        ticket: ticketResult.ticket,
+        currentTime
+      });
+      await waitFor(
+        actor,
+        (snapshot) => snapshot.matches('idle') && completions.length === 6
+      );
+      expect(completions[5]).toMatchObject({
+        ok: true,
+        kind: 'realtimeTicketConsumed',
+        userId: realtimeUser.id,
+        sessionId: loginResult.sessionId
+      });
+
+      actor.send({
+        type: 'realtime.ticket.consume',
+        commandId: 'realtime:consume:2',
+        userId: realtimeUser.id,
+        ticket: ticketResult.ticket,
+        currentTime
+      });
+      await waitFor(
+        actor,
+        (snapshot) => snapshot.matches('idle') && failures.length === 1
+      );
+      expect(failures[0]).toMatchObject({
+        ok: false,
+        error: { code: 'realtime_ticket_invalid' }
+      });
       actor.stop();
     });
   });

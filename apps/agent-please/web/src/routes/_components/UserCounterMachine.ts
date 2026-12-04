@@ -1,10 +1,17 @@
-import { assign, fromPromise, setup } from 'xstate';
+import { assign, fromPromise, setup, stopChild } from 'xstate';
 import type { PasskeyUser } from '#lib/authTypes.js';
+import {
+  realtimeMachine,
+  type RealtimeStatus
+} from './RealtimeMachine.js';
 
 export interface UserCounterContext {
   user: PasskeyUser;
   counter: number;
   errorMessage: string | null;
+  realtimeStatus: RealtimeStatus;
+  realtimeCounter: number | null;
+  realtimeTicketUrl: string | null;
 }
 
 export type UserCounterEvent =
@@ -15,9 +22,15 @@ export const userCounterMachine = setup({
   types: {
     context: {} as UserCounterContext,
     events: {} as UserCounterEvent,
-    input: {} as { user: PasskeyUser; counter: number; errorMessage: string | null }
+    input: {} as {
+      user: PasskeyUser;
+      counter: number;
+      errorMessage: string | null;
+      realtimeTicketUrl: string | null;
+    }
   },
   actors: {
+    realtime: realtimeMachine,
     incrementCounter: fromPromise<
       { user: PasskeyUser; counter: number },
       { userId: string }
@@ -93,8 +106,29 @@ export const userCounterMachine = setup({
   context: ({ input }) => ({
     user: input.user,
     counter: input.counter,
-    errorMessage: input.errorMessage
+    errorMessage: input.errorMessage,
+    realtimeStatus: 'connecting',
+    realtimeCounter: null,
+    realtimeTicketUrl: input.realtimeTicketUrl
   }),
+  invoke: {
+    id: 'realtime',
+    src: 'realtime',
+    input: ({ context }) => ({ ticketUrl: context.realtimeTicketUrl }),
+    onSnapshot: {
+      actions: assign({
+        realtimeStatus: ({ event }) => event.snapshot.context.status,
+        counter: ({ context, event }) => {
+          const incoming = event.snapshot.context.counter;
+          return incoming !== null && incoming !== context.realtimeCounter
+            ? incoming
+            : context.counter;
+        },
+        realtimeCounter: ({ context, event }) =>
+          event.snapshot.context.counter ?? context.realtimeCounter
+      })
+    }
+  },
   states: {
     ready: {
       on: {
@@ -161,6 +195,8 @@ export const userCounterMachine = setup({
         }
       }
     },
-    signedOut: {}
+    signedOut: {
+      entry: stopChild('realtime')
+    }
   }
 });

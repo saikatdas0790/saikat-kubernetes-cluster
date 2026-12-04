@@ -43,6 +43,8 @@ spec:
               value: https://agentp.lease
             - name: AGENT_PLEASE_AUTH_API_URL
               value: http://agent-please-durable-object.agent-please-durable-object.svc.cluster.local
+            - name: AGENT_PLEASE_REALTIME_URL
+              value: wss://api.agentp.lease
           readinessProbe:
             httpGet:
               path: /healthz

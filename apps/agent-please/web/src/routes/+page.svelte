@@ -1,21 +1,22 @@
 <script module lang="ts">
   export type UserCounterPreviewState =
-    | 'ready'
-    | 'incrementing'
-    | 'failed'
-    | 'signingOut'
-    | 'signedOut';
+    | "ready"
+    | "incrementing"
+    | "failed"
+    | "signingOut"
+    | "signedOut";
 </script>
 
 <script lang="ts">
-  import { useMachine } from '@xstate/svelte';
-  import { untrack } from 'svelte';
-  import type { PasskeyUser } from '#lib/authTypes.js';
-  import agentPConcept from '#lib/assets/agent-p-concept.svg';
-  import brandMark from '#lib/assets/agent-please-mark.svg';
-  import DeviceEnrollmentScreen from './_components/DeviceEnrollmentScreen.svelte';
-  import { userCounterMachine } from './_components/UserCounterMachine.js';
-  import type { PageProps } from './$types';
+  import { browser } from "$app/env";
+  import { useMachine } from "@xstate/svelte";
+  import { untrack } from "svelte";
+  import type { PasskeyUser } from "#lib/authTypes.js";
+  import agentPConcept from "#lib/assets/agent-p-concept.svg";
+  import brandMark from "#lib/assets/agent-please-mark.svg";
+  import DeviceEnrollmentScreen from "./_components/DeviceEnrollmentScreen.svelte";
+  import { userCounterMachine } from "./_components/UserCounterMachine.js";
+  import type { PageProps } from "./$types";
 
   type HomePageProps = PageProps & {
     previewState?: UserCounterPreviewState | null;
@@ -28,37 +29,44 @@
     data,
     previewState = null,
     previewUser = {
-      id: 'preview-user-id',
-      name: 'user-preview-user-id',
-      displayName: 'Agent Please user'
+      id: "preview-user-id",
+      name: "user-preview-user-id",
+      displayName: "Agent Please user",
     },
     previewCounter = 42,
-    previewErrorMessage = null
+    previewErrorMessage = null,
   }: HomePageProps = $props();
 
   const { snapshot, send } = useMachine(userCounterMachine, {
     input: untrack(() => ({
       user: data.user ?? previewUser,
       counter: data.counter ?? previewCounter,
-      errorMessage: data.loadErrorMessage
-    }))
+      errorMessage: data.loadErrorMessage,
+      realtimeTicketUrl:
+        browser && previewState === null && data.authenticated
+          ? "/realtime/ticket"
+          : null,
+    })),
   });
   const currentState = $derived(previewState ?? $snapshot.value);
+  const realtimeStatus = $derived(
+    previewState === null ? $snapshot.context.realtimeStatus : "disabled",
+  );
   const currentUser = $derived(
-    previewState === null ? $snapshot.context.user : previewUser
+    previewState === null ? $snapshot.context.user : previewUser,
   );
   const currentCounter = $derived(
-    previewState === null ? $snapshot.context.counter : previewCounter
+    previewState === null ? $snapshot.context.counter : previewCounter,
   );
   const currentError = $derived(
     previewState === null
       ? $snapshot.context.errorMessage
-      : previewState === 'failed'
+      : previewState === "failed"
         ? previewErrorMessage
-        : null
+        : null,
   );
   const isBusy = $derived(
-    currentState === 'incrementing' || currentState === 'signingOut'
+    currentState === "incrementing" || currentState === "signingOut",
   );
   let showEnrollment = $state(false);
 </script>
@@ -69,28 +77,39 @@
 
 {#if data.authenticated && data.user && data.counter !== null}
   <main class="page-shell">
-    <section class="counter-card" aria-labelledby="counter-heading" aria-busy={isBusy}>
+    <section
+      class="counter-card"
+      aria-labelledby="counter-heading"
+      aria-busy={isBusy}
+    >
       <div class="brand-lockup">
         <img class="brand-mark" src={brandMark} alt="" />
         <p class="eyebrow">Agent Please</p>
       </div>
       <h1 id="counter-heading">Your counter</h1>
-      <p class="description">
-        Signed in with your passkey.
-      </p>
+      <p class="description">Signed in with your passkey.</p>
 
-      <p class="status" data-testid="user-counter-state" data-state={currentState}>
+      <p
+        class="status"
+        data-testid="user-counter-state"
+        data-state={currentState}
+        data-realtime-state={realtimeStatus}
+      >
         <span class="status-dot" aria-hidden="true"></span>
-        {#if currentState === 'incrementing'}
+        {#if currentState === "incrementing"}
           Incrementing
-        {:else if currentState === 'signingOut'}
+        {:else if currentState === "signingOut"}
           Signing out
-        {:else if currentState === 'failed'}
+        {:else if currentState === "failed"}
           Unavailable
-        {:else if currentState === 'signedOut'}
+        {:else if currentState === "signedOut"}
           Signed out
-        {:else}
+        {:else if realtimeStatus === "live" || realtimeStatus === "disabled"}
           Live
+        {:else if realtimeStatus === "retrying"}
+          Reconnecting
+        {:else}
+          Connecting
         {/if}
       </p>
 
@@ -107,24 +126,26 @@
         <p class="error-message" role="alert">{currentError}</p>
       {/if}
 
-      {#if currentState === 'signedOut'}
+      {#if currentState === "signedOut"}
         <a class="action-link" href="/login">Sign in again</a>
       {:else}
         <button
           type="button"
           data-testid="user-counter-increment"
           disabled={previewState !== null || isBusy}
-          onclick={() => send({ type: 'increment.requested' })}
+          onclick={() => send({ type: "increment.requested" })}
         >
-          {currentState === 'incrementing' ? 'Incrementing…' : 'Increment counter'}
+          {currentState === "incrementing"
+            ? "Incrementing…"
+            : "Increment counter"}
         </button>
         <button
           type="button"
           class="secondary-button"
           disabled={previewState !== null || isBusy}
-          onclick={() => send({ type: 'signout.requested' })}
+          onclick={() => send({ type: "signout.requested" })}
         >
-          {currentState === 'signingOut' ? 'Signing out…' : 'Sign out'}
+          {currentState === "signingOut" ? "Signing out…" : "Sign out"}
         </button>
         <button
           type="button"
@@ -132,7 +153,7 @@
           disabled={previewState !== null || isBusy}
           onclick={() => (showEnrollment = !showEnrollment)}
         >
-          {showEnrollment ? 'Hide device linking' : 'Add a device'}
+          {showEnrollment ? "Hide device linking" : "Add a device"}
         </button>
       {/if}
       {#if showEnrollment}
@@ -146,15 +167,21 @@
 {:else}
   <main class="page-shell">
     <section class="welcome-card" aria-labelledby="welcome-heading">
-      <img class="agent-p-hero" src={agentPConcept} width="176" height="176" alt="Agent P the panda" />
+      <img
+        class="agent-p-hero"
+        src={agentPConcept}
+        width="176"
+        height="176"
+        alt="Agent P the panda"
+      />
       <div class="brand-lockup">
         <img class="brand-mark" src={brandMark} alt="" />
         <p class="eyebrow">Agent Please</p>
       </div>
       <h1 id="welcome-heading">Your personal counter</h1>
       <p class="description">
-        Continue with a passkey to view and increment the counter stored in your own
-        Durable Object.
+        Continue with a passkey to view and increment the counter stored in your
+        own Durable Object.
       </p>
       {#if data.loadErrorMessage}
         <p class="error-message" role="alert">{data.loadErrorMessage}</p>
@@ -164,7 +191,8 @@
         <a class="secondary-link" href="/link">Link this device</a>
       </div>
       <p class="note" data-testid="sign-in-prompt">
-        No password needed. Your passkey stays on your device or in your password manager.
+        No password needed. Your passkey stays on your device or in your
+        password manager.
       </p>
     </section>
   </main>
@@ -303,12 +331,12 @@
     background: var(--accent-color);
   }
 
-  .status[data-state='failed'] .status-dot {
+  .status[data-state="failed"] .status-dot {
     background: var(--error-color);
   }
 
-  .status[data-state='incrementing'] .status-dot,
-  .status[data-state='signingOut'] .status-dot {
+  .status[data-state="incrementing"] .status-dot,
+  .status[data-state="signingOut"] .status-dot {
     animation: pulse 1s ease-in-out infinite alternate;
   }
 

@@ -33,6 +33,7 @@ public nonisolated enum UserTransition: Sendable {
     case loginSubmitted(AuthMachine.AuthenticationCredential)
     case counterRead
     case counterIncrement
+    case realtimeTicketRequested
     case sessionEnded
     case pairingStarted
     case pairingStatus(pairingID: String)
@@ -55,6 +56,7 @@ public nonisolated enum UserTransitionResult: Sendable {
     case loginCompleted(AuthMachine.User)
     case counterRead(CounterMachine.Snapshot)
     case counterIncremented(CounterMachine.Snapshot)
+    case realtimeTicket(ticket: String, userID: String, expiresAt: Double)
     case sessionEnded
     case pairingStarted(DeviceEnrollmentMachine.StartedPairing)
     case pairingStatus(DeviceEnrollmentMachine.Status)

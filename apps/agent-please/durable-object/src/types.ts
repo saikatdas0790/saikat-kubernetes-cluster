@@ -40,6 +40,22 @@ export interface CounterCommand {
   sessionId: string;
 }
 
+export interface RealtimeTicketCommand {
+  type: 'realtime.ticket';
+  commandId: string;
+  userId: string;
+  sessionId: string;
+  currentTime: number;
+}
+
+export interface RealtimeTicketConsumeCommand {
+  type: 'realtime.ticket.consume';
+  commandId: string;
+  userId: string;
+  ticket: string;
+  currentTime: number;
+}
+
 export interface SessionRevokeCommand {
   type: 'session.revoke';
   commandId: string;
@@ -110,6 +126,8 @@ export type UserCommand =
   | RegistrationCommand
   | LoginCommand
   | CounterCommand
+  | RealtimeTicketCommand
+  | RealtimeTicketConsumeCommand
   | SessionRevokeCommand
   | PairingStartCommand
   | PairingStatusCommand
@@ -155,6 +173,40 @@ export type LoginResult =
 export type CounterResult =
   | { ok: true; kind: 'counter'; user: PasskeyUser; counter: number }
   | { ok: false; error: { code: string; message: string; retryable: boolean } };
+
+export type RealtimeTicketResult =
+  | {
+      ok: true;
+      kind: 'realtimeTicket';
+      ticket: string;
+      userId: string;
+      expiresAt: number;
+    }
+  | { ok: false; error: { code: string; message: string; retryable: boolean } };
+
+export type RealtimeTicketConsumeResult =
+  | {
+      ok: true;
+      kind: 'realtimeTicketConsumed';
+      userId: string;
+      sessionId: string;
+    }
+  | { ok: false; error: { code: string; message: string; retryable: boolean } };
+
+export interface RealtimeAttachment {
+  userId: string;
+  sessionId: string;
+  connectedAt: number;
+}
+
+export type RealtimeServerMessage =
+  | { type: 'counter.snapshot'; payload: { counter: number } }
+  | { type: 'counter.updated'; payload: { counter: number } };
+
+export type RealtimeBroadcast = (message: RealtimeServerMessage) => void;
+
+export const realtimeUserHeader = 'x-agent-please-user-id';
+export const realtimeSessionHeader = 'x-agent-please-session-id';
 
 export type SessionResult =
   | { ok: true; kind: 'session'; user: PasskeyUser }
@@ -216,6 +268,8 @@ export type UserResult =
   | RegistrationResult
   | LoginResult
   | CounterResult
+  | RealtimeTicketResult
+  | RealtimeTicketConsumeResult
   | SessionResult
   | PairingStartResult
   | PairingStatusResult

@@ -17,6 +17,11 @@ import type {
   PairingStatus,
   PairingStatusCommand,
   PasskeyUser,
+  RealtimeBroadcast,
+  RealtimeTicketCommand,
+  RealtimeTicketConsumeCommand,
+  RealtimeTicketConsumeResult,
+  RealtimeTicketResult,
   RegistrationCommand,
   RegistrationResult,
   SessionResult,
@@ -43,6 +48,7 @@ type PairingRow = {
 
 const pairingLifetimeMilliseconds = 5 * 60 * 1000;
 const sessionLifetimeMilliseconds = 30 * 24 * 60 * 60 * 1000;
+const realtimeTicketLifetimeMilliseconds = 60 * 1000;
 const textEncoder = new TextEncoder();
 
 async function sha256(value: string): Promise<string> {
@@ -71,6 +77,7 @@ function pairingError(
 type UserContext = {
   storage: DurableObjectStorage;
   pairing: DurableObjectNamespace<Pairing>;
+  broadcast: RealtimeBroadcast;
   activeCommand: UserCommand | null;
   queuedCommands: UserCommand[];
   verification: VerifiedRegistration | null;
@@ -117,6 +124,16 @@ type PersistLoginInput = {
 type CounterInput = {
   storage: DurableObjectStorage;
   command: CounterCommand;
+};
+
+type RealtimeTicketInput = {
+  storage: DurableObjectStorage;
+  command: RealtimeTicketCommand;
+};
+
+type RealtimeTicketConsumeInput = {
+  storage: DurableObjectStorage;
+  command: RealtimeTicketConsumeCommand;
 };
 
 type SessionInput = {
@@ -170,9 +187,18 @@ export const userMachine = setup({
     input: {} as {
       storage: DurableObjectStorage;
       pairing: DurableObjectNamespace<Pairing>;
+      broadcast?: RealtimeBroadcast;
     }
   },
   actions: {
+    broadcastCounter: ({ context }, params: { result: UserResult }) => {
+      if (params.result.ok && params.result.kind === 'counter') {
+        context.broadcast({
+          type: 'counter.updated',
+          payload: { counter: params.result.counter }
+        });
+      }
+    },
     activateCommand: assign({
       activeCommand: ({ event }) => event as UserCommand,
       verification: () => null,
@@ -239,6 +265,14 @@ export const userMachine = setup({
               id TEXT PRIMARY KEY,
               user_id TEXT NOT NULL REFERENCES user_profile(id) ON DELETE CASCADE,
               created_at INTEGER NOT NULL,
+              expires_at INTEGER NOT NULL
+            ) STRICT
+          `);
+          sql.exec(`
+            CREATE TABLE IF NOT EXISTS realtime_tickets (
+              ticket TEXT PRIMARY KEY,
+              user_id TEXT NOT NULL REFERENCES user_profile(id) ON DELETE CASCADE,
+              session_id TEXT NOT NULL,
               expires_at INTEGER NOT NULL
             ) STRICT
           `);
@@ -595,6 +629,138 @@ export const userMachine = setup({
             displayName: userRow.display_name
           },
           counter: counterRow.value
+        };
+      })
+    ),
+    createRealtimeTicket: fromPromise<
+      RealtimeTicketResult,
+      RealtimeTicketInput
+    >(async ({ input }) =>
+      input.storage.transactionSync(() => {
+        const { sql } = input.storage;
+        const session = sql
+          .exec<{
+            user_id: string;
+            expires_at: number;
+          }>('SELECT user_id, expires_at FROM sessions WHERE id = ?', input.command.sessionId)
+          .toArray()[0];
+        if (
+          !session ||
+          session.user_id !== input.command.userId ||
+          session.expires_at <= input.command.currentTime
+        ) {
+          return {
+            ok: false,
+            error: {
+              code: 'session_invalid',
+              message: 'The session is invalid or has expired.',
+              retryable: false
+            }
+          };
+        }
+        const userRow = sql
+          .exec<{
+            id: string;
+          }>('SELECT id FROM user_profile WHERE id = ?', input.command.userId)
+          .toArray()[0];
+        if (!userRow) {
+          return {
+            ok: false,
+            error: {
+              code: 'user_not_found',
+              message: 'The user is not registered.',
+              retryable: false
+            }
+          };
+        }
+        sql.exec(
+          'DELETE FROM realtime_tickets WHERE expires_at <= ?',
+          input.command.currentTime
+        );
+        const ticket = randomSecret();
+        const expiresAt =
+          input.command.currentTime + realtimeTicketLifetimeMilliseconds;
+        sql.exec(
+          'INSERT INTO realtime_tickets (ticket, user_id, session_id, expires_at) VALUES (?, ?, ?, ?)',
+          ticket,
+          input.command.userId,
+          input.command.sessionId,
+          expiresAt
+        );
+        return {
+          ok: true,
+          kind: 'realtimeTicket',
+          ticket,
+          userId: input.command.userId,
+          expiresAt
+        };
+      })
+    ),
+    consumeRealtimeTicket: fromPromise<
+      RealtimeTicketConsumeResult,
+      RealtimeTicketConsumeInput
+    >(async ({ input }) =>
+      input.storage.transactionSync(() => {
+        const { sql } = input.storage;
+        const ticketRow = sql
+          .exec<{
+            user_id: string;
+            session_id: string;
+            expires_at: number;
+          }>(
+            'SELECT user_id, session_id, expires_at FROM realtime_tickets WHERE ticket = ?',
+            input.command.ticket
+          )
+          .toArray()[0];
+        if (!ticketRow || ticketRow.user_id !== input.command.userId) {
+          return {
+            ok: false,
+            error: {
+              code: 'realtime_ticket_invalid',
+              message: 'The realtime ticket is invalid.',
+              retryable: false
+            }
+          };
+        }
+        sql.exec(
+          'DELETE FROM realtime_tickets WHERE ticket = ?',
+          input.command.ticket
+        );
+        if (ticketRow.expires_at <= input.command.currentTime) {
+          return {
+            ok: false,
+            error: {
+              code: 'realtime_ticket_expired',
+              message: 'The realtime ticket has expired.',
+              retryable: true
+            }
+          };
+        }
+        const session = sql
+          .exec<{
+            user_id: string;
+            expires_at: number;
+          }>('SELECT user_id, expires_at FROM sessions WHERE id = ?', ticketRow.session_id)
+          .toArray()[0];
+        if (
+          !session ||
+          session.user_id !== input.command.userId ||
+          session.expires_at <= input.command.currentTime
+        ) {
+          return {
+            ok: false,
+            error: {
+              code: 'session_invalid',
+              message: 'The session is invalid or has expired.',
+              retryable: false
+            }
+          };
+        }
+        return {
+          ok: true,
+          kind: 'realtimeTicketConsumed',
+          userId: ticketRow.user_id,
+          sessionId: ticketRow.session_id
         };
       })
     ),
@@ -1066,6 +1232,7 @@ export const userMachine = setup({
   context: ({ input }) => ({
     storage: input.storage,
     pairing: input.pairing,
+    broadcast: input.broadcast ?? (() => {}),
     activeCommand: null,
     queuedCommands: [],
     verification: null,
@@ -1119,6 +1286,18 @@ export const userMachine = setup({
           guard: ({ context }) =>
             context.queuedCommands[0]?.type === 'counter.increment',
           target: 'incrementingCounter',
+          actions: 'dequeueCommand'
+        },
+        {
+          guard: ({ context }) =>
+            context.queuedCommands[0]?.type === 'realtime.ticket',
+          target: 'requestingRealtimeTicket',
+          actions: 'dequeueCommand'
+        },
+        {
+          guard: ({ context }) =>
+            context.queuedCommands[0]?.type === 'realtime.ticket.consume',
+          target: 'consumingRealtimeTicket',
           actions: 'dequeueCommand'
         },
         {
@@ -1179,6 +1358,14 @@ export const userMachine = setup({
         },
         'counter.increment': {
           target: 'incrementingCounter',
+          actions: 'activateCommand'
+        },
+        'realtime.ticket': {
+          target: 'requestingRealtimeTicket',
+          actions: 'activateCommand'
+        },
+        'realtime.ticket.consume': {
+          target: 'consumingRealtimeTicket',
           actions: 'activateCommand'
         },
         'session.revoke': {
@@ -1432,7 +1619,13 @@ export const userMachine = setup({
           {
             guard: ({ event }) => event.output.ok,
             target: 'completed',
-            actions: assign({ result: ({ event }) => event.output })
+            actions: [
+              assign({ result: ({ event }) => event.output }),
+              {
+                type: 'broadcastCounter',
+                params: ({ event }) => ({ result: event.output })
+              }
+            ]
           },
           {
             target: 'failed',
@@ -1450,6 +1643,88 @@ export const userMachine = setup({
                   event.error instanceof Error
                     ? event.error.message
                     : 'The counter could not be incremented.',
+                retryable: true
+              }
+            })
+          })
+        }
+      }
+    },
+    requestingRealtimeTicket: {
+      on: {
+        '*': { actions: 'queueCommand' }
+      },
+      invoke: {
+        src: 'createRealtimeTicket',
+        input: ({ context }) => {
+          if (context.activeCommand?.type !== 'realtime.ticket') {
+            throw new Error('A realtime ticket command is required.');
+          }
+          return { storage: context.storage, command: context.activeCommand };
+        },
+        onDone: [
+          {
+            guard: ({ event }) => event.output.ok,
+            target: 'completed',
+            actions: assign({ result: ({ event }) => event.output })
+          },
+          {
+            target: 'failed',
+            actions: assign({ result: ({ event }) => event.output })
+          }
+        ],
+        onError: {
+          target: 'failed',
+          actions: assign({
+            result: ({ event }) => ({
+              ok: false,
+              error: {
+                code: 'realtime_ticket_failed',
+                message:
+                  event.error instanceof Error
+                    ? event.error.message
+                    : 'The realtime ticket could not be created.',
+                retryable: true
+              }
+            })
+          })
+        }
+      }
+    },
+    consumingRealtimeTicket: {
+      on: {
+        '*': { actions: 'queueCommand' }
+      },
+      invoke: {
+        src: 'consumeRealtimeTicket',
+        input: ({ context }) => {
+          if (context.activeCommand?.type !== 'realtime.ticket.consume') {
+            throw new Error('A realtime ticket consume command is required.');
+          }
+          return { storage: context.storage, command: context.activeCommand };
+        },
+        onDone: [
+          {
+            guard: ({ event }) => event.output.ok,
+            target: 'completed',
+            actions: assign({ result: ({ event }) => event.output })
+          },
+          {
+            target: 'failed',
+            actions: assign({ result: ({ event }) => event.output })
+          }
+        ],
+        onError: {
+          target: 'failed',
+          actions: assign({
+            result: ({ event }) => ({
+              ok: false,
+              error: {
+                code: 'realtime_ticket_consume_failed',
+                message:
+                  event.error instanceof Error
+                    ? event.error.message
+                    : 'The realtime ticket could not be consumed.',
                 retryable: true
               }
             })

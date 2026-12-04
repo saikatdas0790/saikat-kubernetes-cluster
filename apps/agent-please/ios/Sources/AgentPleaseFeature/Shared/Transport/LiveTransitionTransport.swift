@@ -132,6 +132,13 @@ public nonisolated final class LiveTransitionTransport: TransitionTransport, @un
                     payload: .init()
                 )
             )
+        case .realtimeTicketRequested:
+            .realtime_period_ticket_period_requested(
+                Components.Schemas.RealtimeTicketRequestedRequest(
+                    _type: .realtime_period_ticket_period_requested,
+                    payload: .init()
+                )
+            )
         case .sessionEnded:
             .session_period_ended(
                 Components.Schemas.SessionEndedRequest(
@@ -225,6 +232,12 @@ public nonisolated final class LiveTransitionTransport: TransitionTransport, @un
                     user: user(from: value.payload.user),
                     counter: value.payload.counter
                 )
+            )
+        case let .realtime_period_ticket_period_issued(value):
+            .realtimeTicket(
+                ticket: value.payload.ticket,
+                userID: value.payload.userId,
+                expiresAt: value.payload.expiresAt
             )
         case .session_period_ended:
             .sessionEnded

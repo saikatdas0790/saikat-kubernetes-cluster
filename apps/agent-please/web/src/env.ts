@@ -13,5 +13,19 @@ export const variables = defineEnvVars({
       }
       return value;
     }
+  },
+  AGENT_PLEASE_REALTIME_URL: {
+    description:
+      'The public WebSocket base URL for realtime counter updates.',
+    schema: (value) => {
+      if (value === undefined || value === '') {
+        return 'ws://localhost:8787';
+      }
+      const url = new URL(value);
+      if (url.protocol !== 'wss:' && url.protocol !== 'ws:') {
+        throw new Error('AGENT_PLEASE_REALTIME_URL must be a WS or WSS URL');
+      }
+      return value;
+    }
   }
 });

@@ -42,6 +42,8 @@ Passkeys use AuthenticationServices with relying party `agentp.lease`. The app t
 
 The API contract lives at `apps/agent-please/durable-object/openapi.yaml`. The package symlinks it into the target and generates the Swift client with Swift OpenAPI Generator at build time. Do not hand-write parallel API DTOs.
 
+The contract includes `realtime.ticket.requested` for the backend's hibernatable WebSocket endpoint, and `UserTransition`/`UserTransitionResult` expose it. The native client does not open the socket yet; counter updates still use the transition API.
+
 ## Build and test
 
 From this directory:
