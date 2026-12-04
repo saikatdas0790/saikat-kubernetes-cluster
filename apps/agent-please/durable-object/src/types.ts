@@ -2,17 +2,8 @@ import type {
   AuthenticationResponseJSON,
   RegistrationResponseJSON
 } from '@simplewebauthn/server';
-import type { Pairing } from './pairingActor.js';
-import type { User } from './user.js';
 
-export interface WorkerEnvironment {
-  USER: DurableObjectNamespace<User>;
-  PAIRING: DurableObjectNamespace<Pairing>;
-  WEBAUTHN_RP_ID: string;
-  WEBAUTHN_RP_NAME: string;
-  WEBAUTHN_ORIGIN: string;
-  CHALLENGE_COOKIE_SECRET: string;
-}
+export type WorkerEnvironment = Cloudflare.Env;
 
 export interface PasskeyUser {
   id: string;
