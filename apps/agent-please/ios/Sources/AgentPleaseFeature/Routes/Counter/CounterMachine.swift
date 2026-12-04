@@ -185,6 +185,10 @@ public final class CounterMachine {
                 } catch {
                     send(.signOutFailed(errorMessage(error)))
                 }
+            case .startRealtime:
+                realtime.send(.startRequested)
+            case .stopRealtime:
+                realtime.send(.stopRequested)
             }
         }
     }

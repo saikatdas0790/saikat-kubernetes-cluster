@@ -42,7 +42,13 @@ Passkeys use AuthenticationServices with relying party `agentp.lease`. The app t
 
 The API contract lives at `apps/agent-please/durable-object/openapi.yaml`. The package symlinks it into the target and generates the Swift client with Swift OpenAPI Generator at build time. Do not hand-write parallel API DTOs.
 
-The contract includes `realtime.ticket.requested` for the backend's hibernatable WebSocket endpoint, and `UserTransition`/`UserTransitionResult` expose it. The native client does not open the socket yet; counter updates still use the transition API.
+The contract includes `realtime.ticket.requested` for the backend's hibernatable WebSocket endpoint, and `UserTransition`/`UserTransitionResult` expose it. The native client opens the socket for live counter updates; increments and reads still use the transition API.
+
+## Realtime counter
+
+`Routes/Counter/Realtime/RealtimeMachine.swift` owns the WebSocket lifecycle (`idle`, `connecting`, `live`, `retrying`, `stopped`). It requests a single-use ticket through the `realtime.ticket.requested` transition, opens `wss://api.agentp.lease/user/<uuid>/ws?ticket=...` with `URLSessionWebSocketTask`, and publishes `counter.snapshot`/`counter.updated` values to `CounterMachine`.
+
+`RealtimeConnection.swift` parses socket messages and keeps the URLSession task behind the machine's `Connection` value. `CounterMachine` starts realtime after the initial counter load, applies realtime counters to ready/failed snapshots, and stops the socket on sign-out. The UI shows Live/Connecting/Reconnecting beside the counter.
 
 ## Build and test
 

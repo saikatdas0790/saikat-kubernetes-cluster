@@ -69,6 +69,19 @@ public struct CounterScreen: View {
         }
     }
 
+    private var realtimeStatus: String? {
+        switch machine.realtime.state {
+        case .live:
+            "Live"
+        case .connecting:
+            "Connecting…"
+        case .retrying:
+            "Reconnecting…"
+        case .idle, .stopped:
+            nil
+        }
+    }
+
     private func counterContent(
         _ snapshot: CounterSnapshot,
         isBusy: Bool = false
@@ -77,6 +90,12 @@ public struct CounterScreen: View {
             Text(snapshot.user.displayName)
                 .font(.headline)
                 .foregroundStyle(BrandTheme.secondaryText)
+
+            if let realtimeStatus {
+                Text(realtimeStatus)
+                    .font(.caption)
+                    .foregroundStyle(BrandTheme.secondaryText)
+            }
 
             Text("\(snapshot.counter)")
                 .font(.system(size: 72, weight: .bold, design: .rounded))

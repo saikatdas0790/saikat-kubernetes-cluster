@@ -10,6 +10,14 @@ The home page is the authenticated user's counter. `src/routes/+page.server.ts` 
 
 `AGENT_PLEASE_AUTH_API_URL` defaults to `http://localhost:8787` for local use. Production overrides it with the in-cluster `agent-please-durable-object` Service so the UI does not hairpin through public DNS and the Gateway. The browser never calls the transition backend directly. `AGENT_PLEASE_REALTIME_URL` defaults to `ws://localhost:8787`; production sets it to `wss://api.agentp.lease`. The ticket endpoint keeps the session cookie server-side, so the browser only receives a short-lived single-use ticket in the WebSocket URL.
 
+## PWA
+
+`static/manifest.webmanifest` declares the installable app, and `src/app.html` links it plus the Apple touch icon and standalone-mode metadata. Icons are generated from `apps/agent-please/brand/logo/agent-please-mark.svg` into `static/icons/` and `static/apple-touch-icon.png`; regenerate them when the brand mark changes.
+
+`src/service-worker/index.ts` is a thin runtime adapter. `serviceWorkerMachine.ts` owns the per-event install, activate, and fetch decisions as states and guards, with cache and network effects injected as ports. It precaches build output and static assets, serves cached assets first, uses the network for navigations, and falls back to `static/offline.html` when offline. It does not cache transition, realtime, or authenticated HTML responses.
+
+The service worker has its own `tsconfig.json` extending `$app/tsconfig/service-worker`; the root `tsconfig.json` excludes `src/service-worker`. Run `npx tsc --noEmit -p src/service-worker/tsconfig.json` when changing it. Service workers are bundled only for production, so validate the PWA against `npm run build` + `node build`, not the dev server.
+
 ## State and component organization
 
 All state in JS/TS uses XState with `@xstate/svelte`, not only complex flows. Any value that changes over time belongs in a machine; components read `$snapshot` and send events. Side effects such as WebAuthn ceremonies and HTTP transition calls live inside machine actors. Do not add standalone API-client modules.
@@ -43,7 +51,7 @@ From the repository root: `mise run agent-please-web-checks`, `mise run agent-pl
 
 `agent-please-web-watch` starts the Vite dev server as the `agent-please-web-dev` daemon on port 5173. `agent-please-web-run` starts the production build as the `agent-please-web` daemon on port 8082. Manage both with `mise daemons ls`, `mise daemons logs <name>`, `mise daemons restart <name>`, and `mise daemons stop <name>`; do not launch them with ad-hoc background shell commands.
 
-`npm run test:browser` builds first through its task and runs Playwright against the local SvelteKit server. The passkey suite covers mocked transition responses and a real Chromium virtual-authenticator WebAuthn ceremony. Set `PLAYWRIGHT_BASE_URL` only when intentionally testing an existing server. Production runs `node build` with `HOST`, `PORT`, `ORIGIN`, and `AGENT_PLEASE_AUTH_API_URL`.
+`npm run test:browser` builds first through its task and runs Playwright against the local SvelteKit server. The passkey suite covers mocked transition responses and a real Chromium virtual-authenticator WebAuthn ceremony. The PWA suite verifies the manifest, icons, service worker registration, and offline fallback. Set `PLAYWRIGHT_BASE_URL` only when intentionally testing an existing server. Production runs `node build` with `HOST`, `PORT`, `ORIGIN`, and `AGENT_PLEASE_AUTH_API_URL`.
 
 `npm run test:fullstack` (or `mise run agent-please-web-fullstack-test`) runs the full-stack Playwright regression against the running `agent-please-web-dev` and `agent-please-durable-object` daemons on `localhost:5173` and `localhost:8787`. Playwright reuses them and only starts a server when its URL is not responding. The test registers with a virtual passkey, opens a second tab, increments, and asserts both tabs update over the realtime socket. Run this before every push; it is the local browser validation for user-facing changes.
 

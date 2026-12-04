@@ -39,7 +39,7 @@ public final class RealtimeMachine {
         }
     }
 
-    public nonisolated enum ConnectionEvent: Sendable {
+    public nonisolated enum ConnectionEvent: Equatable, Sendable {
         case opened
         case counterReceived(Int)
     }
@@ -146,7 +146,7 @@ public final class RealtimeMachine {
 
     private func run(_ effect: Effect) {
         switch effect {
-        case let .connect(attempt):
+        case .connect:
             retryTask?.cancel()
             connectionTask?.cancel()
             connectionTask = Task { [weak self] in

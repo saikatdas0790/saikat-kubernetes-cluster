@@ -1,5 +1,20 @@
 import Foundation
 
+func realtimeWebSocketURL(
+    baseURL: URL,
+    userID: String,
+    ticket: String
+) -> URL? {
+    var components = URLComponents(
+        url: baseURL.appending(path: "user/\(userID)/ws"),
+        resolvingAgainstBaseURL: false
+    )
+    components?.queryItems = [
+        URLQueryItem(name: "ticket", value: ticket)
+    ]
+    return components?.url
+}
+
 extension RealtimeMachine.Actors {
     @MainActor
     public static func live(
@@ -18,14 +33,13 @@ extension RealtimeMachine.Actors {
                 else {
                     throw unexpectedResult("realtime ticket", result)
                 }
-                var components = URLComponents(
-                    url: baseURL.appending(path: "user/\(userID)/ws"),
-                    resolvingAgainstBaseURL: false
-                )
-                components?.queryItems = [
-                    URLQueryItem(name: "ticket", value: ticket)
-                ]
-                guard let url = components?.url else {
+                guard
+                    let url = realtimeWebSocketURL(
+                        baseURL: baseURL,
+                        userID: userID,
+                        ticket: ticket
+                    )
+                else {
                     throw AgentPleaseAPIError(
                         statusCode: nil,
                         body: nil,

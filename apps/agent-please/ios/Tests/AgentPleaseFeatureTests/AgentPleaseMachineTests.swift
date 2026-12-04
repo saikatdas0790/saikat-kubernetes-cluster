@@ -295,6 +295,34 @@ struct CounterMachineTests {
             on: .signOutCompleted
         )
         #expect(signedOut.state == .signedOut)
+        #expect(signedOut.effect == .stopRealtime)
+    }
+
+    @Test func counterLoadedStartsRealtime() {
+        let transition = CounterMachine.transition(
+            from: .loading,
+            on: .counterLoaded(snapshot)
+        )
+
+        #expect(transition.state == .ready(snapshot))
+        #expect(transition.effect == .startRealtime)
+    }
+
+    @Test func realtimeCounterUpdatesTheReadySnapshot() {
+        let transition = CounterMachine.transition(
+            from: .ready(snapshot),
+            on: .realtimeCounterReceived(43)
+        )
+
+        #expect(
+            transition.state == .ready(
+                CounterMachine.Snapshot(
+                    user: snapshot.user,
+                    counter: 43
+                )
+            )
+        )
+        #expect(transition.effect == nil)
     }
 }
 
