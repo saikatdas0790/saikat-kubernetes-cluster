@@ -79,7 +79,7 @@ spec:
       name: rustfs-local
       dataStorageSize: 4Ti
     podAnnotations:
-      rustfs.saikat.dev/config-revision: expand-pool2-1
+      rustfs.saikat.dev/config-revision: expand-pool2-2
     podSecurityContext:
       fsGroup: 10001
       fsGroupChangePolicy: OnRootMismatch

@@ -95,7 +95,7 @@ spec:
     # ! Avoid recursively chowning millions of files on every pod restart.
     # * https://kubernetes.io/docs/tasks/configure-pod-container/security-context/#configure-volume-permission-and-ownership-change-policy-for-pods
     podAnnotations:
-      rustfs.saikat.dev/config-revision: expand-pool2-1
+      rustfs.saikat.dev/config-revision: expand-pool2-2
     podSecurityContext:
       fsGroup: 10001
       fsGroupChangePolicy: OnRootMismatch
