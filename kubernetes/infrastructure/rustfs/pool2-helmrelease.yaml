@@ -4,7 +4,7 @@ metadata:
   name: rustfs-pool2
   namespace: rustfs
 spec:
-  suspend: true
+  suspend: false
   interval: 30m
   timeout: 10m
   chart:
