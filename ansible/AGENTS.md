@@ -201,6 +201,9 @@ Use `reboot-updated-node.yml -e target_host=<node>` to activate OS updates alrea
 installed on a stacked control plane. It reboots only when required, never runs
 APT or resets kubeadm, and checks etcd, Kubernetes, RustFS and Longhorn before
 and after the reboot. Finish verification before targeting another node.
+Use `prepare-rustfs-disks.yml -e target_host=<node>` to format and mount newly
+attached disks already declared in `rustfs_data_disks`, one node at a time. It
+never removes or replaces a disk. Run it before declaring PVs for a new pool.
 On Azure, use a guest reboot, not Stop (deallocate) or Redeploy, to keep the VM
 allocated. See [Azure VM power states](https://learn.microsoft.com/en-us/azure/virtual-machines/states-billing)
 and [Update Manager reboot settings](https://learn.microsoft.com/en-us/azure/update-manager/manage-vms-programmatically).
