@@ -18,7 +18,7 @@ export interface RegistrationCommand {
   userName: string;
   displayName: string;
   challenge: string;
-  expectedOrigin: string;
+  expectedOrigin: string | string[];
   expectedRpId: string;
   credential: RegistrationResponseJSON;
 }
@@ -28,7 +28,7 @@ export interface LoginCommand {
   commandId: string;
   userId: string;
   challenge: string;
-  expectedOrigin: string;
+  expectedOrigin: string | string[];
   expectedRpId: string;
   credential: AuthenticationResponseJSON;
 }
@@ -116,7 +116,7 @@ export interface PairingCompleteCommand {
   claimId: string;
   claimSecret: string;
   challenge: string;
-  expectedOrigin: string;
+  expectedOrigin: string | string[];
   expectedRpId: string;
   credential: RegistrationResponseJSON;
   currentTime: number;

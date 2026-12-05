@@ -1,0 +1,8 @@
+<resources>
+    <style name="Theme.AgentPlease" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/brand_accent</item>
+        <item name="colorOnPrimary">@color/brand_accent_text</item>
+        <item name="android:colorBackground">@color/brand_page_background</item>
+        <item name="android:fontFamily">sans</item>
+    </style>
+</resources>

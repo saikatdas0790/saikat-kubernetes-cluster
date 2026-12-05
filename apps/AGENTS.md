@@ -9,10 +9,11 @@ Application code lives in `apps/<application>/` or a product umbrella such as `a
 | [`agent-please/durable-object`](agent-please/durable-object/) | `api.agentp.lease` |
 | [`agent-please/web`](agent-please/web/) | `agentp.lease` |
 | [`agent-please/ios`](agent-please/ios/) | Native iOS shell |
+| [`agent-please/android`](agent-please/android/) | Native Android shell |
 | [`agent-please/brand`](agent-please/brand/) | Shared brand and design assets |
 | `my-website` | `saikat.dev` |
 
-The website and Agent Please web use SvelteKit, TypeScript, and XState. The Agent Please Durable Object backend uses workerd, Durable Objects, and XState. All stateful JS/TS logic uses XState with the official framework binding, not hand-rolled state machines. Dependency manifests and lockfiles live with each application. Tools, tasks, local configuration, secrets, and daemons remain centralized at the repository root; follow the root onboarding conventions rather than adding per-application tooling configuration.
+The website and Agent Please web use SvelteKit, TypeScript, and XState. The Agent Please Durable Object backend uses workerd, Durable Objects, and XState. All stateful JS/TS logic uses XState with the official framework binding, not hand-rolled state machines. Agent Please Android uses Kotlin and Jetpack Compose with the same explicit state-machine model, composed at the call site. Dependency manifests and lockfiles live with each application. Tools, tasks, local configuration, secrets, and daemons remain centralized at the repository root; follow the root onboarding conventions rather than adding per-application tooling configuration.
 
 ## External Ownership
 

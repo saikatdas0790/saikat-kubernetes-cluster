@@ -34,6 +34,7 @@
   "vars": {
     "WEBAUTHN_RP_ID": "localhost",
     "WEBAUTHN_RP_NAME": "Agent Please",
-    "WEBAUTHN_ORIGIN": "http://localhost:8787"
+    "WEBAUTHN_ORIGIN": "http://localhost:8787",
+    "WEBAUTHN_ANDROID_ORIGINS": ""
   }
 }

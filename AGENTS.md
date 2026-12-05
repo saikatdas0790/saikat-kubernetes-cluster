@@ -90,6 +90,14 @@ Never use terminal commands (`sed`, `awk`, `echo >`, `cat >`, `tee`, `tr`, `perl
 ### Default-First Configuration (Hard Preference)
 Use maintainer defaults. Omit settings that merely restate them. Override a default only when it fails a concrete requirement and upstream documentation prescribes the change. Record the failure or unmet requirement and the upstream rationale beside the override. Explicit security and privacy requirements, such as binding a private service to loopback, must still be enforced.
 
+### Native Platform Preferences (Hard Preference)
+For native apps, choose technology in this order: the platform's native language, native framework and APIs, first-party libraries, then popular, modern, actively maintained ecosystem libraries. Prefer that order over cross-platform abstraction or a library that is merely familiar. Examples: Kotlin and Swift for app code; Jetpack Compose and SwiftUI for UI; Android Credential Manager and AuthenticationServices for passkeys; CameraX/ML Kit and AVFoundation for camera and QR work. A cross-platform library is justified only when the platform-native option cannot meet a concrete requirement.
+
+### Platform-Native UI (Hard Preference)
+Use native controls and platform behavior as much as possible. Do not build heavy custom UI just to make every platform look identical. When in doubt, choose the modern platform-native control: it brings accessibility, input handling, localization, dark mode, and OS conventions with it. As Rich Harris puts it, "use the platform."
+
+Brand tokens, shared state machines, and feature parity do not require pixel-identical widgets. Apply the shared palette and typography to native controls; keep custom drawing for brand artwork and for capabilities the platform genuinely lacks. Do not replace a native button, text field, navigation stack, sheet, camera preview, or progress indicator with a bespoke lookalike.
+
 ### Docs-First for Tooling (Hard Rule)
 When using a tool or library for the first time (or encountering a non-trivial configuration question), **always check the official documentation first** before trial-and-error. Find the canonical/prescribed way to do it, implement that, and record it in AGENTS.md under the relevant tooling section. Never guess at API shapes, configuration fields, or patterns — fetch the docs, read the prescribed approach, and follow it exactly. This prevents hours of wasted iteration on wrong assumptions.
 
@@ -102,12 +110,13 @@ Select the latest stable release compatible with the cluster. When a deployment 
 
 ### Dependency Update Discovery
 
-Renovate manages version updates for application dependencies, Dockerfiles, GitHub
-Actions, mise tools, Ansible dependencies, and the infrastructure releases and
-images below. Keep GitHub vulnerability alerts enabled independently of version updates.
-Dependabot also opens daily PRs for npm, Python, GitHub Actions, and Dockerfile
-updates for visibility. Only Renovate auto-merges its own PRs; do not enable
-auto-merge for Dependabot PRs.
+Renovate manages version updates for application dependencies (npm, Gradle/Android,
+SwiftPM/iOS), Dockerfiles, GitHub Actions, mise tools, Ansible dependencies, and the
+infrastructure releases and images below. Keep GitHub vulnerability alerts enabled
+independently of version updates.
+Dependabot also opens daily PRs for npm, Python, GitHub Actions, Dockerfile,
+Gradle/Android, and SwiftPM/iOS updates for visibility. Only Renovate auto-merges
+its own PRs; do not enable auto-merge for Dependabot PRs.
 
 [Renovate-managed auto-merge](https://docs.renovatebot.com/key-concepts/automerge/)
 squash-merges updates after reported CI checks pass and refreshes branches behind
@@ -238,6 +247,15 @@ When the operator makes manual changes in parallel with agent work (dependency b
 
 **Colocate logic beside its caller (Hard Rule).** Business/data logic lives in the same folder as the UI (or other code) that calls it — feature-local by default, not in a parallel "core/common/utils" tree. Only when MULTIPLE features consume the same logic should it graduate to a shared location (and ask before creating that shared module). Do not pre-create shared/core modules "for later" — dead code ahead of its first consumer is speculative structure.
 
+### Call-Site Composition (Hard Preference)
+Compose state machines and their actors at the call site that uses them — for UI, the composable/view/render function itself. All invocations and initialization belong at that call site. Do not create ViewModels, presenters, controllers, service locators, DI containers, or wrapper classes whose only job is to hold a machine or initialize its dependencies.
+
+Pass platform capabilities (`Activity`, `Context`, `URLSession`, `HttpClient`, clock, randomness) directly into the machine's actors at the composition site. Use the platform's native retention at the call site when state must survive a configuration change (for example `rememberSaveable`/`retain` in Compose); do not introduce a state-holder class for that purpose. For non-UI lifecycles, compose the machine at its nearest caller.
+
+This keeps the machine, its actors, and its caller readable in one place. A factory function that returns the machine's actor set is acceptable when it is called directly from the composition site; an object that owns the machine and hides its construction is not.
+
+**MVVM is not our pattern.** Do not add `ViewModel`, presenter, controller, or observable state-holder classes between the machine and the UI. The UI reads `machine.state` directly and changes it only by sending typed events to that machine. A machine reference, not a wrapper, is the state-holder abstraction.
+
 ### UI File Organisation: Suffixes, Previews, Atomic Components (Hard Rule)
 **Applies to every UI we write, in every stack**, including Svelte (`apps/my-website`) and any future UI. Platform-specific spelling belongs in the app's own AGENTS.md; the shape is the same everywhere:
 
@@ -261,6 +279,11 @@ When the operator makes manual changes in parallel with agent work (dependency b
    Atomic design is technology-agnostic (Frost applies it to native Instagram, not CSS) — the taxonomy is for placement and naming, not for a particular framework.
 
 **Brand assets are shared across platforms.** Cross-platform identity, design tokens, Agent P source artwork, motion contracts, and generation prompts live in `apps/agent-please/brand/`; read its `AGENTS.md` before changing product UI. Web and native apps consume those tokens and assets rather than inventing per-app palettes, mascots, or motion languages.
+
+### Cross-Client Feature Parity (Hard Rule)
+Whenever a feature is added or existing UI changes in one client, update every other client that already has that feature in the same change. Check the web, iOS, and Android apps before declaring the work done; a backend or API change that alters client-visible behavior includes the corresponding client updates, tests, and documentation. A client that does not implement the feature is not required to gain it, but a client that does must not be left with stale behavior.
+
+Treat this as part of the definition of done, not a follow-up. If a client cannot be updated in the same change, stop and agree the sequencing with the operator rather than silently shipping divergence.
 
 ### Zero Warnings in Maintained Code (Hard Rule)
 Code we maintain compiles and lints with **zero warnings** — not "acceptable" warnings, zero. A warning is a fix-item, never background noise: it either gets fixed in the same change that introduced it, or the change isn't done. This covers compiler warnings, linter violations, and generator/tool warnings emitted while processing our inputs. Warnings originating in an upstream dependency's OUTPUT (e.g. swift-openapi-generator warnings caused by anyOf-null schemas in a service's OpenAPI spec) are fixed by a PR to the upstream repo — the same contract-improvement flow as spec defects — never ignored. The bar: `mise run <app>-checks` (or the equivalent suite) ends clean, including the toolchain's warning output.
@@ -287,7 +310,17 @@ When `#[cfg]` feature gates cause a variable/function/import to be unused in som
 **Surface upstream API errors verbatim — never bury them in generic custom messages (Hard Rule).** In ALL API-consumer code (Swift data sources, Rust service clients, reducers calling external services, CLI wrappers), error paths must carry the upstream status code AND response body through to the user-facing error — the API's own words ("Name 'X' is already taken", FastAPI's `detail` array, the provider's error JSON) are the message. Never replace them with invented generic text like "unexpected response (spec drift)" or "something went wrong": it misclassifies real server failures as contract bugs and sends diagnosis to the wrong layer (observed: a live HTTP 500 from LLM generation was reported as "spec drift" — the iOS `undocumented()` mapping discarded the status and body the generated client already carried). Rules: (1) error types propagate `statusCode` + `body`, (2) response bodies are surfaced verbatim (cap buffering, e.g. 1 MB), (3) custom text is a FALLBACK only when the upstream body is unreadable, and it must include the status code, (4) `LocalizedError`/display mappings prefer the upstream body first.
 
 ### Finite State Machines for Stateful Logic (Hard Rule)
-**Model anything stateful as a finite state machine — in any language, not just UI.** The trigger is not "is this a screen?" but **"does this hold more than one meaningful mode?"** If a type has a lifecycle with transitions, a phase/step/stage, a status that moves through stages, or two or more fields that must agree, it is a state machine — model it as one. Applies to Swift, Rust, TypeScript, Python, Ansible/ops code — everything.
+**Model anything stateful as a finite state machine — in any language, not just UI.** The trigger is not "is this a screen?" but **"does this hold more than one meaningful mode?"** If a type has a lifecycle with transitions, a phase/step/stage, a status that moves through stages, or two or more fields that must agree, it is a state machine — model it as one. Applies to Swift, Rust, Kotlin, TypeScript, Python, Ansible/ops code — everything.
+
+**No function spread (Hard Rule).** State is declarative and discrete; all accompanying logic lives in the state machine's transition or its effects, never scattered across helper functions, methods, or utility modules. This applies in every language and to both pure/transactional logic and side effects:
+- **State** is a closed set of typed states/events with payloads in the variants. Invalid combinations are unrepresentable.
+- **Transitions** are pure `switch`/`match`/`when` functions from `(state, event)` to the next state and effects. Inline decision logic into the transition cases rather than delegating to private helpers; a large, readable transition table is preferable to many small functions that must be chased during review.
+- **Effects** are the only place side effects happen. The machine executes effects through injected actors (Swift `Actors`, Kotlin `Actors`, XState `setup({ actors })`). Actors are thin I/O wrappers that call the platform and send result events back; they do not decide state.
+- **Pure transformations** belong inline at the call site, in the transition, or in value types used by it. Do not create function grab-bags (`Utils`, `Helpers`, `Mappers`) or one-line wrappers that merely rename an expression. If a computation is reused, model it as a value type with a computed property or keep it in the owning machine.
+- **No helper functions by default.** Do not write `private fun statusText(...)`, `errorMessage(...)`, `buildRequest(...)`, or similar mapping/formatting helpers. Inline the `when` expression or calculation at the call site, even when it is repeated. This applies to UI text mapping as much as to business logic. Composable decomposition is allowed only for UI structure, not for state/decision logic.
+- **Review criterion:** "Is this state, a transition, or an effect?" If it is none of those, it should not exist. Small helpers add up: ten trivial functions are harder to review than one explicit transition table.
+
+This is stricter than ordinary "extract a helper" advice. Do not add a helper just because a function is long; split the state/event model instead, or keep the transition cases explicit. Apply it to new code and refactor touched code that violates it.
 
 In scope (non-exhaustive):
 - **UI/screen lifecycle** — a sheet, form, wizard, or flow (which screen/step/phase are we in).

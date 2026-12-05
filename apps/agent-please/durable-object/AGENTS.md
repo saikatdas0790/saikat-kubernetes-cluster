@@ -2,6 +2,14 @@
 
 Backend for Agent Please. A stateless Worker routes transitions to per-user Durable Objects. The production deployment is declared in `kubernetes/apps/agent-please-durable-object/` and exposed at `api.agentp.lease`.
 
+`WEBAUTHN_ANDROID_ORIGINS` is a comma-separated list of Android WebAuthn
+origins (`android:apk-key-hash:<sha256>`). `webAuthnOrigins` combines it with
+`WEBAUTHN_ORIGIN` for every registration/login `expectedOrigin` check; the web
+origin remains the first entry so cookie security and realtime origin checks are
+unchanged. Production configures it in the SOPS-encrypted `wrangler.json`; the
+web app's `/.well-known/assetlinks.json` must carry the matching signing
+certificate fingerprint.
+
 `openapi.yaml` is the hand-maintained contract for native clients. Cloudflare Workers and Durable Objects have no native OpenAPI generation; the official Chanfana library only covers Hono/itty-router endpoints, not Durable Object RPC. Revisit generation if native support or a suitable router migration lands.
 
 ## Generated binding types

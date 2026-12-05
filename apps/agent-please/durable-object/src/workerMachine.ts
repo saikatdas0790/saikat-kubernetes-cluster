@@ -250,6 +250,17 @@ function cookieIsSecure(environment: WorkerEnvironment): boolean {
   return new URL(environment.WEBAUTHN_ORIGIN).protocol === 'https:';
 }
 
+export function webAuthnOrigins(environment: {
+  WEBAUTHN_ORIGIN: string;
+  WEBAUTHN_ANDROID_ORIGINS?: string;
+}): string[] {
+  const androidOrigins = (environment.WEBAUTHN_ANDROID_ORIGINS ?? '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter((origin) => origin.length > 0);
+  return [environment.WEBAUTHN_ORIGIN, ...androidOrigins];
+}
+
 export const workerMachine = setup({
   types: {
     context: {} as WorkerContext,
@@ -658,7 +669,7 @@ export const workerMachine = setup({
           userName: input.challenge.userName,
           displayName: input.challenge.displayName,
           challenge: input.challenge.challenge,
-          expectedOrigin: input.environment.WEBAUTHN_ORIGIN,
+          expectedOrigin: webAuthnOrigins(input.environment),
           expectedRpId: input.environment.WEBAUTHN_RP_ID,
           credential: input.credential
         });
@@ -677,7 +688,7 @@ export const workerMachine = setup({
         claimId: input.challenge.claimId,
         claimSecret: input.claimSecret,
         challenge: input.challenge.challenge,
-        expectedOrigin: input.environment.WEBAUTHN_ORIGIN,
+        expectedOrigin: webAuthnOrigins(input.environment),
         expectedRpId: input.environment.WEBAUTHN_RP_ID,
         credential: input.credential,
         currentTime: input.currentTime
@@ -698,7 +709,7 @@ export const workerMachine = setup({
         commandId: `login:${input.challenge.ceremonyId}`,
         userId: input.userId,
         challenge: input.challenge.challenge,
-        expectedOrigin: input.environment.WEBAUTHN_ORIGIN,
+        expectedOrigin: webAuthnOrigins(input.environment),
         expectedRpId: input.environment.WEBAUTHN_RP_ID,
         credential: input.credential
       });

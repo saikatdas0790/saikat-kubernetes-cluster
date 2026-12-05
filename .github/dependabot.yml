@@ -26,3 +26,15 @@ updates:
       - "/apps/my-website"
     schedule:
       interval: "daily"
+
+  - package-ecosystem: "gradle"
+    directories:
+      - "/apps/agent-please/android"
+    schedule:
+      interval: "daily"
+
+  - package-ecosystem: "swift"
+    directories:
+      - "/apps/agent-please/ios"
+    schedule:
+      interval: "daily"

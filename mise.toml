@@ -16,6 +16,7 @@ gh = "latest"
 # ! The vfox gcloud backend imports an unavailable Lua python module before installation.
 "asdf:mise-plugins/mise-gcloud" = { version = "latest", depends = ["python"] }
 helm = "latest"
+java = "25"
 kubectl = "latest"
 node = "latest"
 pitchfork = "latest"
@@ -79,6 +80,7 @@ age = "YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IHNzaC1lZDI1NTE5IG5QMTlMdyAxYkF3d3BNZjZtQ
 
 [task_config]
 includes = [
+  "mise/tasks/agent-please-android.toml",
   "mise/tasks/agent-please-durable-object.toml",
   "mise/tasks/agent-please-ios.toml",
   "mise/tasks/agent-please-web.toml",

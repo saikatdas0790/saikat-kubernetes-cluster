@@ -8,9 +8,37 @@ import { createActor, fromPromise, waitFor } from 'xstate';
 import { describe, expect, test, vi } from 'vitest';
 import type { User } from './routes/user/user.js';
 import type { RealtimeServerMessage, UserResult } from './lib/types.js';
-import { workerMachine, type VerifyRegistrationInput } from './workerMachine.js';
+import {
+  webAuthnOrigins,
+  workerMachine,
+  type VerifyRegistrationInput
+} from './workerMachine.js';
 
 const transitionBaseUrl = 'https://agentp.lease/user';
+
+test('Android WebAuthn origins extend the configured web origin', () => {
+  const environment = {
+    WEBAUTHN_ORIGIN: 'https://agentp.lease',
+    WEBAUTHN_ANDROID_ORIGINS:
+      'android:apk-key-hash:first, android:apk-key-hash:second'
+  };
+
+  expect(webAuthnOrigins(environment)).toEqual([
+    'https://agentp.lease',
+    'android:apk-key-hash:first',
+    'android:apk-key-hash:second'
+  ]);
+});
+
+test('Android WebAuthn origins default to the web origin only', () => {
+  const environment = {
+    WEBAUTHN_ORIGIN: 'https://agentp.lease'
+  };
+
+  expect(webAuthnOrigins(environment)).toEqual([
+    'https://agentp.lease'
+  ]);
+});
 
 const credential: RegistrationResponseJSON = {
   id: 'credential-id',

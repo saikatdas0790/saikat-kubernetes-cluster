@@ -1,0 +1,110 @@
+# Agent Please Android
+
+Native Android shell for Agent Please. Kotlin, Jetpack Compose, Material 3, and
+state machines mirroring the web/iOS architecture. The application ID is
+`com.atmzaiinformationtechnologyltd.agentplease`.
+
+## Source layout
+
+Mirror the web route hierarchy and iOS feature folders:
+
+- `MainActivity.kt` — activity entry point, deep links, and composition root.
+- `app/AgentPleaseRootScreen.kt` — root navigation and machine composition.
+- `routes/auth/` — auth machine, actors, passkey ceremonies, QR scanner.
+- `routes/counter/` — counter machine and screen.
+- `routes/counter/DeviceEnrollment/` — pairing machine, QR rendering, screen.
+- `routes/counter/Realtime/` — realtime machine and WebSocket adapter.
+- `shared/transport/` — generated OpenAPI bindings and the transition transport.
+- `shared/theme/` — brand-token Material color schemes.
+- `components/atoms|organisms/` — reusable native controls, promoted only after
+  a second consumer exists. Route-specific UI stays in its route folder.
+
+## State machines
+
+Every lifecycle uses the same explicit XState model as the web and iOS apps:
+nested `State`, `Event`, `Effect`, `Transition`, and `Actors` types; a pure
+`transition(from:on:)`; and a single `send(event)` entry point. State-specific
+payloads live in the state variants. The machine executes effects through its
+`Actors`, which are thin I/O wrappers only.
+
+Do not add helper functions for state, mapping, or formatting logic. Inline
+`when` expressions and calculations at the call site; decisions belong in
+transition cases, and side effects belong in the machine's effect loop. Pure
+data conversions may be value-type methods. Composable decomposition is allowed
+only for UI structure.
+
+Compose machines at the call site, in the composable that uses them. There are
+no ViewModels, DI containers, or service locators. Pass `Context`, `Activity`,
+and other platform capabilities directly into the actor factory at the
+composition site. `remember` scopes the machine to the composition; `LaunchedEffect`
+sends the initial event.
+
+## API bindings
+
+`app/openapi.yaml` symlinks the backend's contract. The OpenAPI Generator Gradle
+plugin generates the full Kotlin client into `app/build/generated/openapi` at
+build time; never hand-write parallel DTOs. The generated client uses Retrofit,
+OkHttp, and Gson because the generator's kotlinx.serialization output cannot
+compile its `@Contextual Any` empty-payload fields. App-owned models still use
+kotlinx.serialization.
+
+`TransitionTransportMachine` owns request construction, generated oneOf
+mapping, and upstream error mapping as an `Idle → Sending → Succeeded/Failed`
+machine. Callers invoke its `perform` entry points directly; the OkHttp actor is
+built in `AgentPleaseRootRoute` and passed to the feature machines. There is no
+transport wrapper or service locator.
+
+`SessionCookieJar` is a `CookieJarMachine` with `Restoring`/`Ready` states and
+persistence/delivery effects; the OkHttp `CookieJar` is only its adapter. Sessions persist in private
+`SharedPreferences`.
+
+## Passkeys and device linking
+
+Credential Manager handles registration and authentication with relying party
+`agentp.lease`. `AuthMachine` owns every ceremony state; the actor factory in
+`AuthMachineLiveActors.kt` performs the platform calls. Android produces
+`android:apk-key-hash:<sha256>` WebAuthn origins, so the Worker must include
+those origins in `WEBAUTHN_ANDROID_ORIGINS` (comma-separated).
+
+The web app serves `/.well-known/assetlinks.json` with this app's package name
+and signing-certificate fingerprints for both app links and passkeys. The
+current entry is the local debug keystore. Before release, add the Play App
+Signing certificate fingerprint to that route and to the production
+`WEBAUTHN_ANDROID_ORIGINS` value; otherwise release passkeys will not verify.
+
+`MainActivity` handles `https://agentp.lease/link` app links and forwards the
+URL to `AuthMachine` as a `LinkRequested` event. Pairing codes normalize to the
+same word-code form as web/iOS.
+
+## UI
+
+Use native Material 3 controls and platform behavior; do not build custom
+lookalikes for uniformity. Brand tokens come from
+`apps/agent-please/brand/tokens/agent-please.tokens.json`, and Agent P artwork is
+exported from `apps/agent-please/brand/agent-p/agent-p-concept.svg` into
+`app/src/main/res/drawable-nodpi/`.
+
+Every screen and component file includes `@Preview` coverage using explicit
+machine states and offline fixtures. Camera/permission lifecycle belongs to
+`QrCodeScannerMachine`; the Compose component only supplies the native preview
+surface and permission launcher.
+
+## Build and test
+
+Java 25 is declared in the root `mise.toml`. The Android SDK is discovered from
+`ANDROID_HOME`, `~/Library/Android/sdk` (macOS), or `~/Android/Sdk` (Linux).
+
+From this directory:
+
+- `./gradlew :app:assembleDebug`
+- `./gradlew :app:testDebugUnitTest`
+
+From the repository root:
+
+- `mise run agent-please-android-build`
+- `mise run agent-please-android-test`
+- `mise run agent-please-android-checks`
+
+Unit tests cover every meaningful machine transition and the generated
+transport's request/response mapping. The debug APK is
+`app/build/outputs/apk/debug/app-debug.apk`.
