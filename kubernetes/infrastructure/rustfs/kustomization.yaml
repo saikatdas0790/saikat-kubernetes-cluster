@@ -4,6 +4,7 @@ resources:
   - namespace.yaml
   - storage.yaml
   - helmrelease.yaml
+  - expansion-helmrelease.yaml
   - credentials.sops.yaml
   - sse-s3-master-key.sops.yaml
   - atmz-internal-apps-google-oauth.sops.yaml
