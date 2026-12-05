@@ -93,6 +93,8 @@ Use maintainer defaults. Omit settings that merely restate them. Override a defa
 ### Docs-First for Tooling (Hard Rule)
 When using a tool or library for the first time (or encountering a non-trivial configuration question), **always check the official documentation first** before trial-and-error. Find the canonical/prescribed way to do it, implement that, and record it in AGENTS.md under the relevant tooling section. Never guess at API shapes, configuration fields, or patterns — fetch the docs, read the prescribed approach, and follow it exactly. This prevents hours of wasted iteration on wrong assumptions.
 
+**When stuck, stop and read the official documentation before trying arbitrary fixes.** Use it to form an informed hypothesis about the failure and the supported recovery path. Do not randomly patch, toggle settings, or change several variables at once. If the docs do not cover the situation, inspect the upstream implementation and record the evidence before proceeding.
+
 **Binary search debugging for procedural code:** When stuck after a couple of failed iterations on Dockerfiles, scripts, or any multi-step procedural code, comment out everything except the first essential step. Verify it works (locally + in-cluster). Then uncomment one line/step at a time, verifying each works before proceeding to the next. This isolates the exact failing step without rewriting from scratch.
 
 ### Component Versioning
