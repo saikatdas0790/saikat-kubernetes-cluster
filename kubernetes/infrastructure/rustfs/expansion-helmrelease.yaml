@@ -1,0 +1,112 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: rustfs-pool1
+  namespace: rustfs
+spec:
+  suspend: true
+  interval: 30m
+  timeout: 10m
+  chart:
+    spec:
+      chart: rustfs
+      version: "1.0.7"
+      sourceRef:
+        kind: HelmRepository
+        name: rustfs
+        namespace: rustfs
+  values:
+    fullnameOverride: rustfs-pool1
+    replicaCount: 5
+    drivesPerNode: 1
+    image:
+      rustfs:
+        repository: rustfs/rustfs
+        tag: "1.0.7"
+    ingress:
+      enabled: false
+    secret:
+      existingSecret: rustfs-credentials
+    localEndpointHost:
+      autoInject: true
+    extraEnv:
+      - name: RUSTFS_CHART_POD_NAME
+        valueFrom:
+          fieldRef:
+            fieldPath: metadata.name
+      - name: RUSTFS_LOCAL_ENDPOINT_HOST
+        value: "$(RUSTFS_CHART_POD_NAME).rustfs-pool1-headless.rustfs.svc.cluster.local"
+      - name: RUSTFS_SSE_S3_MASTER_KEY
+        valueFrom:
+          secretKeyRef:
+            name: rustfs-sse-s3-master-key
+            key: RUSTFS_SSE_S3_MASTER_KEY
+      - name: RUSTFS_BROWSER_REDIRECT_URL
+        value: https://rust-fs.saikat.dev
+      - name: RUSTFS_CONSOLE_OIDC_SESSION_DURATION
+        value: "604800"
+      - name: RUSTFS_IDENTITY_OPENID_CONFIG_URL_google
+        value: https://accounts.google.com/.well-known/openid-configuration
+      - name: RUSTFS_IDENTITY_OPENID_CLIENT_ID_google
+        valueFrom:
+          secretKeyRef:
+            name: atmz-internal-apps-google-oauth
+            key: client-id
+      - name: RUSTFS_IDENTITY_OPENID_CLIENT_SECRET_google
+        valueFrom:
+          secretKeyRef:
+            name: atmz-internal-apps-google-oauth
+            key: client-secret
+      - name: RUSTFS_IDENTITY_OPENID_REDIRECT_URI_google
+        value: https://rust-fs.saikat.dev/rustfs/admin/v3/oidc/callback/google
+      - name: RUSTFS_IDENTITY_OPENID_REDIRECT_URI_DYNAMIC_google
+        value: "off"
+      - name: RUSTFS_IDENTITY_OPENID_DISPLAY_NAME_google
+        value: Google
+      - name: RUSTFS_IDENTITY_OPENID_ROLE_POLICY_google
+        value: google-saikat-administrator
+    config:
+      rustfs:
+        obs_log_directory: ""
+        obs_environment: production
+        volumes: "http://rustfs-{0...2}.rustfs-headless.rustfs.svc.cluster.local:9000/data http://rustfs-pool1-{0...4}.rustfs-pool1-headless.rustfs.svc.cluster.local:9000/data"
+    storageclass:
+      name: rustfs-local
+      dataStorageSize: 4Ti
+    podSecurityContext:
+      fsGroup: 10001
+      fsGroupChangePolicy: OnRootMismatch
+      runAsUser: 10001
+      runAsGroup: 10001
+    affinity:
+      nodeAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          nodeSelectorTerms:
+            - matchExpressions:
+                - key: kubernetes.io/hostname
+                  operator: In
+                  values:
+                    - saikat-azure-central-india-1
+                    - saikat-azure-central-india-2
+                    - saikat-azure-central-india-3
+                    - saikat-azure-central-india-4
+                    - saikat-azure-central-india-5
+    pdb:
+      create: true
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              group: apps
+              version: v1
+              kind: StatefulSet
+              name: rustfs-pool1
+            patch: |
+              apiVersion: apps/v1
+              kind: StatefulSet
+              metadata:
+                name: rustfs-pool1
+              spec:
+                persistentVolumeClaimRetentionPolicy:
+                  whenDeleted: Delete
+                  whenScaled: Retain

@@ -59,6 +59,16 @@ Bucket defaults do not encrypt historical objects. Migrate each workload separat
    `AES256` response on destination objects, and perform isolated restore/query
    tests. For PostgreSQL, include a restore through archived WAL. Do not assume
    encrypted ETags are plaintext checksums.
+
+   ## Pool expansion
+
+   The chart's `pools.list` is append-only: removing pool 0 would reindex pool 1 and
+   rename its StatefulSet/PVCs. Keep each additional pool in its own HelmRelease
+   so it has an independent lifecycle; `rustfs-pool1` shares the credentials and
+   SSE master key but can be started, updated, and retired without touching the
+   original `rustfs` release. All pools must carry the same `RUSTFS_VOLUMES` until
+   the old pool's decommission completes, then remove the old pool from the new
+   release's launch arguments before detaching its drives.
 4. Switch each consumer declaratively, verify production writes and reads, and
    retain the original bucket for rollback. Retire plaintext copies, historical
    versions, and any old snapshots only after separate retention approval.

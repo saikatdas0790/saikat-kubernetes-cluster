@@ -38,6 +38,12 @@ spec:
     localEndpointHost:
       autoInject: true
     extraEnv:
+      - name: RUSTFS_CHART_POD_NAME
+        valueFrom:
+          fieldRef:
+            fieldPath: metadata.name
+      - name: RUSTFS_LOCAL_ENDPOINT_HOST
+        value: "$(RUSTFS_CHART_POD_NAME).rustfs-headless.rustfs.svc.cluster.local"
       - name: RUSTFS_SSE_S3_MASTER_KEY
         valueFrom:
           secretKeyRef:
@@ -72,11 +78,14 @@ spec:
         # ! No log PVC: dedicated data claims must not be consumed by log volumes.
         obs_log_directory: ""
         obs_environment: production
+        volumes: "http://rustfs-{0...2}.rustfs-headless.rustfs.svc.cluster.local:9000/data http://rustfs-pool1-{0...4}.rustfs-pool1-headless.rustfs.svc.cluster.local:9000/data"
     storageclass:
       name: rustfs-local
       dataStorageSize: 31Ti
     # ! Avoid recursively chowning millions of files on every pod restart.
     # * https://kubernetes.io/docs/tasks/configure-pod-container/security-context/#configure-volume-permission-and-ownership-change-policy-for-pods
+    podAnnotations:
+      rustfs.saikat.dev/config-revision: expand-pool1-1
     podSecurityContext:
       fsGroup: 10001
       fsGroupChangePolicy: OnRootMismatch
@@ -95,3 +104,20 @@ spec:
                     - saikat-azure-central-india-3
     pdb:
       create: true
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              group: apps
+              version: v1
+              kind: StatefulSet
+              name: rustfs
+            patch: |
+              apiVersion: apps/v1
+              kind: StatefulSet
+              metadata:
+                name: rustfs
+              spec:
+                persistentVolumeClaimRetentionPolicy:
+                  whenDeleted: Delete
+                  whenScaled: Retain
