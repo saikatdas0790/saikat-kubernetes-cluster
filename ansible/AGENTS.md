@@ -183,7 +183,8 @@ meaningful once a shipped unit in the image genuinely errors.
 - Roles are atomic, independently executable, and contain only role-specific conditions. Do not call `include_role` inside a role or hide orchestration there.
 - A playbook orchestrates the ordered sequence of roles. Add new capabilities as roles to an existing playbook; ask before creating a structurally distinct playbook with a different host target or lifecycle stage.
 - Reboot handling belongs only in `base-system`, using `/var/run/reboot-required` and `ansible.builtin.reboot`. Playbooks orchestrate across nodes.
-- Multi-node operations are serial: complete and verify one node before starting the next. Use `include_tasks` loops for serial work within a role.
+- **Full recovery before the next node (hard rule, no exceptions).** Node `Ready` and healthy etcd are not enough. Verify that the previous node's workloads and storage drivers are back, affected services respond through their normal endpoints, and Longhorn has restored the configured healthy replica count with no rebuilds still in progress. If any check fails or cannot be verified, stop rather than moving to the next node. Use `include_tasks` loops for serial work within a role.
+- **Check observability before continuing.** Review current Kubernetes warnings in Headlamp (or the Events API), active Prometheus and Grafana alerts, and Longhorn volume, replica, and rebuild health. Resolve active warnings before proceeding. Confirm that old event records are historical rather than treating their continued presence as a current failure. If any required monitoring source is unavailable, stop. The reboot-only playbook waits for workload rollout and for all Prometheus alerts except the Watchdog to clear.
 - Error handling belongs in roles: use `fail`, `assert`, appropriate `changed_when`, and explicit failure checks. Playbooks contain orchestration only.
 - Run `mise run ansible-lint` before Ansible changes and before review. Playbooks and roles must pass.
 
@@ -196,6 +197,13 @@ Run from the repository root with
 Use `init-control-plane.yml` for bootstrap, `add-node.yml` for joining either node role,
 `remove-node.yml` for retirement, and `upgrade-kubernetes-node.yml` for the existing
 Kubernetes upgrade path. The latter is not an OS-only maintenance playbook.
+Use `reboot-updated-node.yml -e target_host=<node>` to activate OS updates already
+installed on a stacked control plane. It reboots only when required, never runs
+APT or resets kubeadm, and checks etcd, Kubernetes, RustFS and Longhorn before
+and after the reboot. Finish verification before targeting another node.
+On Azure, use a guest reboot, not Stop (deallocate) or Redeploy, to keep the VM
+allocated. See [Azure VM power states](https://learn.microsoft.com/en-us/azure/virtual-machines/states-billing)
+and [Update Manager reboot settings](https://learn.microsoft.com/en-us/azure/update-manager/manage-vms-programmatically).
 Bootstrap runs provisioning and base setup too; it is not merely an idempotent
 `kubeadm init` wrapper to rerun against an established control plane.
 
