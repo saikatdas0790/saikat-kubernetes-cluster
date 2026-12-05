@@ -79,6 +79,8 @@ spec:
       runAsUser: 10001
       runAsGroup: 10001
     affinity:
+      podAntiAffinity:
+        enabled: false
       nodeAffinity:
         requiredDuringSchedulingIgnoredDuringExecution:
           nodeSelectorTerms:
