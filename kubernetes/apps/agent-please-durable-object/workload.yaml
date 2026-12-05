@@ -5,7 +5,7 @@ metadata:
   annotations:
     secret.reloader.stakater.com/reload: "agent-please-durable-object-config,agent-please-durable-object-credentials"
 spec:
-  replicas: 3
+  replicas: 0
   minReadySeconds: 10
   strategy:
     rollingUpdate:
@@ -52,7 +52,7 @@ spec:
             - name: WORKERD_CLUSTER_KEY_FILE
               value: /etc/workerd/key
             - name: WORKERD_CLUSTER_BUCKET
-              value: s3://workerd/agent-please/durable-object
+              value: s3://workerd-v2/agent-please/durable-object
             - name: AWS_ENDPOINT_URL
               value: http://rustfs-svc.rustfs.svc.cluster.local:9000
             - name: AWS_ACCESS_KEY_ID
