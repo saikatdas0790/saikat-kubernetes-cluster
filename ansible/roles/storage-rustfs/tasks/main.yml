@@ -12,3 +12,7 @@
   loop_control:
     loop_var: rustfs_data_disk
     label: "{{ rustfs_data_disk.device }} -> {{ rustfs_data_disk.mount_path }}"
+
+- name: Purge stale bucket metadata when explicitly requested
+  ansible.builtin.include_tasks: purge-bucket.yml
+  when: rustfs_bucket_to_purge is defined

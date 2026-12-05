@@ -1,0 +1,12 @@
+- name: Purge stale RustFS bucket metadata after migration
+  hosts: "{{ target_host | default('saikat-azure-central-india-1,saikat-azure-central-india-2,saikat-azure-central-india-3') }}"
+  gather_facts: true
+  become: true
+  serial: 1
+
+  vars:
+    rustfs_bucket_to_purge: workerd
+    rustfs_bucket_purge_confirmed: true
+
+  roles:
+    - role: storage-rustfs
