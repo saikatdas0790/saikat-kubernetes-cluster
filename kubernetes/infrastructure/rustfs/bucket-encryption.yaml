@@ -1,7 +1,7 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: rustfs-bucket-sse-s3-6
+  name: rustfs-bucket-sse-s3-7
   namespace: rustfs
 spec:
   backoffLimit: 6
@@ -18,6 +18,7 @@ spec:
             - |
               s3_request() {
                 curl --fail-with-body --show-error --connect-timeout 10 --max-time 60 \
+                  --retry 12 --retry-delay 10 --retry-all-errors --retry-max-time 180 \
                   --aws-sigv4 aws:amz:us-east-1:s3 \
                   --variable '%RUSTFS_ACCESS_KEY' --variable '%RUSTFS_SECRET_KEY' \
                   --expand-user '{{RUSTFS_ACCESS_KEY}}:{{RUSTFS_SECRET_KEY}}' "$@"
@@ -29,7 +30,7 @@ spec:
               trap 's3_request --request DELETE "$service_url/$probe_path" || true' EXIT
 
               for ordinal in 0 1 2; do
-                replica_url="http://rustfs-$ordinal.rustfs-headless:9000"
+                replica_url="http://rustfs-$ordinal.rustfs-headless.rustfs.svc.cluster.local:9000"
                 printf 'Verifying RustFS replica %s can encrypt a rollout probe\n' "$ordinal"
                 applied_encryption=$(s3_request --request PUT --header 'x-amz-server-side-encryption: AES256' \
                   --output /dev/null --write-out '%header{x-amz-server-side-encryption}' \
@@ -39,7 +40,7 @@ spec:
                   exit 1
                 fi
                 printf 'Verifying the next replica can decrypt that probe\n'
-                reader_url="http://rustfs-$(((ordinal + 1) % 3)).rustfs-headless:9000"
+                reader_url="http://rustfs-$(((ordinal + 1) % 3)).rustfs-headless.rustfs.svc.cluster.local:9000"
                 if [ "$(s3_request "$reader_url/$probe_path")" != "$PROBE_POD_NAME" ]; then
                   printf 'Cross-replica encrypted read failed for writer %s\n' "$ordinal" >&2
                   exit 1
@@ -60,6 +61,7 @@ spec:
                 saikat-kubernetes-cluster-longhorn-volume-snapshot-backups \
                 saikat-kubernetes-cluster-postgresql-base-backups-and-wal \
                 saikat-kubernetes-loki-log-chunks-index-and-rules \
+                saikat-personal-disk \
                 workerd
               do
                 printf 'Enabling SSE-S3 for new writes to %s\n' "$bucket"
