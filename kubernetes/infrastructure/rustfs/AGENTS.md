@@ -66,9 +66,15 @@ Bucket defaults do not encrypt historical objects. Migrate each workload separat
    rename its StatefulSet/PVCs. Keep each additional pool in its own HelmRelease
    so it has an independent lifecycle; `rustfs-pool1` shares the credentials and
    SSE master key but can be started, updated, and retired without touching the
-   original `rustfs` release. All pools must carry the same `RUSTFS_VOLUMES` until
-   the old pool's decommission completes, then remove the old pool from the new
-   release's launch arguments before detaching its drives.
+   original `rustfs` release. Set `nameOverride` to the pool's own name so the
+   chart's required pod anti-affinity is scoped to that pool; leaving it at
+   `rustfs` blocks the new pool from nodes that already run the old pool. Do not
+   disable anti-affinity: the PV node affinities already pin each pod, and the
+   scoped rule keeps a pool's own replicas on distinct nodes.
+
+   All pools must carry the same `RUSTFS_VOLUMES` until the old pool's
+   decommission completes, then remove the old pool from the new release's launch
+   arguments before detaching its drives.
 4. Switch each consumer declaratively, verify production writes and reads, and
    retain the original bucket for rollback. Retire plaintext copies, historical
    versions, and any old snapshots only after separate retention approval.
