@@ -1,15 +1,15 @@
 ---
-# Upgrade a node — control plane OR worker, decided by the node's own `node_role`.
+# ! This legacy Kubernetes node upgrade also updates OS packages and may reset and rejoin control planes.
 #
 # Usage:
 #   # every node, one at a time
-#   ansible-playbook ansible/playbooks/operations/upgrade-node.yml
+#   mise run ansible-playbook -- ansible/playbooks/operations/upgrade-kubernetes-node.yml
 #
 #   # one node
-#   ansible-playbook ansible/playbooks/operations/upgrade-node.yml -e target_host=node-3
+#   mise run ansible-playbook -- ansible/playbooks/operations/upgrade-kubernetes-node.yml -e target_host=node-3
 #
 # ! TARGETING DEFAULTS TO THE WHOLE FLEET, AND THAT IS DELIBERATE. With no target_host
-# ! this touches all 32 nodes serially, control planes included, which is a long rolling
+# ! this touches all inventory nodes serially, control planes included, which is a long rolling
 # ! operation. Pass -e target_host=<name> for a single node.
 #
 # serial: 1 keeps etcd quorum intact for a control-plane pass (one member out of the
@@ -23,7 +23,7 @@
 # * plane upgrade requires (upgrade-control-plane has 27 etcd references; node-upgrade has
 # * none for the member lifecycle). Referencing it would have swapped the proven path for
 # * dead code, so the roles below are the ones that actually run today.
-- name: Upgrade node(s)
+- name: Upgrade Kubernetes nodes
   hosts: "{{ target_host | default('nodes') }}"
   gather_facts: true
   serial: 1

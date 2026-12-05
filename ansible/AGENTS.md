@@ -194,7 +194,8 @@ The root `AGENTS.md` retains the shared immutable-infrastructure, production-saf
 Run from the repository root with
 `mise run ansible-playbook -- ansible/playbooks/operations/<operation>.yml -e target_host=<node>`.
 Use `init-control-plane.yml` for bootstrap, `add-node.yml` for joining either node role,
-`remove-node.yml` for retirement, and `upgrade-node.yml` for the existing upgrade path.
+`remove-node.yml` for retirement, and `upgrade-kubernetes-node.yml` for the existing
+Kubernetes upgrade path. The latter is not an OS-only maintenance playbook.
 Bootstrap runs provisioning and base setup too; it is not merely an idempotent
 `kubeadm init` wrapper to rerun against an established control plane.
 
@@ -268,7 +269,7 @@ plugin), so the two views cannot drift from the list — which a hand-maintained
 list could not guarantee.
 
 **One operation per lifecycle stage, not one per node kind.** `add-node.yml` and
-`upgrade-node.yml` each handle both control planes and workers; the host's `node_role`
+`upgrade-kubernetes-node.yml` each handle both control planes and workers; the host's `node_role`
 decides which roles run. This replaced `add-worker`/`add-control-plane` and
 `upgrade-worker`/`upgrade-control-plane`, which had already drifted apart (different
 `storage-longhorn` placement; only the control-plane path ran `node_provider_address`,

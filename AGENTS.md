@@ -688,7 +688,7 @@ views cannot drift from the list.
 Central India) and **8 workers**. Target via `-e target_host=...`.
 
 **One playbook per operation, not one per node kind** — `add-node.yml` and
-`upgrade-node.yml` each handle both, and the host's `node_role` decides which roles run.
+`upgrade-kubernetes-node.yml` each handle both, and the host's `node_role` decides which roles run.
 
 The traps (silent `node_role` omission, the load-bearing `10-` filename, why the groups
 exist rather than a `hosts:` expression) are in `ansible/AGENTS.md`.
