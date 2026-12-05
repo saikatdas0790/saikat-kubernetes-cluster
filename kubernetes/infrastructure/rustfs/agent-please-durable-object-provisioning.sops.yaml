@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: Secret
+metadata:
+    name: agent-please-durable-object-provisioning
+    namespace: rustfs
+stringData:
+    secret-key: ENC[AES256_GCM,data:A8mExcUafrq+INDBOjgWNNT4Ps2p36GFgDNiOQkmxIA5SvYUMfRp/lyiu4y4IAbmQHdMQYhTCERxm3RmfkI92A==,iv:EyONXmcJAbP6Vl1Q/4jgGvfrMwHbQ4Uyo5lKZnVDyLU=,tag:DAYdN24HMqfS9x2MK6TjPg==,type:str]
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSA1aUZJaVdVc3N6cE1MOXlT
+            b25IMktSTGFuR2VuQ1ZvLzM1WkVxaFBBWmpJCkU3UmhxOStjTVkybnFNZ1VkZDVp
+            OTlobm1yK2FHNk1yYWEyWFI2OVF3Q1kKLS0tIHBpYmEwOE50eXVycDQ3em5ZV2Ru
+            ZnpCTkN5SzB2dVpsU3N1NGRmbmJEd28KzvNqboyCaZoolkPhDRIyWBNqpNNaSuSD
+            EZBLRtx2dpEL42qA8OcKXTP0MXXIZ6yC79B0sL+/ySPRmrKz54ZmGA==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1pdqae3ffmt9rxtmn2758pxjqaaxnytg6mzx3wpepuhs7de2ttfkqk3z7hl
+    encrypted_regex: ^(data|stringData)$
+    lastmodified: "2026-12-02T20:51:18Z"
+    mac: ENC[AES256_GCM,data:48EPiSWiDL6YXu2e39S88t9eR+PVk42KuiEjWEP6f6ZpIXNef5svgjZxk8Ej+5hQ/VUtzS8IKetXWj3z+63BkfjHEZ1y3VkoEb5Qw+LYn+JEKIthp67znGy1OUZ/+bjljMNykcW6Qhqme0yvlI+pybGxVSbDDNV5OL6Un4cclsA=,iv:x3gyKl4IcaAtVcKjs1Ipgu0sgkbDLLyngHWcDjzrafk=,tag:cCq4Tcmpudlrn0oRYfKX8A==,type:str]
+    version: 3.13.3

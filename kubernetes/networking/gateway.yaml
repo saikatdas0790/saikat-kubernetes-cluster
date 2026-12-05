@@ -27,6 +27,39 @@ spec:
       allowedRoutes:
         namespaces:
           from: All
+    - name: https-agentp-lease-api
+      port: 443
+      protocol: HTTPS
+      hostname: api.agentp.lease
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: api-agentp-lease-tls
+      allowedRoutes:
+        namespaces:
+          from: Same
+    - name: https-agentp-lease-apex
+      port: 443
+      protocol: HTTPS
+      hostname: agentp.lease
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: agentp-lease-tls
+      allowedRoutes:
+        namespaces:
+          from: Same
+    - name: https-agentp-lease-agent-please-build
+      port: 443
+      protocol: HTTPS
+      hostname: agent-please-web-build.agentp.lease
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: agent-please-web-build-agentp-lease-tls
+      allowedRoutes:
+        namespaces:
+          from: Same
     - name: https-saikat-dev-apex
       port: 443
       protocol: HTTPS

@@ -57,7 +57,7 @@
 
           Remove the node from the cluster first, then join it again:
 
-            mise run ansible-playbook -- ansible/playbooks/operations/remove-node.yml -e target_host={{ inventory_hostname }}
+            mise run ansible-playbook -- ansible/playbooks/operations/nodes/remove-node.yml -e target_host={{ inventory_hostname }}
 
           Detection detail:
             Node object in cluster: {{ 'yes' if control_plane_join_existing_node.rc == 0 else 'no' }}
@@ -150,7 +150,7 @@
     # separate per-node operation — see the control-plane-certificates role.
     - name: Render the declarative kubeadm ClusterConfiguration on an existing control plane
       ansible.builtin.template:
-        src: "{{ playbook_dir }}/../../manifests/kubeadm-cluster-configuration.yaml.j2"
+        src: "{{ playbook_dir }}/../../../manifests/kubeadm-cluster-configuration.yaml.j2"
         dest: /etc/kubernetes/kubeadm-cluster-configuration.yaml
         mode: "0600"
       delegate_to: "{{ (groups['control_plane'] | reject('equalto', inventory_hostname) | list)[0] }}"
@@ -170,6 +170,7 @@
         kubeadm init phase upload-certs --upload-certs 2>/dev/null | grep -E '^[a-f0-9]{64}$'
       delegate_to: "{{ (groups['control_plane'] | reject('equalto', inventory_hostname) | list)[0] }}"
       register: certificate_key
+      no_log: true
       changed_when: true   # upload-certs always rotates the certificate key
 
     - name: Generate control plane join command
@@ -177,6 +178,7 @@
         kubeadm token create --print-join-command --certificate-key {{ certificate_key.stdout }}
       delegate_to: "{{ (groups['control_plane'] | reject('equalto', inventory_hostname) | list)[0] }}"
       register: join_command
+      no_log: true
       changed_when: true   # token create always mints a new bootstrap token
 
     - name: Determine the address this node must advertise to the cluster
@@ -204,6 +206,7 @@
           {{ join_command.stdout }}
           {{ '' if '--control-plane' in join_command.stdout else '--control-plane' }}
           {{ '' if '--apiserver-advertise-address' in join_command.stdout else '--apiserver-advertise-address=' + node_advertise_address }}
+      no_log: true
 
     - name: Display the address this node will join with
       # Printed before the join because it is the single most consequential value
@@ -224,12 +227,8 @@
     # the bind address is widened.
     - name: Join as control plane
       ansible.builtin.command: "{{ join_command_final }}"
-      register: join_result
+      no_log: true
       changed_when: true   # kubeadm join always rewrites node PKI + kubelet state
-
-    - name: Display join result
-      ansible.builtin.debug:
-        msg: "{{ join_result.stdout_lines }}"
 
     - name: Create .kube directory
       ansible.builtin.file:

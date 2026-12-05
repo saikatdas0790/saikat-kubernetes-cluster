@@ -14,13 +14,13 @@ run = '''
 '''
 
 [ansible-playbook]
-description = "Run an Ansible playbook (usage: mise run ansible-playbook -- ansible/playbooks/operations/<playbook>.yml [-e target_host=...])"
+description = "Run an Ansible playbook (usage: mise run ansible-playbook -- ansible/playbooks/operations/<domain>/<playbook>.yml [-e target_host=...])"
 run = "./.venv/bin/ansible-playbook"
 
 [vast-inference-deploy]
 description = "Converge the declared models on existing Vast.ai rentals"
 depends = ["secrets-check CLUSTER_VAST_API_KEY CLUSTER_INFERENCE_API_KEY"]
-run = "./.venv/bin/ansible-playbook -i ansible/inventory-vast/hosts.yml ansible/playbooks/operations/deploy-vast-inference.yml"
+run = "./.venv/bin/ansible-playbook -i ansible/inventory-vast/hosts.yml ansible/playbooks/operations/vast/deploy-vast-inference.yml"
 
 [ansible-lint]
 description = "Lint Ansible playbooks, roles and manifests (ansible-lint on ansible/playbooks/operations/ + ansible/manifests/)"
@@ -56,4 +56,4 @@ run = "./.venv/bin/python -m unittest discover -s ansible/roles/kubeconfig_endpo
 
 [dns-generate]
 description = "Regenerate the PowerDNS zone artifacts from the inventory's pdns_zones list"
-run = "./.venv/bin/ansible-playbook ansible/playbooks/operations/update-dns-zone-config.yml"
+run = "./.venv/bin/ansible-playbook ansible/playbooks/operations/dns/update-dns-zone-config.yml"

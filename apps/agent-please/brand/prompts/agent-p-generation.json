@@ -1,0 +1,109 @@
+{
+  "$description": "Prompt library for Agent P image/video exploration on Google Cloud. Keep the identity block stable across a batch and record provenance for every approved output.",
+  "version": 1,
+  "providers": {
+    "image": "Google Cloud Vertex AI — latest approved Imagen model",
+    "video": "Google Cloud Vertex AI — latest approved Veo model"
+  },
+  "identity": {
+    "name": "Agent P",
+    "summary": "A chibi panda secret-agent companion in a tuxedo: spy-mask markings, oversized glossy eyes, and a warm, cuddly presence.",
+    "visual": "A round chibi panda with an oversized cream head, round black ears, rounded black eye patches that read as a spy mask, and huge glossy eyes with teal irises and bright highlights. Short black tuxedo jacket with satin lapels, white shirt front and cuffs, tiny black bow tie, coral pocket square, and one small gold P pin. Short arms, visible soft belly, small rounded paws, cute but not babyish. For vector artwork, use clean closed shapes and flat cel shading without gradients or fur texture.",
+    "personality": "Capable, discreet, playful, kind, and on the user's side.",
+    "palette": ["#10151A", "#17211F", "#FFFCF6", "#2A6F6B", "#F27D6D", "#D9A62E"],
+    "mustKeep": [
+      "round black panda ears",
+      "black eye patches that read as a spy mask",
+      "oversized glossy anime eyes with bright highlights",
+      "natural black-and-white panda coat",
+      "short black tuxedo jacket with visible cream belly and rounded paws",
+      "tiny black bow tie",
+      "coral pocket square",
+      "gold P pin",
+      "round chibi proportions"
+    ],
+    "mustAvoid": [
+      "guns",
+      "violence",
+      "exact likeness of an existing panda character",
+      "wildlife-brand logos",
+      "martial-arts-panda costumes or weapons",
+      "realistic wildlife anatomy",
+      "human hair or additional clothing that obscures the panda silhouette",
+      "extra fingers or claws",
+      "text other than the P pin"
+    ]
+  },
+  "referenceAssets": [
+    "apps/agent-please/brand/agent-p/agent-p-reference.jpg",
+    "apps/agent-please/brand/agent-p/agent-p-concept.svg",
+    "apps/agent-please/brand/agent-p/agent-p-expressions.svg",
+    "apps/agent-please/brand/logo/agent-please-mark.svg"
+  ],
+  "imagePrompts": {
+    "characterSheet": {
+      "prompt": "Create a production character sheet for Agent P: front, three-quarter, side, and back views on a warm cream background. Match the head-to-body proportions, rounded eye patches, glossy teal eyes, and short black tuxedo in the approved full-body vector. Keep the white shirt front and cuffs, tiny bow tie, coral pocket square, gold P pin, and visible cream belly consistent across views. Add a small scale bar. No words except the P pin.",
+      "aspectRatio": "16:9",
+      "outputs": 4
+    },
+    "expressionSheet": {
+      "prompt": "Create an expression sheet for Agent P with nine matching panda head-and-shoulders portraits: neutral-attentive, happy, focused, thinking, surprised, concerned, apologetic, proud, and sleepy. Preserve the black ears, spy-mask eye patches, glossy eye spacing, bow tie, and palette exactly. Warm cream background, clean grid, no labels.",
+      "aspectRatio": "1:1",
+      "outputs": 4
+    },
+    "taskPoses": {
+      "prompt": "Create six full-body Agent P poses for product states: listening, working with a tiny notebook, presenting an approval card, holding a small glowing media orb, celebrating with a restrained bow, and resting while background work continues. Keep the character on model and the silhouette readable at small sizes.",
+      "aspectRatio": "16:9",
+      "outputs": 4
+    },
+    "appIcon": {
+      "prompt": "Create a simple Agent P app icon: a front-facing chibi panda head with round black ears, spy-mask eye patches, oversized glossy anime eyes, and a tiny bow tie, centered on a warm cream squircle with a small coral accent and gold glint. No text, no border, readable at 32 pixels, premium but friendly.",
+      "aspectRatio": "1:1",
+      "outputs": 4
+    }
+  },
+  "videoPrompts": {
+    "idleLoop": {
+      "prompt": "A seamless 3-second loop of Agent P standing calmly, breathing softly and blinking once. The bow tie and P pin stay fixed. Warm cream studio background, no camera move, no cuts, no text. Preserve the exact character design from the reference images.",
+      "durationSeconds": 3,
+      "aspectRatio": "1:1"
+    },
+    "workingLoop": {
+      "prompt": "A seamless 2-second loop of Agent P the panda focused on a tiny notebook, making one small purposeful writing motion with a rounded paw and looking up attentively with oversized glossy eyes. Natural black-and-white coat, coral pocket square, and gold P pin stay visible. Warm cream background, locked camera, no text.",
+      "durationSeconds": 2,
+      "aspectRatio": "1:1"
+    },
+    "approval": {
+      "prompt": "Agent P the panda notices something important, stops, and presents a blank rounded approval card toward the viewer with both rounded paws. The chibi panda then holds still with a calm, trustworthy expression and glossy eyes. Warm cream background, gentle cinematic lighting, no text on the card, no camera move.",
+      "durationSeconds": 3,
+      "aspectRatio": "1:1"
+    },
+    "success": {
+      "prompt": "Agent P completes a task, gives a small delighted bounce and a restrained bow, then settles into a relaxed idle pose. Warm, sincere, not hyperactive. Warm cream background, locked camera, no confetti, no text.",
+      "durationSeconds": 2,
+      "aspectRatio": "1:1"
+    }
+  },
+  "provenance": {
+    "requiredFields": [
+      "assetPath",
+      "sourcePromptKey",
+      "model",
+      "modelVersion",
+      "seed",
+      "referenceAssetPaths",
+      "generatedAt",
+      "reviewedBy",
+      "approvalStatus"
+    ],
+    "approvalStatuses": ["exploration", "candidate", "approved", "rejected"]
+  },
+  "reviewChecklist": [
+    "Silhouette reads at 24 px",
+    "Bow tie, P pin, face shape, and palette match the identity block",
+    "Hands and eyes are artifact-free",
+    "No resemblance to an existing film character or logo",
+    "Motion matches a real product state",
+    "Reduced-motion and static alternatives are covered"
+  ]
+}

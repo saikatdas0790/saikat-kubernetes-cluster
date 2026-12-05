@@ -1,6 +1,6 @@
 ---
 # node_target defaults to inventory_hostname (the host being operated on).
-# When run via the upgrade-node.yml playbook, Ansible sets inventory_hostname
+# Ansible sets inventory_hostname
 # per host automatically. Pass node_target explicitly only when delegating
 # to a specific host from a localhost play.
 - name: Resolve node target

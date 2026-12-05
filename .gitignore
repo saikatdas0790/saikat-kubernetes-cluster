@@ -1,6 +1,12 @@
 *.egg-info/
 .DS_Store
 .ruff_cache/
+__pycache__/
+*.py[cod]
+DerivedData/
+.build/
+.swiftpm/
+xcshareddata/
 .saikat-machine-access-ed25519
 .venv/
 .venv-azure/
@@ -10,3 +16,5 @@ ansible/collections/
 target/
 tailwind.config.js
 video-generation/
+xcuserdata/
+/apps/workerd-hello-typescript/node_modules/

@@ -1,0 +1,13 @@
+apiVersion: externaldns.k8s.io/v1alpha1
+kind: DNSEndpoint
+metadata:
+  name: agentp-lease-agent-please-web-build
+  namespace: external-dns
+spec:
+  endpoints:
+    # ! The DNS-01 challenge creates an empty non-terminal parent, which prevents
+    # ! wildcard A synthesis for this hostname. Declare it explicitly instead.
+    - dnsName: agent-please-web-build.agentp.lease
+      recordType: CNAME
+      recordTTL: 300
+      targets: [agentp.lease]

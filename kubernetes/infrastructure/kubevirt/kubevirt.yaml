@@ -3,4 +3,12 @@ kind: KubeVirt
 metadata:
   name: kubevirt
   namespace: kubevirt
-spec: {}
+spec:
+  # * The operator owns these Deployments; customizeComponents is the supported
+  # * way to size them. The manager was hitting its 128Mi limit at ~109Mi.
+  customizeComponents:
+    patches:
+      - resourceType: Deployment
+        resourceName: virt-template-controller
+        type: strategic
+        patch: '{"spec":{"template":{"spec":{"containers":[{"name":"manager","resources":{"requests":{"memory":"128Mi"},"limits":{"memory":"256Mi"}}}]}}}}'

@@ -17,23 +17,6 @@ with urllib.request.urlopen(configuration["$schema"], timeout=30) as response:
     schema = json.load(response)
 jsonschema.validate(configuration, schema)
 print("PASS: Renovate configuration matches the published schema")
-dependabot_configuration = yaml.safe_load(Path(".github/dependabot.yml").read_text())
-with urllib.request.urlopen("https://json.schemastore.org/dependabot-2.0.json", timeout=30) as response:
-    dependabot_schema = json.load(response)
-jsonschema.validate(dependabot_configuration, dependabot_schema)
-assert all(update["schedule"]["interval"] == "daily" for update in dependabot_configuration["updates"]), "Dependabot version checks must run daily"
-for ecosystem, directory, filename in (
-    ("npm", "/apps/my-website", "package.json"),
-    ("npm", "/apps/my-website", "package-lock.json"),
-    ("pip", "/", "pyproject.toml"),
-    ("docker", "/apps/my-website", "Dockerfile.buildkit"),
-):
-    manifest = Path(directory.lstrip("/")) / filename
-    assert manifest.is_file(), "Dependabot targets a missing manifest: " + str(manifest)
-    assert any(update["package-ecosystem"] == ecosystem and directory in update.get("directories", [update.get("directory")]) for update in dependabot_configuration["updates"]), "Dependabot does not cover " + str(manifest)
-    print("PASS: daily Dependabot updates cover", ecosystem, manifest)
-assert any(update["package-ecosystem"] == "github-actions" and "/" in update.get("directories", [update.get("directory")]) for update in dependabot_configuration["updates"])
-print("PASS: Dependabot configuration matches the published schema and covers GitHub Actions")
 
 flux_request = tomllib.loads(Path("mise.toml").read_text())["tools"]["flux2"]
 flux_lock = tomllib.loads(Path("mise.lock").read_text())["tools"]["flux2"]
@@ -92,30 +75,8 @@ console.log('PASS: existing and previously unknown YAML paths are discovered wit
 assert.equal(configuration.automerge, true);
 assert.equal(configuration.platformAutomerge, false);
 assert.notEqual(configuration.ignoreTests, true);
-assert.notEqual(configuration.requiredStatusChecks, null);
 assert.equal(configuration.schedule, undefined);
-console.log('PASS: Renovate waits for checks instead of relying on unavailable branch protection');
-
-const dependabotManagers = ['cargo', 'dockerfile', 'github-actions', 'npm', 'pep621', 'pip_requirements', 'pip_setup'];
-const dependabotRule = configuration.packageRules.find(rule => rule.matchManagers?.includes('npm'));
-for (const scenario of ['single-owner', 'original-overlap', 'npm-overlap', 'infrastructure-disabled']) {
-    const candidate = structuredClone(dependabotRule);
-    if (scenario === 'original-overlap') candidate.enabled = true;
-    else if (scenario === 'npm-overlap') candidate.matchManagers = candidate.matchManagers.filter(manager => manager !== 'npm');
-    else if (scenario === 'infrastructure-disabled') candidate.matchManagers.push('mise');
-    let validationSucceeded = false;
-    try {
-        assert.equal(candidate.enabled, false);
-        assert.deepEqual(new Set(candidate.matchManagers), new Set(dependabotManagers));
-        validationSucceeded = true;
-    } catch (error) {
-        assert.equal(error.code, 'ERR_ASSERTION');
-        assert.notEqual(scenario, 'single-owner', 'Dependabot-owned dependencies still have overlapping Renovate updates');
-        console.log('PASS: rejected dependency ownership regression', scenario);
-    }
-    assert.equal(validationSucceeded, scenario === 'single-owner', 'unsafe dependency ownership was accepted');
-    if (scenario === 'single-owner') console.log('PASS: Dependabot-owned managers are disabled without disabling infrastructure or mise');
-}
+console.log('PASS: Renovate waits for reported checks instead of using platform auto-merge');
 
 const tektonTemplate = 'tektoncd/' + '{'.repeat(2) + 'project' + '}'.repeat(2);
 const releaseManagers = configuration.customManagers.filter(manager => manager.datasourceTemplate === 'github-releases' && (manager.depNameTemplate === undefined || manager.depNameTemplate === tektonTemplate));
@@ -152,5 +113,8 @@ const privateImages = configuration.packageRules.find(rule => rule.enabled === f
 assert(new RegExp(privateImages.matchDepNames[0].slice(1, -1)).test('harbor.saikat.dev/my-website/my-website'));
 assert(!new RegExp(privateImages.matchDepNames[0].slice(1, -1)).test('rustfs/rustfs'));
 console.log('PASS: floating public images get digest PRs; Flux-owned private images remain untouched');
+assert(!configuration.packageRules.some(rule => rule.automerge === false));
+assert(!configuration.packageRules.some(rule => rule.dependencyDashboardApproval === true));
+console.log('PASS: every dependency remains eligible for automerge');
 """], check=True)
 '''

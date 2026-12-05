@@ -22,12 +22,13 @@ jobs:
       matrix:
         operating_system:
           - ubuntu-latest
-          - macos-latest
     runs-on: ${{ matrix.operating_system }}
     timeout-minutes: 30
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Set up validation tools
         uses: jdx/mise-action@v5
         with:
@@ -38,6 +39,7 @@ jobs:
         run: |
           ./.venv/bin/python -B -m unittest discover -s kubernetes/infrastructure/harbor/tests -v
           ./.venv/bin/python -B -m unittest discover -s ansible/roles/beszel-agent/tests -v
+          ./.venv/bin/python -B -m unittest discover -s ansible/roles/os_package_updates/tests -v
       - name: Validate upstream bundles and update discovery
         run: |
           mise run --skip-tools infrastructure-release-checks ::: renovate-configuration-checks

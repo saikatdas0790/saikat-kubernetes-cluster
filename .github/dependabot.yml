@@ -2,6 +2,8 @@ version: 2
 updates:
   - package-ecosystem: "npm"
     directories:
+      - "/apps/agent-please/web"
+      - "/apps/agent-please/durable-object"
       - "/apps/my-website"
     schedule:
       interval: "daily"
@@ -20,6 +22,19 @@ updates:
 
   - package-ecosystem: "docker"
     directories:
+      - "/apps/agent-please/web"
       - "/apps/my-website"
+    schedule:
+      interval: "daily"
+
+  - package-ecosystem: "gradle"
+    directories:
+      - "/apps/agent-please/android"
+    schedule:
+      interval: "daily"
+
+  - package-ecosystem: "swift"
+    directories:
+      - "/apps/agent-please/ios"
     schedule:
       interval: "daily"

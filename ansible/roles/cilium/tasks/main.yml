@@ -28,7 +28,7 @@
 
     - name: Copy Cilium values file
       ansible.builtin.copy:
-        src: "{{ playbook_dir }}/../../manifests/cilium-values.yaml"
+        src: "{{ playbook_dir }}/../../../manifests/cilium-values.yaml"
         dest: /tmp/cilium-values.yaml
         mode: "0644"
 

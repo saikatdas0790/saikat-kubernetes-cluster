@@ -1,0 +1,54 @@
+---
+- name: Read the public bootstrap discovery ConfigMap
+  kubernetes.core.k8s_info:
+    api_version: v1
+    kind: ConfigMap
+    name: cluster-info
+    namespace: kube-public
+  delegate_to: localhost
+  become: false
+  register: kubeadm_metadata_discovery
+
+- name: Read the serving cluster's public CA
+  ansible.builtin.slurp:
+    src: /etc/kubernetes/pki/ca.crt
+  register: kubeadm_metadata_discovery_authority
+
+- name: Require the existing discovery kubeconfig
+  ansible.builtin.assert:
+    that:
+      - kubeadm_metadata_discovery.resources | length == 1
+      - kubeadm_metadata_discovery.resources[0].data.kubeconfig is defined
+
+- name: Parse the existing discovery kubeconfig
+  ansible.builtin.set_fact:
+    kubeadm_metadata_discovery_original: "{{ kubeadm_metadata_discovery.resources[0].data.kubeconfig | from_yaml }}"
+    kubeadm_metadata_discovery_server: "https://{{ control_plane_endpoint }}:6443"
+
+- name: Require an unambiguous discovery cluster with the serving CA
+  ansible.builtin.assert:
+    that:
+      - kubeadm_metadata_discovery_original.clusters | length == 1
+      - kubeadm_metadata_discovery_original.clusters[0].cluster['certificate-authority-data'] == kubeadm_metadata_discovery_authority.content
+      - not (kubeadm_metadata_discovery_original.clusters[0].cluster['insecure-skip-tls-verify'] | default(false))
+
+- name: Publish only the bootstrap server URL
+  when: kubeadm_metadata_discovery_original.clusters[0].cluster.server != kubeadm_metadata_discovery_server
+  kubernetes.core.k8s_json_patch:
+    api_version: v1
+    kind: ConfigMap
+    name: cluster-info
+    namespace: kube-public
+    patch:
+      - op: test
+        path: /data/kubeconfig
+        value: "{{ kubeadm_metadata_discovery.resources[0].data.kubeconfig }}"
+      - op: replace
+        path: /data/kubeconfig
+        value: >-
+          {{ kubeadm_metadata_discovery_original | combine({'clusters': [
+            kubeadm_metadata_discovery_original.clusters[0]
+            | combine({'cluster': {'server': kubeadm_metadata_discovery_server}}, recursive=true)
+          ]}) | to_nice_yaml }}
+  delegate_to: localhost
+  become: false

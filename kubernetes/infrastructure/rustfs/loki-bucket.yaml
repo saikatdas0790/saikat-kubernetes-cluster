@@ -1,7 +1,7 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: rustfs-loki-bucket-3
+  name: rustfs-loki-bucket-4
   namespace: rustfs
 spec:
   backoffLimit: 6
@@ -12,7 +12,7 @@ spec:
       restartPolicy: OnFailure
       containers:
         - name: provision-loki-bucket
-          image: rustfs/rustfs:1.0.6
+          image: rustfs/rustfs:1.0.7
           command: [/bin/sh, -ec]
           args:
             - |

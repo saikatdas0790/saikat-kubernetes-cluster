@@ -2,6 +2,8 @@ import hashlib
 import json
 import re
 from pathlib import Path
+import subprocess
+import tempfile
 import unittest
 
 from jinja2 import Environment
@@ -104,6 +106,31 @@ class ApexRecordsTests(unittest.TestCase):
         zone = next(zone for zone in inventory["pdns_zones"] if zone["name"] == "oleole.ai")
         self.assertEqual(zone["apex_ipv4_addresses"], self.external_addresses)
         self.assertFalse(set(zone["apex_ipv4_addresses"]) & set(self.node_addresses))
+
+    def test_seed_loads_snapshots_only_for_missing_zones(self):
+        job = yaml.safe_load((self.dns_directory / "pdns-db-seed.yaml").read_text())
+        command = job["spec"]["template"]["spec"]["containers"][0]["command"][-1]
+        zone_loop = command[command.index("while read -r zone"):command.index("done < /zones/zones")]
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            snapshot_directory = Path(temporary_directory)
+            for zone_name in ("existing.example", "missing.example"):
+                (snapshot_directory / f"{zone_name}.zone").write_text("snapshot\n")
+            result = subprocess.run(
+                ["bash", "-ec", '''
+pdnsutil() {
+  shift
+  case "$1 $2" in
+    'zone list-all') printf 'existing.example\n' ;;
+    *) printf '%s %s %s\n' "$1" "$2" "$3" ;;
+  esac
+}
+''' + zone_loop.replace("/seed/", str(snapshot_directory) + "/") + "\ndone"],
+                input="existing.example true\nmissing.example true\nnew.example false\n",
+                text=True, capture_output=True, check=True,
+            )
+        self.assertNotIn("zone load existing.example", result.stdout)
+        self.assertIn("zone load missing.example", result.stdout)
+        self.assertIn("zone create new.example", result.stdout)
 
 
 if __name__ == "__main__":

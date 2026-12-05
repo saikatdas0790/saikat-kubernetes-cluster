@@ -1,0 +1,66 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: agent-please-durable-object-access-v2
+  namespace: rustfs
+spec:
+  backoffLimit: 6
+  activeDeadlineSeconds: 600
+  template:
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: OnFailure
+      containers:
+        - name: provision-workerd-access
+          image: rustfs/rustfs:1.0.7
+          command: [/bin/sh, -ec]
+          args:
+            - |
+              s3_admin_request() {
+                curl --fail-with-body --show-error --connect-timeout 10 --max-time 30 \
+                  --aws-sigv4 aws:amz:us-east-1:s3 \
+                  --variable '%RUSTFS_ACCESS_KEY' --variable '%RUSTFS_SECRET_KEY' \
+                  --expand-user '{{RUSTFS_ACCESS_KEY}}:{{RUSTFS_SECRET_KEY}}' "$@"
+              }
+              service_url='http://rustfs-svc:9000'
+              admin_url="$service_url/rustfs/admin/v3"
+              access_key='workerd-agent-please'
+              : "${WORKERD_SECRET_KEY:?missing workerd secret key}"
+              case "$WORKERD_SECRET_KEY" in
+                *[!a-f0-9]*) printf 'Workerd secret key must be hexadecimal\n' >&2; exit 1 ;;
+              esac
+              printf 'Verifying workerd bucket default encryption before granting access\n'
+              encryption=$(s3_admin_request "$service_url/workerd-v2?encryption")
+              case "$encryption" in
+                *'<SSEAlgorithm>AES256</SSEAlgorithm>'*) ;;
+                *) printf 'Unexpected bucket encryption: %s\n' "$encryption" >&2; exit 1 ;;
+              esac
+              printf 'Reconciling Agent Please workerd bucket policy\n'
+              s3_admin_request --request PUT --data-binary @/policy/policy.json \
+                "$admin_url/add-canned-policy?name=$access_key"
+              printf 'Reconciling Agent Please workerd identity\n'
+              printf '{"secretKey":"%s","status":"enabled"}' "$WORKERD_SECRET_KEY" |
+                s3_admin_request --request PUT --data-binary @- "$admin_url/add-user?accessKey=$access_key"
+              s3_admin_request --request PUT "$admin_url/set-user-or-group-policy?policyName=$access_key&userOrGroup=$access_key&isGroup=false"
+              printf 'Verifying Agent Please workerd can list its prefix\n'
+              curl --fail-with-body --show-error --connect-timeout 10 --max-time 30 \
+                --aws-sigv4 aws:amz:us-east-1:s3 --variable '%WORKERD_SECRET_KEY' \
+                --expand-user 'workerd-agent-please:{{WORKERD_SECRET_KEY}}' \
+                "$service_url/workerd-v2?list-type=2&prefix=agent-please%2Fdurable-object%2F"
+          envFrom:
+            - secretRef:
+                name: rustfs-credentials
+          env:
+            - name: WORKERD_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: agent-please-durable-object-provisioning
+                  key: secret-key
+          volumeMounts:
+            - name: policy
+              mountPath: /policy
+              readOnly: true
+      volumes:
+        - name: policy
+          configMap:
+            name: agent-please-durable-object-bucket-policy

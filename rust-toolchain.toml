@@ -1,6 +1,6 @@
 [toolchain]
 # * mise.lock pins the stable toolchain used by fresh checkouts.
 channel = "stable"
-components = ["rustfmt", "clippy", "rust-src", "rust-analyzer"]
+components = ["rustfmt", "clippy", "rust-src"]
 targets = ["wasm32-unknown-unknown", "x86_64-unknown-linux-musl"]
 profile = "default"

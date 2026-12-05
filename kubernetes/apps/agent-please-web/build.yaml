@@ -1,0 +1,27 @@
+apiVersion: shipwright.io/v1beta1
+kind: Build
+metadata:
+  name: agent-please-web
+  namespace: agent-please-web
+spec:
+  source:
+    type: Git
+    git:
+      url: https://github.com/saikatdas0790/saikat-kubernetes-cluster.git
+      revision: main
+  strategy:
+    name: buildkit
+    kind: ClusterBuildStrategy
+  paramValues:
+    - name: dockerfile
+      value: apps/agent-please/web/Dockerfile.buildkit
+    - name: cache
+      value: registry
+  output:
+    image: harbor.saikat.dev/agent-please-web/agent-please-web
+    pushSecret: harbor-pull-secret
+  retention:
+    succeededLimit: 3
+    failedLimit: 3
+    ttlAfterSucceeded: 1h
+    ttlAfterFailed: 24h

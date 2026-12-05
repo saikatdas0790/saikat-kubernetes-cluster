@@ -1,0 +1,11 @@
+---
+- name: Register Namecheap glue records and set custom nameservers
+  hosts: nodes
+  # ! Register all glue records serially before changing the parent delegation.
+  serial: 1
+  gather_facts: false
+  vars:
+    namecheap_domain_sld: "saikat"
+    namecheap_domain_tld: "dev"
+  roles:
+    - role: namecheap-dns

@@ -2,7 +2,8 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - flux-system/
-  - app-dashboard.yaml
+  - app-agent-please-durable-object.yaml
+  - app-agent-please-web.yaml
   - app-my-website.yaml
   - app-photoprism.yaml
   - infrastructure-alloy.yaml

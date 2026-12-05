@@ -1,0 +1,40 @@
+{
+  "name": "agent-please-durable-object",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-02",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "USER",
+        "class_name": "User"
+      },
+      {
+        "name": "PAIRING",
+        "class_name": "Pairing"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "User"
+      ]
+    },
+    {
+      "tag": "v2",
+      "new_sqlite_classes": [
+        "Pairing"
+      ]
+    }
+  ],
+  "vars": {
+    "WEBAUTHN_RP_ID": "localhost",
+    "WEBAUTHN_RP_NAME": "Agent Please",
+    "WEBAUTHN_ORIGIN": "http://localhost:8787",
+    "WEBAUTHN_ANDROID_ORIGINS": ""
+  }
+}

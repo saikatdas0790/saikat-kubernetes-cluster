@@ -1,0 +1,14 @@
+[agent-please-ios-build]
+description = "Build the Agent Please Swift package"
+dir = "apps/agent-please/ios"
+run = "swift build"
+
+[agent-please-ios-test]
+description = "Run Agent Please Swift state machine tests"
+dir = "apps/agent-please/ios"
+run = "swift test"
+
+[agent-please-ios-checks]
+description = "Build and test the Agent Please Swift package"
+dir = "apps/agent-please/ios"
+run = "swift build && swift test"

@@ -30,7 +30,7 @@
 # Usage:
 #   mise run dns-generate
 # which runs:
-#   ansible-playbook ansible/playbooks/operations/update-dns-zone-config.yml
+#   ansible-playbook ansible/playbooks/operations/dns/update-dns-zone-config.yml
 #
 # The generated files are INPUT to GitOps, not live changes: commit and push them, and
 # Flux applies. external-dns then converges the records from the DNSEndpoint — which is
@@ -49,13 +49,13 @@
 - name: Render the zone list consumed by the seed Job
   ansible.builtin.template:
     src: zones-config.yaml.j2
-    dest: "{{ playbook_dir }}/../../../kubernetes/infrastructure/external-dns/pdns-zones-config.yaml"
+    dest: "{{ playbook_dir }}/../../../../kubernetes/infrastructure/external-dns/pdns-zones-config.yaml"
     mode: '0644'
 
 - name: Render the external-dns zone flag patch
   ansible.builtin.template:
     src: zones-patch.yaml.j2
-    dest: "{{ playbook_dir }}/../../../kubernetes/infrastructure/external-dns/external-dns-zones-patch.yaml"
+    dest: "{{ playbook_dir }}/../../../../kubernetes/infrastructure/external-dns/external-dns-zones-patch.yaml"
     mode: '0644'
 
 # Read the rendered files back and prove each one carries every declared zone.
@@ -227,17 +227,8 @@
     label: "{{ item.host }}"
   when: hostvars[item.host].powerdns_frontend_address is defined
 
-# The seed Job reads this ConfigMap's CONTENT, so a zone change does not alter the
-# Job's pod template — which means no immutable-template error (good) but also no
-# restart. A Completed Job never runs again on its own, so a newly added zone is
-# silently ignored until the Job is deleted and Flux recreates it. That silence is
-# the same failure shape as the flag bugs, so it is called out here rather than
-# left to be remembered.
 - name: Remind that the seed Job must be re-run for a zone change
   ansible.builtin.debug:
     msg: >-
-      ZONES CHANGED → the seed Job reads this list at run time, but a Completed Job
-      will not re-run itself. After pushing, delete it so Flux recreates it:
-        kubectl -n external-dns delete job pdns-db-seed
-      Skipping this leaves the new zone absent from PowerDNS while the config claims
-      it exists.
+      When adding a zone, bump metadata.name in pdns-db-seed.yaml so Flux creates a
+      new Job. A completed Job does not rerun when its ConfigMap changes.

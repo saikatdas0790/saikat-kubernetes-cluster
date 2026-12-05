@@ -179,11 +179,12 @@ meaningful once a shipped unit in the image genuinely errors.
 
 ## Roles and playbooks
 
-- Playbooks in `ansible/playbooks/operations/` are thin single-play wrappers: a `roles:` list or minimal `include_role` for pre/post task files. No conditional logic, loops, or non-role modules in playbooks.
+- Playbooks in `ansible/playbooks/operations/<domain>/` are thin single-play wrappers: a `roles:` list or minimal `include_role` for pre/post task files. No conditional logic, loops, or non-role modules in playbooks.
 - Roles are atomic, independently executable, and contain only role-specific conditions. Do not call `include_role` inside a role or hide orchestration there.
 - A playbook orchestrates the ordered sequence of roles. Add new capabilities as roles to an existing playbook; ask before creating a structurally distinct playbook with a different host target or lifecycle stage.
 - Reboot handling belongs only in `base-system`, using `/var/run/reboot-required` and `ansible.builtin.reboot`. Playbooks orchestrate across nodes.
-- Multi-node operations are serial: complete and verify one node before starting the next. Use `include_tasks` loops for serial work within a role.
+- **Full recovery before the next node (hard rule, no exceptions).** Node `Ready` and healthy etcd are not enough. Verify that the previous node's workloads and storage drivers are back, affected services respond through their normal endpoints, and Longhorn has restored the configured healthy replica count with no rebuilds still in progress. If any check fails or cannot be verified, stop rather than moving to the next node. Use `include_tasks` loops for serial work within a role.
+- **Check observability before continuing.** Review current Kubernetes warnings in Headlamp (or the Events API), active Prometheus and Grafana alerts, and Longhorn volume, replica, and rebuild health. Resolve active warnings before proceeding. Confirm that old event records are historical rather than treating their continued presence as a current failure. If any required monitoring source is unavailable, stop. The reboot-only playbook waits for workload rollout and for all Prometheus alerts except the Watchdog to clear.
 - Error handling belongs in roles: use `fail`, `assert`, appropriate `changed_when`, and explicit failure checks. Playbooks contain orchestration only.
 - Run `mise run ansible-lint` before Ansible changes and before review. Playbooks and roles must pass.
 
@@ -192,24 +193,45 @@ The root `AGENTS.md` retains the shared immutable-infrastructure, production-saf
 ### Current lifecycle entry points and limits
 
 Run from the repository root with
-`mise run ansible-playbook -- ansible/playbooks/operations/<operation>.yml -e target_host=<node>`.
+`mise run ansible-playbook -- ansible/playbooks/operations/<domain>/<operation>.yml -e target_host=<node>`.
 Use `init-control-plane.yml` for bootstrap, `add-node.yml` for joining either node role,
-`remove-node.yml` for retirement, and `upgrade-node.yml` for the existing upgrade path.
+`remove-node.yml` for retirement, and `upgrade-kubernetes-node.yml` for the existing
+Kubernetes upgrade path. The latter is not an OS-only maintenance playbook.
+Use `reboot-updated-node.yml -e target_host=<node>` to activate OS updates already
+installed on a stacked control plane. It reboots only when required, never runs
+APT or resets kubeadm, and checks etcd, Kubernetes, RustFS and Longhorn before
+and after the reboot. Finish verification before targeting another node.
+Use `prepare-rustfs-disks.yml -e target_host=<node>` to format and mount newly
+attached disks already declared in `rustfs_data_disks`, one node at a time. It
+never removes or replaces a disk. Run it before declaring PVs for a new pool.
+On Azure, use a guest reboot, not Stop (deallocate) or Redeploy, to keep the VM
+allocated. See [Azure VM power states](https://learn.microsoft.com/en-us/azure/virtual-machines/states-billing)
+and [Update Manager reboot settings](https://learn.microsoft.com/en-us/azure/update-manager/manage-vms-programmatically).
 Bootstrap runs provisioning and base setup too; it is not merely an idempotent
 `kubeadm init` wrapper to rerun against an established control plane.
+
+For new Central India control planes, `provision-azure-control-plane.yml` uses the
+Azure collection with the localhost SDK environment from `mise run azure-ansible-setup`
+and the signed-in Azure CLI identity. Pass one declared `target_host`. The VM
+declaration reuses the cluster subnet and network security group and creates no
+RustFS data disk. Verify the VM and its addresses before declaring and joining it
+through `add-node.yml`; finish live validation before provisioning the next one.
 
 **Pass an explicit target.** Add and upgrade default to all `nodes`, serially;
 bootstrap defaults to `control_plane`. Removal's initial Beszel cleanup play also
 defaults to all `nodes`, before the localhost removal role validates `target_host`.
 Do not rely on a later validation task to protect an earlier play.
 
-**Existing upgrade behavior is not the immutable provisioning policy.** The active
-roles are `upgrade-control-plane` and `upgrade-worker`, not `node-upgrade`. They run
-in-place package upgrades and handle their own reboots. Workers retain their Node
-registration; control planes reset and rejoin when rebooting. The playbook runs in
-inventory order, with no separate control-plane-first phase or inter-node pauses.
-These are implementation limitations, not exceptions authorizing new in-place
-maintenance or reboot logic outside `base-system`.
+**OS package updates use `update-node-packages.yml`; Kubernetes upgrades remain
+reprovisioning.** The OS-only path runs `apt update` and safe `apt upgrade` serially,
+holds containerd and Kubernetes packages, and reboots only when the OS requests it.
+
+**Existing Kubernetes upgrade behavior is not the immutable provisioning policy.**
+The active roles are `upgrade-control-plane` and `upgrade-worker`, not `node-upgrade`.
+They run in-place package upgrades and handle their own reboots. Workers retain their
+Node registration; control planes reset and rejoin when rebooting. The playbook runs
+in inventory order, with no separate control-plane-first phase or inter-node pauses.
+Do not use it for OS-only maintenance.
 
 **Serial execution and confirmation do not prove quorum safety.** The control-plane
 upgrade check counts Kubernetes Ready nodes, including the target; removal has no
@@ -238,7 +260,11 @@ remains available for a separately reviewed hub recovery or configuration change
 
 Beszel's host-side systemd agent configuration is not expressible by Kubernetes
 resources. Use `update-beszel-agents.yml` for approved runtime configuration
-changes through the existing agent role, serially and with an explicit target.
+changes or binary upgrades, serially and with an explicit target. Renovate tracks
+the literal GitHub release URL in the role defaults; merging a version bump does
+not deploy it to existing hosts. Verify the new agent version in the hub after
+each upgrade. The Linux binary reports [pending package updates](https://beszel.dev/guide/package-updates)
+using the host's package metadata.
 The [Beszel binary agent](https://beszel.dev/guide/additional-disks) uses
 `EXTRA_FILESYSTEMS` for additional mounts. Derive it from each host's
 `rustfs_data_disks` mount paths and verify the additional usage and I/O charts
@@ -246,7 +272,7 @@ on that host's system page; the root disk charts remain separate.
 Flush restart handlers before checking the running process's HUB_URL, keep its
 credential-bearing environment out of logs, and verify hub metrics before moving
 to the next node or retiring the previous endpoint. This does not authorize node
-provisioning, binary upgrades, or unrelated host changes.
+provisioning or unrelated host changes.
 
 ## Inventory: one node list, derived role groups
 
@@ -257,7 +283,7 @@ plugin), so the two views cannot drift from the list — which a hand-maintained
 list could not guarantee.
 
 **One operation per lifecycle stage, not one per node kind.** `add-node.yml` and
-`upgrade-node.yml` each handle both control planes and workers; the host's `node_role`
+`upgrade-kubernetes-node.yml` each handle both control planes and workers; the host's `node_role`
 decides which roles run. This replaced `add-worker`/`add-control-plane` and
 `upgrade-worker`/`upgrade-control-plane`, which had already drifted apart (different
 `storage-longhorn` placement; only the control-plane path ran `node_provider_address`,

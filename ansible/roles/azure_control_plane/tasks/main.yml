@@ -1,0 +1,99 @@
+---
+- name: Require one explicitly declared Azure control-plane target
+  ansible.builtin.assert:
+    that:
+      - target_host is defined
+      - target_host in azure_control_plane_virtual_machines
+    fail_msg: Pass exactly one declared Azure VM name as target_host.
+
+- name: Derive the infrastructure SSH public key
+  ansible.builtin.command:
+    argv:
+      - ssh-keygen
+      - -y
+      - -f
+      - "{{ playbook_dir }}/../../../../.saikat-machine-access-ed25519"
+  changed_when: false
+  check_mode: false
+  register: azure_control_plane_public_key
+  when: target_host not in azure_control_plane_existing_network_interfaces
+
+- name: Provision the regional static public IPv4 address
+  azure.azcollection.azure_rm_publicipaddress:
+    auth_source: cli
+    subscription_id: "{{ azure_control_plane_subscription_identifier }}"
+    resource_group: "{{ azure_control_plane_resource_group }}"
+    location: "{{ azure_control_plane_location }}"
+    name: "{{ target_host }}-ip"
+    allocation_method: static
+    sku: standard
+  register: azure_control_plane_public_address
+  when: target_host not in azure_control_plane_existing_network_interfaces
+
+- name: Provision the network interface in the existing cluster subnet
+  azure.azcollection.azure_rm_networkinterface:
+    auth_source: cli
+    subscription_id: "{{ azure_control_plane_subscription_identifier }}"
+    resource_group: "{{ azure_control_plane_resource_group }}"
+    location: "{{ azure_control_plane_location }}"
+    name: "{{ azure_control_plane_existing_network_interfaces.get(target_host, target_host ~ '-nic') }}"
+    virtual_network: "{{ azure_control_plane_virtual_network }}"
+    subnet_name: "{{ azure_control_plane_subnet }}"
+    security_group: "{{ azure_control_plane_network_security_group }}"
+    enable_accelerated_networking: true
+    ip_configurations:
+      - name: ipconfig1
+        public_ip_address_name: "{{ azure_control_plane_existing_public_addresses.get(target_host, target_host ~ '-ip') }}"
+  register: azure_control_plane_network_interface
+  when: not ansible_check_mode or target_host in azure_control_plane_existing_network_interfaces or not azure_control_plane_public_address.changed
+
+- name: Provision the Ubuntu VM with no additional data disks
+  azure.azcollection.azure_rm_deployment:
+    auth_source: cli
+    subscription_id: "{{ azure_control_plane_subscription_identifier }}"
+    resource_group: "{{ azure_control_plane_resource_group }}"
+    location: "{{ azure_control_plane_location }}"
+    name: "{{ target_host }}-compute"
+    template:
+      $schema: https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#
+      contentVersion: 1.0.0.0
+      resources:
+        - type: Microsoft.Compute/virtualMachines
+          # ! Explicit Standard security requires Compute API 2025-11-01 or newer.
+          apiVersion: '2026-04-01'
+          name: "{{ target_host }}"
+          location: "{{ azure_control_plane_location }}"
+          properties:
+            hardwareProfile:
+              vmSize: "{{ azure_control_plane_virtual_machine_size }}"
+            securityProfile:
+              securityType: Standard
+            storageProfile:
+              diskControllerType: NVMe
+              imageReference:
+                publisher: canonical
+                offer: ubuntu-26_04-lts
+                sku: server
+                version: latest
+              osDisk:
+                createOption: FromImage
+                diskSizeGB: "{{ azure_control_plane_os_disk_size_gibibytes | int }}"
+                caching: ReadWrite
+                deleteOption: Delete
+                managedDisk:
+                  storageAccountType: StandardSSD_LRS
+            osProfile:
+              computerName: "{{ target_host }}"
+              adminUsername: "{{ azure_control_plane_administrator }}"
+              linuxConfiguration:
+                disablePasswordAuthentication: true
+                ssh:
+                  publicKeys:
+                    - path: "/home/{{ azure_control_plane_administrator }}/.ssh/authorized_keys"
+                      keyData: "{{ azure_control_plane_public_key.stdout }}"
+            networkProfile:
+              networkInterfaces:
+                - id: "[resourceId('Microsoft.Network/networkInterfaces', '{{ target_host }}-nic')]"
+  when:
+    - not ansible_check_mode
+    - target_host not in azure_control_plane_existing_network_interfaces

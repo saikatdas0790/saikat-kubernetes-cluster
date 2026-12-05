@@ -22,7 +22,7 @@ Keep either path declarative; a scheduling guard is not a substitute for a hard 
 - `kubectl drain/cordon/uncordon/taint/label/annotate` (use Ansible `node-*` roles or git)
 - `kubectl run`
 - Direct `helm` CLI mutations (install/upgrade/uninstall/repo add) — must be inside Ansible roles
-- SSH mutating commands (`apt`, `systemctl restart`, `kubeadm`, manual file copies)
+- Ad-hoc SSH mutating commands (`apt`, `systemctl restart`, `kubeadm`, manual file copies). Routine OS package updates are the one exception: use `update-node-packages.yml`, which runs serial `apt update`/`apt upgrade`, holds Kubernetes and containerd packages, and reboots only when the OS requests it.
 - **SQL mutations on live databases** (`ALTER USER`, `ALTER ROLE`, `CREATE DATABASE`, password changes, schema mutations via `kubectl exec -- psql -c ...` or any SQL client). All database configuration (passwords, roles, schemas) must be managed declaratively through the operator's CR spec (e.g., CNPG `enableSuperuserAccess` + `superuserSecret`) or through Ansible roles — never via imperative SQL against a live database.
 
 **Allowed read-only only:** `kubectl get/describe/logs/events/top/diff/auth/can-i`, `kubectl version`, `kubectl api-*`, etc.
@@ -39,7 +39,7 @@ Built-in primitives > ecosystem projects > third-party. Flux > Argo CD. CRD-nati
 **Decision rule:** "Does Kubernetes/CNCF already provide this?" before choosing third-party. Document rationale for exceptions.
 
 ### 1. Immutable Infrastructure
-Nodes are **never patched in place**. Reprovision from a clean slate on every run of a provisioning playbook/role.
+Reprovision from a clean slate on every run of a provisioning playbook/role. Routine OS package updates are the one in-place exception: `update-node-packages.yml` runs serial apt updates with Kubernetes and containerd packages held, then reboots only when `/run/reboot-required` exists. Kubernetes upgrades and OS baseline changes still require reprovisioning.
 
 - No "already done" guard logic in roles (provision, storage-longhorn, etc. always run fully).
 - Correctness/safety nets only (e.g. don't double-add a btrfs device).
@@ -90,8 +90,18 @@ Never use terminal commands (`sed`, `awk`, `echo >`, `cat >`, `tee`, `tr`, `perl
 ### Default-First Configuration (Hard Preference)
 Use maintainer defaults. Omit settings that merely restate them. Override a default only when it fails a concrete requirement and upstream documentation prescribes the change. Record the failure or unmet requirement and the upstream rationale beside the override. Explicit security and privacy requirements, such as binding a private service to loopback, must still be enforced.
 
+### Native Platform Preferences (Hard Preference)
+For native apps, choose technology in this order: the platform's native language, native framework and APIs, first-party libraries, then popular, modern, actively maintained ecosystem libraries. Prefer that order over cross-platform abstraction or a library that is merely familiar. Examples: Kotlin and Swift for app code; Jetpack Compose and SwiftUI for UI; Android Credential Manager and AuthenticationServices for passkeys; CameraX/ML Kit and AVFoundation for camera and QR work. A cross-platform library is justified only when the platform-native option cannot meet a concrete requirement.
+
+### Platform-Native UI (Hard Preference)
+Use native controls and platform behavior as much as possible. Do not build heavy custom UI just to make every platform look identical. When in doubt, choose the modern platform-native control: it brings accessibility, input handling, localization, dark mode, and OS conventions with it. As Rich Harris puts it, "use the platform."
+
+Brand tokens, shared state machines, and feature parity do not require pixel-identical widgets. Apply the shared palette and typography to native controls; keep custom drawing for brand artwork and for capabilities the platform genuinely lacks. Do not replace a native button, text field, navigation stack, sheet, camera preview, or progress indicator with a bespoke lookalike.
+
 ### Docs-First for Tooling (Hard Rule)
 When using a tool or library for the first time (or encountering a non-trivial configuration question), **always check the official documentation first** before trial-and-error. Find the canonical/prescribed way to do it, implement that, and record it in AGENTS.md under the relevant tooling section. Never guess at API shapes, configuration fields, or patterns — fetch the docs, read the prescribed approach, and follow it exactly. This prevents hours of wasted iteration on wrong assumptions.
+
+**When stuck, stop and read the official documentation before trying arbitrary fixes.** Use it to form an informed hypothesis about the failure and the supported recovery path. Do not randomly patch, toggle settings, or change several variables at once. If the docs do not cover the situation, inspect the upstream implementation and record the evidence before proceeding.
 
 **Binary search debugging for procedural code:** When stuck after a couple of failed iterations on Dockerfiles, scripts, or any multi-step procedural code, comment out everything except the first essential step. Verify it works (locally + in-cluster). Then uncomment one line/step at a time, verifying each works before proceeding to the next. This isolates the exact failing step without rewriting from scratch.
 
@@ -100,20 +110,24 @@ Select the latest stable release compatible with the cluster. When a deployment 
 
 ### Dependency Update Discovery
 
-Dependabot owns application dependency manifests, Dockerfiles, and GitHub Actions;
-keep its directories aligned with maintained projects. Renovate owns mise tools,
-Ansible dependencies, and the generic infrastructure release/image discovery below.
-Assign each dependency to one bot; disable Renovate managers covered by Dependabot.
+Renovate manages version updates for application dependencies (npm, Gradle/Android,
+SwiftPM/iOS), Dockerfiles, GitHub Actions, mise tools, Ansible dependencies, and the
+infrastructure releases and images below. Keep GitHub vulnerability alerts enabled
+independently of version updates.
+Dependabot also opens daily PRs for npm, Python, GitHub Actions, Dockerfile,
+Gradle/Android, and SwiftPM/iOS updates for visibility. Only Renovate auto-merges
+its own PRs; do not enable auto-merge for Dependabot PRs.
 
-Dependabot updates, including majors, are squash-merged only after the Linux/macOS
-infrastructure checks and website type-check, tests, and build pass for the tested
-head against `main`. Enforce this in the merge workflow, not branch-wide rules:
-Flux writes website image tags directly to `main`. The privileged `workflow_run`
-job must not check out or execute pull request code or consume its artifacts.
-[GitHub's native auto-merge](https://docs.github.com/en/code-security/tutorials/secure-your-dependencies/automate-dependabot-with-actions#enabling-automerge-on-a-pull-request)
-waits for branch protection requirements, not workflow-local gates. Use GitHub's
-[privileged follow-up workflow pattern](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_run)
-instead. After `main` advances, PRs need fresh check runs against the new base.
+[Renovate-managed auto-merge](https://docs.renovatebot.com/key-concepts/automerge/)
+squash-merges updates after reported CI checks pass and refreshes branches behind
+`main`. Infrastructure Releases (Linux) and Website Checks run on PRs.
+GitHub does not independently require those checks: a missing check is not a
+failure. Flux continues writing image tags directly to `main`.
+
+**Automerge is universal (Hard Rule).** Never add per-package `automerge: false`,
+`dependencyDashboardApproval`, or similar opt-outs. If an upgrade needs
+coordination, make the declaration forward-compatible and encode the safety in
+validation; do not disable automerge for that dependency.
 
 **New image declarations must be automatically discoverable without per-image changes to `renovate.json`.** Prefer built-in managers and generic structured-data discovery. Use complete `image: repository:tag` references, or declare `repository` alongside `tag`/`version` in Helm image objects; never leave a tag-only override whose repository exists only in chart defaults. Do not add image-specific extractors. Validate additions with `mise run renovate-configuration-checks`. Flux retains ownership of internally built application image updates.
 
@@ -142,8 +156,13 @@ This exception applies to the mise-only wording elsewhere in this document, incl
 ### Local Pull Request Validation (Preference)
 Run the same existing mise tasks locally against the exact changes being merged, and proceed when the relevant local checks pass rather than waiting for GitHub Actions. Keep CI and Renovate auto-merging enabled; do not rerun or watch Actions merely to duplicate successful local validation. Respect any enforced GitHub required checks without administrator bypasses. This preference does not waive post-push Flux reconciliation and production health verification.
 
-### Isolated Worktrees (Preference)
-Use a separate Git worktree for changes by default, especially when other sessions or the operator are editing the repository. Never switch branches, stage, or commit another task's shared checkout. Start from the appropriate committed base and validate the combined result before merging; do not copy unrelated uncommitted edits. In the VS Code Agents window, select New Worktree; `sessions.useWorktree` sets the initial default, but an existing workspace remembers its last isolation choice. Worktrees isolate files, not cluster operations or ports, so continue coordinating production changes.
+### Local Browser Validation Before Push (Hard Rule)
+**Never use production as the test environment for user-facing changes.** Before pushing, run the local app and exercise the changed flow in a real browser through Chrome DevTools MCP: sign in, perform the action, verify the visible result and realtime updates, and check the console for errors. A passing build, unit test, or type-check does not replace this.
+
+If local development servers break while working (for example Vite serving stale optimized dependencies after `npm ci`, or a hung workerd after a file move), restart them and confirm the browser flow works before continuing. Do not push first and wait for a deployment to discover local breakage. This rule applies to every UI change, including refactors that look behavior-preserving.
+
+### Worktrees (Opt-in)
+Work directly on `main` in the current checkout by default. Do not create a separate Git worktree unless the operator explicitly asks for one. Preserve other sessions' and the operator's changes: never switch branches, stage, or commit another task's checkout. If edits conflict, stop and coordinate before proceeding. When a worktree is requested, start from the appropriate committed base and validate the combined result before merging. Worktrees isolate files, not cluster operations or ports.
 
 ### Leptos Macro-Free & Builder Syntax (Hard Rule)
 All Leptos-rs UI code must avoid macros wherever a macro-free alternative exists. This is a hard preference against macros in all Rust code we write, not just Leptos — macros bypass rust-analyzer's type inference, autocomplete, refactoring, and error messages. Apply the following rules to all Leptos components, pages, and views across the repo — both new code and existing code. When touching any file that violates these rules, convert it in the same change (gradual migration, no big-bang rewrite):
@@ -228,6 +247,15 @@ When the operator makes manual changes in parallel with agent work (dependency b
 
 **Colocate logic beside its caller (Hard Rule).** Business/data logic lives in the same folder as the UI (or other code) that calls it — feature-local by default, not in a parallel "core/common/utils" tree. Only when MULTIPLE features consume the same logic should it graduate to a shared location (and ask before creating that shared module). Do not pre-create shared/core modules "for later" — dead code ahead of its first consumer is speculative structure.
 
+### Call-Site Composition (Hard Preference)
+Compose state machines and their actors at the call site that uses them — for UI, the composable/view/render function itself. All invocations and initialization belong at that call site. Do not create ViewModels, presenters, controllers, service locators, DI containers, or wrapper classes whose only job is to hold a machine or initialize its dependencies.
+
+Pass platform capabilities (`Activity`, `Context`, `URLSession`, `HttpClient`, clock, randomness) directly into the machine's actors at the composition site. Use the platform's native retention at the call site when state must survive a configuration change (for example `rememberSaveable`/`retain` in Compose); do not introduce a state-holder class for that purpose. For non-UI lifecycles, compose the machine at its nearest caller.
+
+This keeps the machine, its actors, and its caller readable in one place. A factory function that returns the machine's actor set is acceptable when it is called directly from the composition site; an object that owns the machine and hides its construction is not.
+
+**MVVM is not our pattern.** Do not add `ViewModel`, presenter, controller, or observable state-holder classes between the machine and the UI. The UI reads `machine.state` directly and changes it only by sending typed events to that machine. A machine reference, not a wrapper, is the state-holder abstraction.
+
 ### UI File Organisation: Suffixes, Previews, Atomic Components (Hard Rule)
 **Applies to every UI we write, in every stack**, including Svelte (`apps/my-website`) and any future UI. Platform-specific spelling belongs in the app's own AGENTS.md; the shape is the same everywhere:
 
@@ -249,6 +277,13 @@ When the operator makes manual changes in parallel with agent work (dependency b
    **Promotion trigger is a second consumer, never anticipation** — the same rule as every other shared module. Feature-local UI stays in the feature folder until a second feature actually uses it.
 
    Atomic design is technology-agnostic (Frost applies it to native Instagram, not CSS) — the taxonomy is for placement and naming, not for a particular framework.
+
+**Brand assets are shared across platforms.** Cross-platform identity, design tokens, Agent P source artwork, motion contracts, and generation prompts live in `apps/agent-please/brand/`; read its `AGENTS.md` before changing product UI. Web and native apps consume those tokens and assets rather than inventing per-app palettes, mascots, or motion languages.
+
+### Cross-Client Feature Parity (Hard Rule)
+Whenever a feature is added or existing UI changes in one client, update every other client that already has that feature in the same change. Check the web, iOS, and Android apps before declaring the work done; a backend or API change that alters client-visible behavior includes the corresponding client updates, tests, and documentation. A client that does not implement the feature is not required to gain it, but a client that does must not be left with stale behavior.
+
+Treat this as part of the definition of done, not a follow-up. If a client cannot be updated in the same change, stop and agree the sequencing with the operator rather than silently shipping divergence.
 
 ### Zero Warnings in Maintained Code (Hard Rule)
 Code we maintain compiles and lints with **zero warnings** — not "acceptable" warnings, zero. A warning is a fix-item, never background noise: it either gets fixed in the same change that introduced it, or the change isn't done. This covers compiler warnings, linter violations, and generator/tool warnings emitted while processing our inputs. Warnings originating in an upstream dependency's OUTPUT (e.g. swift-openapi-generator warnings caused by anyOf-null schemas in a service's OpenAPI spec) are fixed by a PR to the upstream repo — the same contract-improvement flow as spec defects — never ignored. The bar: `mise run <app>-checks` (or the equivalent suite) ends clean, including the toolchain's warning output.
@@ -275,7 +310,17 @@ When `#[cfg]` feature gates cause a variable/function/import to be unused in som
 **Surface upstream API errors verbatim — never bury them in generic custom messages (Hard Rule).** In ALL API-consumer code (Swift data sources, Rust service clients, reducers calling external services, CLI wrappers), error paths must carry the upstream status code AND response body through to the user-facing error — the API's own words ("Name 'X' is already taken", FastAPI's `detail` array, the provider's error JSON) are the message. Never replace them with invented generic text like "unexpected response (spec drift)" or "something went wrong": it misclassifies real server failures as contract bugs and sends diagnosis to the wrong layer (observed: a live HTTP 500 from LLM generation was reported as "spec drift" — the iOS `undocumented()` mapping discarded the status and body the generated client already carried). Rules: (1) error types propagate `statusCode` + `body`, (2) response bodies are surfaced verbatim (cap buffering, e.g. 1 MB), (3) custom text is a FALLBACK only when the upstream body is unreadable, and it must include the status code, (4) `LocalizedError`/display mappings prefer the upstream body first.
 
 ### Finite State Machines for Stateful Logic (Hard Rule)
-**Model anything stateful as a finite state machine — in any language, not just UI.** The trigger is not "is this a screen?" but **"does this hold more than one meaningful mode?"** If a type has a lifecycle with transitions, a phase/step/stage, a status that moves through stages, or two or more fields that must agree, it is a state machine — model it as one. Applies to Swift, Rust, TypeScript, Python, Ansible/ops code — everything.
+**Model anything stateful as a finite state machine — in any language, not just UI.** The trigger is not "is this a screen?" but **"does this hold more than one meaningful mode?"** If a type has a lifecycle with transitions, a phase/step/stage, a status that moves through stages, or two or more fields that must agree, it is a state machine — model it as one. Applies to Swift, Rust, Kotlin, TypeScript, Python, Ansible/ops code — everything.
+
+**No function spread (Hard Rule).** State is declarative and discrete; all accompanying logic lives in the state machine's transition or its effects, never scattered across helper functions, methods, or utility modules. This applies in every language and to both pure/transactional logic and side effects:
+- **State** is a closed set of typed states/events with payloads in the variants. Invalid combinations are unrepresentable.
+- **Transitions** are pure `switch`/`match`/`when` functions from `(state, event)` to the next state and effects. Inline decision logic into the transition cases rather than delegating to private helpers; a large, readable transition table is preferable to many small functions that must be chased during review.
+- **Effects** are the only place side effects happen. The machine executes effects through injected actors (Swift `Actors`, Kotlin `Actors`, XState `setup({ actors })`). Actors are thin I/O wrappers that call the platform and send result events back; they do not decide state.
+- **Pure transformations** belong inline at the call site, in the transition, or in value types used by it. Do not create function grab-bags (`Utils`, `Helpers`, `Mappers`) or one-line wrappers that merely rename an expression. If a computation is reused, model it as a value type with a computed property or keep it in the owning machine.
+- **No helper functions by default.** Do not write `private fun statusText(...)`, `errorMessage(...)`, `buildRequest(...)`, or similar mapping/formatting helpers. Inline the `when` expression or calculation at the call site, even when it is repeated. This applies to UI text mapping as much as to business logic. Composable decomposition is allowed only for UI structure, not for state/decision logic.
+- **Review criterion:** "Is this state, a transition, or an effect?" If it is none of those, it should not exist. Small helpers add up: ten trivial functions are harder to review than one explicit transition table.
+
+This is stricter than ordinary "extract a helper" advice. Do not add a helper just because a function is long; split the state/event model instead, or keep the transition cases explicit. Apply it to new code and refactor touched code that violates it.
 
 In scope (non-exhaustive):
 - **UI/screen lifecycle** — a sheet, form, wizard, or flow (which screen/step/phase are we in).
@@ -286,11 +331,13 @@ In scope (non-exhaustive):
 
 The reference model is **XState** (https://stately.ai/docs — read the docs, not this summary, before designing a machine); we **port the model, not the library**.
 
+**JavaScript and TypeScript use XState itself (Hard Preference) — XState everywhere.** For any JS/TS we write, model any state we represent with XState and use the official framework binding (`@xstate/svelte` for Svelte). This is the default mindset, not a threshold reserved for complex flows: if a value changes over time, it belongs in a machine. Components read `$snapshot` and send events; they do not maintain parallel derived state, hand-rolled reducer/state-machine types, boolean state bags, or ad hoc orchestration. Use the current XState APIs (`setup`, `createMachine`, `assign`, invoked actors) and keep I/O in thin actor wrappers. Stateless transformations remain pure functions. Apply this to all new code and migrate an existing hand-rolled machine when its file is touched.
+
 **Why:** state bugs come from invalid states being *representable* — a boolean pair that should never be `(true, true)`, a phase enum plus three optionals that must agree, a "deleted" flag on an entity that is also still listed. An FSM makes illegal states unrepresentable and illegal transitions explicit, so the bug cannot be *written* rather than merely not-yet-observed. (Concrete precedent: the deleted-bot resurrection — a profile row, an id list, and an existence marker that could all disagree, with no single owner of the invariant.)
 
 **Do not model a machine where there is genuinely no state change.** A pure function, a stateless transformation, or a value with one mode is not a state machine — wrapping it in one is ceremony. The rule is "anything *stateful* is a machine", not "everything is a machine".
 
-**Swift and Rust default to this model for all new, rewritten, or refactored non-trivial logic**, especially stateful logic. Prefer explicit states and payload-bearing events for workflows and processing rather than scattered flags, callbacks, or ad hoc orchestration. Trivial stateless calculations remain pure functions; complexity alone does not justify inventing a lifecycle that does not exist. Apply this incrementally to touched code, not as an unrelated repository-wide rewrite.
+**Swift, Rust, and Python use the same explicit-state model (Hard Preference).** For all new, rewritten, or refactored non-trivial logic, model state as a finite set of strongly typed states and events, with payloads embedded in the state/event variants, and a pure transition function. Do not scatter state across optional fields, boolean flags, stringly-typed status values, or mutable dictionaries. Swift and Rust enums with associated values are algebraic data types: they make illegal states unrepresentable and let the compiler enforce exhaustive transitions. Python uses `Enum` plus frozen dataclasses (or discriminated unions) and `match` to get the same explicit shape. Trivial stateless calculations remain pure functions; complexity alone does not justify inventing a lifecycle that does not exist. Apply this incrementally to touched code, not as an unrelated repository-wide rewrite.
 
 #### The core model: a snapshot is finite state PLUS context
 
@@ -362,9 +409,11 @@ A running machine **is an actor** — it owns its state, processes **one event a
 
 XState exposes `initialTransition(machine)` and `transition(machine, state, event)` — **pure** functions returning `(nextState, actions)`. Port this: the machine's `transition` decides the next state and *returns* the effects; the caller performs the I/O. That makes every transition unit-testable with no network, no database, no clock.
 
-#### Swift and Rust implementation conventions
+#### Swift, Rust, and Python implementation conventions
 
 - **Pure kernel, thin actor runtime.** Represent finite states and events as enums with associated payloads. Compute `(nextSnapshot, effects)` from `(snapshot, event)` synchronously and without I/O; when there are no effects, returning only the next snapshot is sufficient. The runtime installs the returned snapshot and executes typed effects. Success, failure, cancellation, and timer results return as payload-bearing events, never as direct state mutation. Supply time, randomness, and external results as inputs rather than reading them inside transitions. Initialization must also account for initial entry effects when they exist. See https://stately.ai/docs/pure-transitions.
+- **Use the language's algebraic types.** Swift and Rust enums are the native representation of states and events: put payloads in the variants, and let exhaustive `switch`/`match` reject unhandled combinations. Python uses `Enum` tags with frozen dataclasses (or a discriminated union of dataclasses) and `match`; do not substitute mutable dicts, tuples of optionals, or stringly-typed event payloads.
+- **Python keeps the same pure transition boundary.** Implement `transition(snapshot, event)` as a pure function returning the next snapshot and typed effects, with I/O in a thin async wrapper that sends completion/failure back as events. Use `match` for transition selection and keep state/event payloads as immutable dataclasses.
 - **Keep case arms short.** Once a `switch`/`match` arm exceeds roughly 8-10 lines of logic, extract that logic into a colocated pure function and accompany it with unit tests. Keep transition selection visible in the arm. This specific extraction is pre-approved under the Colocated Code rule; it does not authorize generic wrappers, managers, or shared utility modules.
 - **Swift concurrency uses `actor`, not a shared mutable struct.** A non-concurrent machine may be a value-type struct returning a new snapshot. A concurrent lifecycle is owned by a Swift actor whose event handler delegates to the same synchronous pure kernel. Commit the transition before any `await`: Swift actors are reentrant across suspension points, so actor isolation alone does not guarantee that an entire asynchronous event handler runs uninterrupted. Perform I/O outside the pure transition and send its result back as an event. Use `Sendable` payloads and snapshots across isolation boundaries.
 - **Rust concurrency uses channels and task-owned actors.** Prefer typed channels carrying event enums with attached payloads. One owning task/thread receives events and applies the pure transition sequentially; other tasks communicate through channels instead of shared mutable machine state or mutex-protected state bags. Execute asynchronous effects without blocking the event receiver where cancellation or other events must remain responsive, and send completion/error events back to the owner. Choose channel bounds and backpressure deliberately, and handle receiver closure and actor shutdown explicitly.
@@ -431,7 +480,7 @@ Maintain a top-level `constants.rs` beside `lib.rs` for constants shared between
 - Storage (Longhorn): see `kubernetes/infrastructure/longhorn/helmrelease.yaml` for version and settings. Default `longhorn` SC (2 replicas, LUKS2 encryption, `dataLocality: best-effort` for local primary replica). `longhorn-1replica` SC for workloads with app-layer replication. `storage-longhorn` role handles btrfs RAID0 expansion + Longhorn data dir creation on all nodes.
 - Node naming convention: `node-N` for all cluster nodes (control plane + workers). Workers still named `worker-N` until reprovisioned.
 - **kubeadm ClusterConfiguration is declarative only:** the single source of truth is `ansible/manifests/kubeadm-cluster-configuration.yaml.j2`, rendered at bootstrap and uploaded before control-plane joins. Component extraArgs are config-file-only in kubeadm v1beta4. ConfigMap edits do not propagate to running static pod manifests. The historical metrics backfill entry point is retired; future changes converge through serial node replacement using the remove/add lifecycle, with surviving etcd quorum verified before each removal. Never patch the live ConfigMap as a substitute.
-- **`apiServer.certSANs` changes require new certificates:** editing the declaration does not change existing certificates, and `kubeadm certs renew` preserves existing SANs. Node replacement remains the default; an explicitly approved, one-time SAN-only reissuance may use `ansible/playbooks/operations/reissue-api-serving-certificates.yml`. It stages and validates candidates with the existing CA, activates one API server at a time, and restores the original pair and manifest on failure. This does not authorize OS changes, node reset or etcd membership changes. **Adding a SAN must be additive**: preserve existing names and addresses, verify every serving endpoint before DNS/client cutover, and retire old names only after every client has moved. Recurring in-place backfill remains retired.
+- **`apiServer.certSANs` changes require new certificates:** editing the declaration does not change existing certificates, and `kubeadm certs renew` preserves existing SANs. Node replacement remains the default; an explicitly approved, one-time SAN-only reissuance may use `ansible/playbooks/operations/nodes/reissue-api-serving-certificates.yml`. It stages and validates candidates with the existing CA, activates one API server at a time, and restores the original pair and manifest on failure. This does not authorize OS changes, node reset or etcd membership changes. **Adding a SAN must be additive**: preserve existing names and addresses, verify every serving endpoint before DNS/client cutover, and retire old names only after every client has moved. Recurring in-place backfill remains retired.
 
 ### Storage Replication Policy
 
@@ -549,6 +598,14 @@ DNS is self-hosted, not Cloudflare. PowerDNS Authoritative runs from `kubernetes
 - Connect through a local user-profile MCP server on the machine running Chrome;
   installing a server on the remote VS Code host does not grant local browser
   access. Never copy profiles, export cookies, or expose debugging ports publicly.
+- **Validate shipped UI through the real interface (Hard Rule).** After every UI
+  change, open the running app and exercise the changed path in the browser with
+  Chrome DevTools MCP; for native apps, use Computer Use. Type checks, unit tests,
+  and production builds do not replace clicking through the actual flow. Check
+  permission prompts, media streams, console errors, and network failures, then
+  repeat the validation against production after deployment. Fake devices and
+  mocked browser APIs supplement this validation; they do not replace opening the
+  UI.
 - Enter passwords and OTPs directly in the browser, never through chat. Browser
   access does not waive approval requirements or production mutation restrictions.
 
@@ -570,7 +627,7 @@ DNS is self-hosted, not Cloudflare. PowerDNS Authoritative runs from `kubernetes
 ### Local Environment & Parity
 The root `mise.toml` is the single source of truth for tool versions, plaintext environment values, age-encrypted local secrets, and daemon definitions. Task definitions live in owner-scoped `mise/tasks/<owner>.toml` files, selected explicitly by root `[task_config].includes`. Do not add per-application tooling or secret configuration files. Keep application-specific values beside their existing root declarations.
 
-**Linux and macOS compatibility is required for shared workflows.** Windows development runs this repository inside a Linux guest; macOS runs the full stack, including native iOS development. Verify each workflow's actual CI runner rather than assuming Linux; Xcode/iOS checks require macOS. Validate shared bootstrap changes on both Linux and macOS. Use portable shell commands or explicit platform branches; Linux-only validation does not establish macOS compatibility.
+**Linux and macOS compatibility is required for shared workflows.** Windows development runs this repository inside a Linux guest; macOS runs the full stack, including native iOS development. Verify each workflow's actual CI runner rather than assuming Linux; Xcode/iOS checks require macOS. Validate shared bootstrap changes on both Linux and macOS. Use portable shell commands or explicit platform branches; Linux-only validation does not establish macOS compatibility. A workflow may run on one OS in CI when the other is covered by local validation: Infrastructure Releases runs on Ubuntu only, with macOS covered by the operator's local checks.
 
 **User dotfiles live in `~/.dotfiles`, never as a cluster-repo submodule.** Root `[bootstrap.repos]` declares the checkout. `mise run bootstrap` invokes `dotfiles-setup` after provisioning the SSH identity; the standalone task uses pinned GitHub host keys and applies only `~/.gitconfig` from the dotfiles repo's own declaration. Other machine-wide changes require explicit review in that repo. Use [mise repository bootstrap](https://mise.jdx.dev/bootstrap/repos.html) and [targeted dotfile application](https://mise.jdx.dev/cli/dotfiles/apply.html); never copy Git identity values into this repo.
 
@@ -666,7 +723,7 @@ views cannot drift from the list.
 Central India) and **8 workers**. Target via `-e target_host=...`.
 
 **One playbook per operation, not one per node kind** — `add-node.yml` and
-`upgrade-node.yml` each handle both, and the host's `node_role` decides which roles run.
+`upgrade-kubernetes-node.yml` each handle both, and the host's `node_role` decides which roles run.
 
 The traps (silent `node_role` omission, the load-bearing `10-` filename, why the groups
 exist rather than a `hosts:` expression) are in `ansible/AGENTS.md`.
@@ -689,7 +746,7 @@ exist rather than a `hosts:` expression) are in `ansible/AGENTS.md`.
   where the cause is still visible.
 - Always run playbooks in foreground.
 - **Always use mise tasks for Ansible operations.** Never invoke `ansible-playbook`, `ansible-vault`, `ansible-lint`, or `.venv/bin/ansible-*` directly — use the corresponding mise task instead:
-  - `mise run ansible-playbook -- ansible/playbooks/operations/<playbook>.yml [-e target_host=...]` — run a playbook
+  - `mise run ansible-playbook -- ansible/playbooks/operations/<domain>/<playbook>.yml [-e target_host=...]` — run a playbook
   - `mise run ansible-lint` — lint playbooks and roles (runs on `ansible/playbooks/operations/`)
   - `mise run ansible-vault-decrypt` / `ansible-vault-encrypt` — decrypt/encrypt the vault for editing
   - `mise run ansible-vault-view -- <yaml key>` — extract a single vault key (e.g. `mise run ansible-vault-view -- vault_age_private_key`)
@@ -809,7 +866,7 @@ So every `<app>-image` task passes `--cpus 17 --memory 40gb` on macOS (all but o
 
 ## Deployment / Upgrade Workflow
 
-Full clean playbook run (no partial apply). On failure: diagnose read-only, fix the role, re-run the entire playbook from scratch.
+Full clean playbook run (no partial apply). On failure: diagnose read-only, fix the role, re-run the entire playbook from scratch. The serial OS-package path is `update-node-packages.yml`; it does not upgrade Kubernetes or reset kubeadm.
 
 **When a step fails:**
 1. Read-only investigation only.
@@ -832,6 +889,8 @@ Specifically:
 ## Maintaining This Document
 
 Add to / update AGENTS.md only for new patterns, clarifications that prevent repeated mistakes, or new core constraints.
+
+**Operator corrections are durable preferences.** When the operator corrects an approach, record the generalized preference in the appropriately scoped AGENTS.md in the same change; do not treat it as a one-off instruction that applies only to the current file or task.
 
 Do **not** add one-off workarounds, temporary fixes, or incident narratives to `AGENTS.md` files. Preserve a durable implementation-specific lesson beside the owning code or manifest, with a succinct tagged comment only when names and types cannot express it. Preserve a reusable folder-wide rule in that folder's `AGENTS.md`.
 

@@ -81,7 +81,7 @@ class CertificateReissueTests(unittest.TestCase):
         self.assertFalse(predicate(certificate_reissue_retired_subject_alternative_names=["kubernetes.default.svc"]))
 
     def test_metadata_sync_detects_san_removals_not_only_additions(self):
-        metadata_tasks = yaml.safe_load((ROLE_DIRECTORY.parent / "kubeadm_metadata/tasks/main.yml").read_text())
+        metadata_tasks = yaml.safe_load((ROLE_DIRECTORY.parent / "kubeadm_metadata/tasks/cluster-configuration.yml").read_text())
         expression = next(task for task in metadata_tasks if "kubeadm_metadata_required" in task.get("ansible.builtin.set_fact", {}))["ansible.builtin.set_fact"]["kubeadm_metadata_required"]
         existing = {"controlPlaneEndpoint": "kubernetes-api.saikat.dev:6443", "apiServer": {"certSANs": ["kubernetes-api.saikat.dev", "kubernetes-api.yral.com"]}}
         desired = {"controlPlaneEndpoint": "kubernetes-api.saikat.dev:6443", "apiServer": {"certSANs": ["kubernetes-api.saikat.dev"]}}

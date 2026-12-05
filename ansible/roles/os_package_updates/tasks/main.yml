@@ -1,0 +1,24 @@
+---
+- name: Read held packages before upgrading
+  ansible.builtin.command:
+    cmd: apt-mark showhold
+  register: os_package_updates_held
+  changed_when: false
+
+- name: Hold Kubernetes and container runtime packages
+  ansible.builtin.command:
+    cmd: apt-mark hold {{ package_name }}
+  loop: "{{ os_package_updates_held_packages }}"
+  loop_control:
+    loop_var: package_name
+  when: package_name not in os_package_updates_held.stdout_lines
+  changed_when: true
+
+- name: Refresh APT package lists
+  ansible.builtin.apt:
+    update_cache: true
+
+- name: Upgrade OS packages without removing installed packages
+  ansible.builtin.apt:
+    upgrade: safe
+    autoremove: false
