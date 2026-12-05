@@ -49,6 +49,12 @@ spec:
           secretKeyRef:
             name: rustfs-sse-s3-master-key
             key: RUSTFS_SSE_S3_MASTER_KEY
+      # * Decommission is serialized per entry by default; these limits were
+      # * the bottleneck for evacuating a multi-terabyte pool.
+      - name: RUSTFS_DECOMMISSION_BUCKET_CONCURRENCY
+        value: "8"
+      - name: RUSTFS_DECOMMISSION_ENTRY_CONCURRENCY
+        value: "64"
       - name: RUSTFS_BROWSER_REDIRECT_URL
         value: https://rust-fs.saikat.dev
       - name: RUSTFS_CONSOLE_OIDC_SESSION_DURATION
