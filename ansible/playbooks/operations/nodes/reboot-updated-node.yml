@@ -1,0 +1,14 @@
+---
+- name: Reboot one control plane after installed OS updates
+  hosts: "{{ target_host | mandatory }}"
+  gather_facts: false
+  become: true
+  serial: 1
+  any_errors_fatal: true
+  vars:
+    target_host: localhost
+  tasks:
+    - name: Run the reboot-only entry point
+      ansible.builtin.include_role:
+        name: base-system
+        tasks_from: reboot-updated-node.yml

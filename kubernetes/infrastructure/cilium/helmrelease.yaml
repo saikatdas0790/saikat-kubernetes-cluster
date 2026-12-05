@@ -33,6 +33,10 @@ spec:
     kubeProxyReplacement: true
     k8sServiceHost: kubernetes-api.saikat.dev
     k8sServicePort: 6443
+    # * Bootstrap without external DNS and rotate across healthy API servers.
+    # * https://docs.cilium.io/en/stable/helm-reference/#k8s-apiServerURLs
+    k8s:
+      apiServerURLs: "https://20.219.32.205:6443 https://20.198.74.224:6443 https://20.235.109.17:6443 https://20.198.86.213:6443 https://20.204.46.96:6443"
 
     ipam:
       mode: kubernetes

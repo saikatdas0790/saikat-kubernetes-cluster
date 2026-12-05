@@ -62,3 +62,48 @@ Bucket defaults do not encrypt historical objects. Migrate each workload separat
 4. Switch each consumer declaratively, verify production writes and reads, and
    retain the original bucket for rollback. Retire plaintext copies, historical
    versions, and any old snapshots only after separate retention approval.
+
+## Pool expansion and retirement
+
+The chart's `pools.list` is append-only: removing pool 0 would reindex pool 1 and
+rename its StatefulSet/PVCs. Keep each additional pool in its own HelmRelease
+so it has an independent lifecycle; `rustfs-pool1` and `rustfs-pool2` share the
+credentials and SSE master key but can be started, updated, and retired without
+touching the original `rustfs` release. Set `nameOverride` to the pool's own name
+so the chart's required pod anti-affinity is scoped to that pool; leaving it at
+`rustfs` blocks the new pool from nodes that already run the old pool. Do not
+disable anti-affinity: the PV node affinities already pin each pod, and the
+scoped rule keeps a pool's own replicas on distinct nodes.
+
+Pool 2 is five 3000 GiB PremiumV2_LRS disks, one per Azure VM, mounted at
+`/var/lib/rustfs/pool2/disk-0` and provisioned at 6000 IOPS / 750 MB/s. Nodes
+1-3 use LUN 2 and nodes 4-5 use LUN 1. Every release sets
+`RUSTFS_STORAGE_CLASS_STANDARD=EC:1`: 4-5-drive pools otherwise default to EC:2.
+This is a single-node-failure budget per pool and does not protect against a
+second failure during rebuild. The setting affects new writes only; existing
+objects retain their original parity until they are rewritten.
+
+All pools must carry the same `RUSTFS_VOLUMES`. When adding a pool, first
+declare its PVs and suspended HelmRelease with the complete topology, then roll
+the existing releases onto that topology, and only then unsuspend the new pool.
+This mirrors the supported expansion order without leaving a separate one-pool
+cluster that would later need a topology change.
+
+Before retiring a pool, run its
+[native decommission](https://docs.rustfs.com/en/operations/scaling/storage-pool-decommission)
+until it reports `complete: true` with zero failed objects and bytes. Only then
+remove the retired pool from every remaining release's launch arguments and
+detach its drives.
+
+A retiring pool rejects new writes with `SlowDown`; S3 clients must retry onto a
+remaining pool. Start only after all pools, workloads, and workerd are healthy,
+with no rollout in progress. Workerd's 4-second lease-renewal budget can expire
+when data movement makes retries slow, causing its pods to leave the cluster.
+The default scanner speed is `default`; `slow` reduces metadata pressure but
+did not eliminate workerd lease failures. Decommission defaults to 4 bucket and
+8 entry workers; this migration uses 8 and 64 (the entry hard cap) to use the
+VMs' spare CPU and memory. Higher concurrency can increase lock contention.
+Watch workerd restarts and RustFS latency throughout, and avoid rolling either
+RustFS release until the operation finishes. Canceling preserves completed moves
+but requires `rc admin decommission clear` before a retry can write to the source
+again.

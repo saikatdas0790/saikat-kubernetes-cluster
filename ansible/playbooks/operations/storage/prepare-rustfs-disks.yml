@@ -1,0 +1,8 @@
+- name: Prepare declared RustFS disks on existing nodes
+  hosts: "{{ target_host | default('nodes') }}"
+  gather_facts: true
+  become: true
+  serial: 1
+
+  roles:
+    - role: storage-rustfs

@@ -74,3 +74,203 @@ spec:
             - key: kubernetes.io/hostname
               operator: In
               values: [saikat-azure-central-india-3]
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: rustfs-azure-1-pool1-data
+spec:
+  capacity:
+    storage: 4Ti
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: rustfs-local
+  local:
+    path: /var/lib/rustfs/pool1/disk-0
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values: [saikat-azure-central-india-1]
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: rustfs-azure-2-pool1-data
+spec:
+  capacity:
+    storage: 4Ti
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: rustfs-local
+  local:
+    path: /var/lib/rustfs/pool1/disk-0
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values: [saikat-azure-central-india-2]
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: rustfs-azure-3-pool1-data
+spec:
+  capacity:
+    storage: 4Ti
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: rustfs-local
+  local:
+    path: /var/lib/rustfs/pool1/disk-0
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values: [saikat-azure-central-india-3]
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: rustfs-azure-4-pool1-data
+spec:
+  capacity:
+    storage: 4Ti
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: rustfs-local
+  local:
+    path: /var/lib/rustfs/pool1/disk-0
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values: [saikat-azure-central-india-4]
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: rustfs-azure-5-pool1-data
+spec:
+  capacity:
+    storage: 4Ti
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: rustfs-local
+  local:
+    path: /var/lib/rustfs/pool1/disk-0
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values: [saikat-azure-central-india-5]
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: rustfs-azure-1-pool2-data
+spec:
+  capacity:
+    storage: 3000Gi
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: rustfs-local
+  local:
+    path: /var/lib/rustfs/pool2/disk-0
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values: [saikat-azure-central-india-1]
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: rustfs-azure-2-pool2-data
+spec:
+  capacity:
+    storage: 3000Gi
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: rustfs-local
+  local:
+    path: /var/lib/rustfs/pool2/disk-0
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values: [saikat-azure-central-india-2]
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: rustfs-azure-3-pool2-data
+spec:
+  capacity:
+    storage: 3000Gi
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: rustfs-local
+  local:
+    path: /var/lib/rustfs/pool2/disk-0
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values: [saikat-azure-central-india-3]
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: rustfs-azure-4-pool2-data
+spec:
+  capacity:
+    storage: 3000Gi
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: rustfs-local
+  local:
+    path: /var/lib/rustfs/pool2/disk-0
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values: [saikat-azure-central-india-4]
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: rustfs-azure-5-pool2-data
+spec:
+  capacity:
+    storage: 3000Gi
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: rustfs-local
+  local:
+    path: /var/lib/rustfs/pool2/disk-0
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values: [saikat-azure-central-india-5]

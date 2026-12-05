@@ -1,7 +1,7 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: rustfs-bucket-sse-s3-6
+  name: rustfs-bucket-sse-s3-9
   namespace: rustfs
 spec:
   backoffLimit: 6
@@ -18,6 +18,7 @@ spec:
             - |
               s3_request() {
                 curl --fail-with-body --show-error --connect-timeout 10 --max-time 60 \
+                  --retry 12 --retry-delay 10 --retry-all-errors --retry-max-time 180 \
                   --aws-sigv4 aws:amz:us-east-1:s3 \
                   --variable '%RUSTFS_ACCESS_KEY' --variable '%RUSTFS_SECRET_KEY' \
                   --expand-user '{{RUSTFS_ACCESS_KEY}}:{{RUSTFS_SECRET_KEY}}' "$@"
@@ -29,7 +30,7 @@ spec:
               trap 's3_request --request DELETE "$service_url/$probe_path" || true' EXIT
 
               for ordinal in 0 1 2; do
-                replica_url="http://rustfs-$ordinal.rustfs-headless:9000"
+                replica_url="http://rustfs-$ordinal.rustfs-headless.rustfs.svc.cluster.local:9000"
                 printf 'Verifying RustFS replica %s can encrypt a rollout probe\n' "$ordinal"
                 applied_encryption=$(s3_request --request PUT --header 'x-amz-server-side-encryption: AES256' \
                   --output /dev/null --write-out '%header{x-amz-server-side-encryption}' \
@@ -39,7 +40,7 @@ spec:
                   exit 1
                 fi
                 printf 'Verifying the next replica can decrypt that probe\n'
-                reader_url="http://rustfs-$(((ordinal + 1) % 3)).rustfs-headless:9000"
+                reader_url="http://rustfs-$(((ordinal + 1) % 3)).rustfs-headless.rustfs.svc.cluster.local:9000"
                 if [ "$(s3_request "$reader_url/$probe_path")" != "$PROBE_POD_NAME" ]; then
                   printf 'Cross-replica encrypted read failed for writer %s\n' "$ordinal" >&2
                   exit 1
@@ -47,20 +48,23 @@ spec:
               done
               s3_request --request DELETE "$service_url/$probe_path"
 
-              printf 'Checking the workerd bucket\n'
-              bucket_status=$(s3_request --no-fail-with-body --head --output /dev/null \
-                --write-out '%{http_code}' "$service_url/workerd")
-              case "$bucket_status" in
-                200) printf 'Workerd bucket already exists\n' ;;
-                404) s3_request --request PUT "$service_url/workerd" ;;
-                *) printf 'Workerd bucket check failed with HTTP %s\n' "$bucket_status" >&2; exit 1 ;;
-              esac
+              for bucket in workerd-v2; do
+                printf 'Checking the %s bucket\n' "$bucket"
+                bucket_status=$(s3_request --no-fail-with-body --head --output /dev/null \
+                  --write-out '%{http_code}' "$service_url/$bucket")
+                case "$bucket_status" in
+                  200) printf '%s bucket already exists\n' "$bucket" ;;
+                  404) s3_request --request PUT "$service_url/$bucket" ;;
+                  *) printf '%s bucket check failed with HTTP %s\n' "$bucket" "$bucket_status" >&2; exit 1 ;;
+                esac
+              done
 
               for bucket in \
                 saikat-kubernetes-cluster-longhorn-volume-snapshot-backups \
                 saikat-kubernetes-cluster-postgresql-base-backups-and-wal \
                 saikat-kubernetes-loki-log-chunks-index-and-rules \
-                workerd
+                saikat-personal-disk \
+                workerd-v2
               do
                 printf 'Enabling SSE-S3 for new writes to %s\n' "$bucket"
                 s3_request --request PUT --header 'Content-Type: application/xml' \

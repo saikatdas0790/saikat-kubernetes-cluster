@@ -24,7 +24,7 @@
     # which uploads the ConfigMap first, so the two are consistent either way).
     - name: Render the declarative kubeadm ClusterConfiguration on the first control plane
       ansible.builtin.template:
-        src: "{{ playbook_dir }}/../../manifests/kubeadm-cluster-configuration.yaml.j2"
+        src: "{{ playbook_dir }}/../../../manifests/kubeadm-cluster-configuration.yaml.j2"
         dest: /etc/kubernetes/kubeadm-cluster-configuration.yaml
         mode: "0600"
       delegate_to: "{{ groups['control_plane'][0] }}"

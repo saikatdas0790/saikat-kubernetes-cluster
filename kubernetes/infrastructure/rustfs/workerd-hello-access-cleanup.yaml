@@ -1,0 +1,58 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: workerd-hello-access-cleanup-v1
+  namespace: rustfs
+spec:
+  backoffLimit: 6
+  activeDeadlineSeconds: 600
+  template:
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: OnFailure
+      containers:
+        - name: retire-workerd-hello-access
+          image: rustfs/rustfs:1.0.7
+          command: [/bin/sh, -ec]
+          args:
+            - |
+              admin_url='http://rustfs-svc:9000/rustfs/admin/v3'
+              delete_admin_resource() {
+                status=$(curl --silent --show-error --connect-timeout 10 --max-time 30 \
+                  --aws-sigv4 aws:amz:us-east-1:s3 \
+                  --variable '%RUSTFS_ACCESS_KEY' --variable '%RUSTFS_SECRET_KEY' \
+                  --expand-user '{{RUSTFS_ACCESS_KEY}}:{{RUSTFS_SECRET_KEY}}' \
+                  --request DELETE --output /tmp/rustfs-response --write-out '%{http_code}' \
+                  "$1")
+                case "$status" in
+                  200|204|404)
+                    printf 'Deleted %s (HTTP %s)\n' "$1" "$status"
+                    ;;
+                  *)
+                    printf 'Failed to delete %s (HTTP %s)\n' "$1" "$status" >&2
+                    cat /tmp/rustfs-response >&2
+                    exit 1
+                    ;;
+                esac
+              }
+              verify_admin_resource_absent() {
+                status=$(curl --silent --show-error --connect-timeout 10 --max-time 30 \
+                  --aws-sigv4 aws:amz:us-east-1:s3 \
+                  --variable '%RUSTFS_ACCESS_KEY' --variable '%RUSTFS_SECRET_KEY' \
+                  --expand-user '{{RUSTFS_ACCESS_KEY}}:{{RUSTFS_SECRET_KEY}}' \
+                  --output /tmp/rustfs-response --write-out '%{http_code}' \
+                  "$1")
+                if [ "$status" != '404' ]; then
+                  printf 'Expected %s to be absent, got HTTP %s\n' "$1" "$status" >&2
+                  cat /tmp/rustfs-response >&2
+                  exit 1
+                fi
+                printf 'Verified absent %s\n' "$1"
+              }
+              delete_admin_resource "$admin_url/remove-user?accessKey=workerd-hello"
+              delete_admin_resource "$admin_url/remove-canned-policy?name=workerd-hello"
+              verify_admin_resource_absent "$admin_url/user-info?accessKey=workerd-hello"
+              verify_admin_resource_absent "$admin_url/info-canned-policy?name=workerd-hello"
+          envFrom:
+            - secretRef:
+                name: rustfs-credentials

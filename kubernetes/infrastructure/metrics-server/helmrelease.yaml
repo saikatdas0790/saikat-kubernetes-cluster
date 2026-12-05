@@ -25,10 +25,13 @@ spec:
     args:
       - --kubelet-insecure-tls
 
+    # * Upstream sizes 5-node clusters at 100m CPU and 200Mi memory.
+    # * Measured 109Mi at the previous 128Mi limit; retain headroom above it.
+    # * https://github.com/kubernetes-sigs/metrics-server#scaling
     resources:
       requests:
-        cpu: 50m
-        memory: 64Mi
+        cpu: 100m
+        memory: 200Mi
       limits:
         cpu: 200m
-        memory: 128Mi
+        memory: 256Mi

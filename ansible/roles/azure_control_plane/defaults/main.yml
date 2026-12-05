@@ -1,0 +1,18 @@
+---
+azure_control_plane_subscription_identifier: fa73e99f-18d6-48e6-a9f9-4a020e82f34b
+azure_control_plane_resource_group: saikat-resource-group
+azure_control_plane_location: centralindia
+azure_control_plane_virtual_network: vnet-centralindia-1
+azure_control_plane_subnet: snet-centralindia-1
+azure_control_plane_network_security_group: saikat-1-nsg
+azure_control_plane_administrator: saikat-machine-access
+azure_control_plane_virtual_machines:
+  - saikat-azure-central-india-4
+  - saikat-azure-central-india-5
+azure_control_plane_virtual_machine_size: Standard_E16ads_v6
+azure_control_plane_os_disk_size_gibibytes: 2048
+azure_control_plane_existing_network_interfaces:
+  saikat-azure-central-india-4: saikat-azure-central-india-4352
+  saikat-azure-central-india-5: saikat-azure-central-india-5218
+azure_control_plane_existing_public_addresses:
+  saikat-azure-central-india-4: saikatazurecentralindia4ip872

@@ -11,7 +11,11 @@
       - rustfs_disk.type == 'disk'
       - rustfs_disk.children | default([]) | length == 0
       - rustfs_disk.fstype is none or rustfs_disk.fstype == 'xfs'
-      - rustfs_disk.mountpoints | reject('equalto', none) | reject('equalto', rustfs_data_disk.mount_path) | list | length == 0
+      - rustfs_disk.mountpoints
+        | reject('equalto', none)
+        | reject('equalto', rustfs_data_disk.mount_path)
+        | reject('match', '^/var/lib/kubelet/pods/.+/volumes/kubernetes\\.io~local-volume/.+$')
+        | list | length == 0
     fail_msg: "Refusing RustFS preparation on an occupied or unexpected disk: {{ rustfs_disk }}"
   vars:
     rustfs_disk: "{{ (rustfs_disk_inspection.stdout | from_json).blockdevices[0] }}"

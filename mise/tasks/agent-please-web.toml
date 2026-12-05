@@ -1,18 +1,18 @@
 [agent-please-web-install]
 description = "Install locked Agent Please web dependencies"
-dir = "apps/agent-please-web"
+dir = "apps/agent-please/web"
 run = "npm ci"
 
 [agent-please-web-build]
 description = "Build the Agent Please SvelteKit production server"
 depends = ["agent-please-web-install"]
-dir = "apps/agent-please-web"
+dir = "apps/agent-please/web"
 run = "npm run build"
 
 [agent-please-web-checks]
 description = "Type-check, test, and build Agent Please web"
 depends = ["agent-please-web-install"]
-dir = "apps/agent-please-web"
+dir = "apps/agent-please/web"
 run = "npm run check && npm test && npm run build"
 
 [agent-please-web-run]
@@ -23,29 +23,39 @@ run = "mise daemons restart agent-please-web"
 [agent-please-web-watch]
 description = "Run Agent Please with SvelteKit hot reload on port 5173"
 depends = ["agent-please-web-install"]
-dir = "apps/agent-please-web"
-run = "npm run dev -- --host 127.0.0.1 --port 5173"
+daemons = ["agent-please-web-dev"]
+run = "echo 'Agent Please dev server is running at http://127.0.0.1:5173'"
 
 [agent-please-web-test]
 description = "Run Agent Please unit tests"
 depends = ["agent-please-web-install"]
-dir = "apps/agent-please-web"
+dir = "apps/agent-please/web"
 run = "npm test"
 
 [agent-please-web-browser-test]
 description = "Run Agent Please browser regressions against a local mock counter"
 depends = ["agent-please-web-build"]
-dir = "apps/agent-please-web"
+dir = "apps/agent-please/web"
 run = "npm run test:browser"
+
+[agent-please-web-fullstack-test]
+description = "Run the full-stack local browser regression with a real backend"
+dir = "apps/agent-please/web"
+run = '''
+set -euo pipefail
+if [[ ! -d node_modules ]]; then npm ci; fi
+if [[ ! -d ../durable-object/node_modules ]]; then npm --prefix ../durable-object ci; fi
+npm run test:fullstack
+'''
 
 [agent-please-web-image]
 description = "Build the Agent Please container image locally"
 depends = ["container-system-start"]
 run = '''
 if [[ "$(uname)" == "Darwin" ]]; then
-  exec container build -f apps/agent-please-web/Dockerfile.buildkit -t docker.io/test/agent-please-web:latest --platform linux/amd64 --cpus 17 --memory 40gb .
+  exec container build -f apps/agent-please/web/Dockerfile.buildkit -t docker.io/test/agent-please-web:latest --platform linux/amd64 --cpus 17 --memory 40gb .
 else
-  exec podman build -f apps/agent-please-web/Dockerfile.buildkit -t docker.io/test/agent-please-web:latest --platform linux/amd64 .
+  exec podman build -f apps/agent-please/web/Dockerfile.buildkit -t docker.io/test/agent-please-web:latest --platform linux/amd64 .
 fi
 '''
 

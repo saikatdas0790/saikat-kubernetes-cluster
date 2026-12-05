@@ -1,0 +1,189 @@
+---
+- name: Verify every stacked etcd endpoint is healthy
+  ansible.builtin.command:
+    argv:
+      - kubectl
+      - --request-timeout=20s
+      - exec
+      - -n
+      - kube-system
+      - "etcd-{{ groups['control_plane'] | reject('equalto', inventory_hostname) | first }}"
+      - --
+      - etcdctl
+      - --endpoints=https://127.0.0.1:2379
+      - --cacert=/etc/kubernetes/pki/etcd/ca.crt
+      - --cert=/etc/kubernetes/pki/etcd/healthcheck-client.crt
+      - --key=/etc/kubernetes/pki/etcd/healthcheck-client.key
+      - endpoint
+      - health
+      - --cluster
+      - --write-out=json
+  delegate_to: localhost
+  become: false
+  check_mode: false
+  changed_when: false
+  register: reboot_etcd_health
+  until: >-
+    reboot_etcd_health.rc == 0 and
+    (reboot_etcd_health.stdout | from_json | length) == (groups['control_plane'] | length) and
+    (groups['control_plane'] | length) >= 3
+  retries: 30
+  delay: 10
+
+- name: Read the current etcd voting membership
+  ansible.builtin.command:
+    argv:
+      - kubectl
+      - --request-timeout=20s
+      - exec
+      - -n
+      - kube-system
+      - "etcd-{{ groups['control_plane'] | reject('equalto', inventory_hostname) | first }}"
+      - --
+      - etcdctl
+      - --endpoints=https://127.0.0.1:2379
+      - --cacert=/etc/kubernetes/pki/etcd/ca.crt
+      - --cert=/etc/kubernetes/pki/etcd/healthcheck-client.crt
+      - --key=/etc/kubernetes/pki/etcd/healthcheck-client.key
+      - member
+      - list
+      - --write-out=json
+  delegate_to: localhost
+  become: false
+  check_mode: false
+  changed_when: false
+  register: reboot_etcd_membership
+
+- name: Require inventory control planes to match started etcd voters
+  ansible.builtin.assert:
+    that:
+      - >-
+        ((reboot_etcd_membership.stdout | from_json).members
+        | selectattr('isLearner', 'undefined') | map(attribute='name') | sort)
+        == (groups['control_plane'] | sort)
+
+- name: Require all control planes Ready
+  kubernetes.core.k8s_info:
+    api_version: v1
+    kind: Node
+    name: "{{ control_plane_node }}"
+    wait: true
+    wait_timeout: 300
+    wait_condition:
+      type: Ready
+      status: 'True'
+  loop: "{{ groups['control_plane'] }}"
+  loop_control:
+    loop_var: control_plane_node
+  delegate_to: localhost
+  become: false
+
+- name: Require all RustFS replicas Ready
+  kubernetes.core.k8s_info:
+    api_version: apps/v1
+    kind: StatefulSet
+    namespace: rustfs
+    name: rustfs
+  delegate_to: localhost
+  become: false
+  register: reboot_rustfs_state
+  until: >-
+    reboot_rustfs_state.resources | length == 1 and
+    (reboot_rustfs_state.resources[0].status.readyReplicas | default(0)) == reboot_rustfs_state.resources[0].spec.replicas
+  retries: 60
+  delay: 10
+
+- name: Require RustFS write quorum and pool metadata readiness
+  ansible.builtin.uri:
+    url: https://rust-fs.saikat.dev/minio/health/cluster
+  delegate_to: localhost
+  become: false
+  check_mode: false
+  register: reboot_rustfs_health
+  until: reboot_rustfs_health.status == 200
+  retries: 30
+  delay: 10
+
+- name: Require RustFS read quorum
+  ansible.builtin.uri:
+    url: https://rust-fs.saikat.dev/minio/health/cluster/read
+  delegate_to: localhost
+  become: false
+  check_mode: false
+  register: reboot_rustfs_read_health
+  until: reboot_rustfs_read_health.status == 200
+  retries: 30
+  delay: 10
+
+- name: Require all attached Longhorn volumes healthy
+  kubernetes.core.k8s_info:
+    api_version: longhorn.io/v1beta2
+    kind: Volume
+    namespace: longhorn-system
+  delegate_to: localhost
+  become: false
+  register: reboot_longhorn_volumes
+  until: >-
+    (reboot_longhorn_volumes.resources | length > 0) and
+    (reboot_longhorn_volumes.resources | rejectattr('status.state', 'equalto', 'detached')
+      | rejectattr('status.robustness', 'equalto', 'healthy') | list | length == 0) and
+    (reboot_longhorn_required_volumes | default([]) | difference(
+      reboot_longhorn_volumes.resources | selectattr('status.state', 'equalto', 'attached')
+      | map(attribute='metadata.name') | list) | length == 0)
+  retries: 30
+  delay: 10
+
+- name: Require all application workloads fully rolled out
+  kubernetes.core.k8s_info:
+    api_version: apps/v1
+    kind: "{{ workload_kind }}"
+  loop:
+    - Deployment
+    - StatefulSet
+    - DaemonSet
+  loop_control:
+    loop_var: workload_kind
+  delegate_to: localhost
+  become: false
+  register: reboot_workload_health
+  until: >-
+    ((reboot_workload_health.resources | default([])
+      | selectattr('spec.replicas', 'defined')
+      | selectattr('spec.replicas', 'gt', 0)
+      | map(attribute='spec.replicas') | list)
+      == (reboot_workload_health.resources | default([])
+      | selectattr('spec.replicas', 'defined')
+      | selectattr('spec.replicas', 'gt', 0)
+      | map(attribute='status.readyReplicas', default=0) | list)) and
+    ((reboot_workload_health.resources | default([])
+      | selectattr('status.desiredNumberScheduled', 'defined')
+      | map(attribute='status.desiredNumberScheduled') | list)
+      == (reboot_workload_health.resources | default([])
+      | selectattr('status.desiredNumberScheduled', 'defined')
+      | map(attribute='status.numberReady', default=0) | list))
+  retries: 30
+  delay: 10
+
+- name: Require no firing Prometheus alerts besides the watchdog
+  ansible.builtin.command:
+    argv:
+      - kubectl
+      - get
+      - --raw=/api/v1/namespaces/monitoring/services/http:kube-prometheus-stack-prometheus:9090/proxy/api/v1/alerts
+  delegate_to: localhost
+  become: false
+  changed_when: false
+  register: reboot_prometheus_alerts
+  check_mode: false
+  until: >-
+    (((reboot_prometheus_alerts.stdout | from_json).data.alerts | default([]))
+      | selectattr('state', 'equalto', 'firing')
+      | rejectattr('labels.alertname', 'equalto', 'Watchdog') | list | length == 0)
+  retries: 30
+  delay: 10
+
+- name: Capture the healthy attached Longhorn volume names
+  ansible.builtin.set_fact:
+    reboot_longhorn_attached_volumes: >-
+      {{ reboot_longhorn_volumes.resources | selectattr('status.state', 'equalto', 'attached')
+      | map(attribute='metadata.name') | list }}

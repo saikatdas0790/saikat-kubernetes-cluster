@@ -11,4 +11,4 @@ resources:
   - my-website.yaml
   - my-website-build.yaml
   - inference.yaml
-  - workerd-hello.yaml
+  - agent-please-durable-object.yaml

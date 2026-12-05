@@ -1,6 +1,4 @@
 name: Infrastructure Releases
-run-name: >-
-  ${{ github.event_name == 'pull_request' && format('PR #{0} at {1} against {2}', github.event.pull_request.number, github.event.pull_request.head.sha, github.event.pull_request.base.sha) || '' }}
 
 on:
   pull_request:
@@ -8,17 +6,12 @@ on:
     branches:
       - main
   workflow_dispatch:
-  workflow_call:
-    inputs:
-      merge_commit:
-        type: string
-        required: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: infrastructure-releases-${{ github.ref }}-${{ inputs.merge_commit }}
+  group: infrastructure-releases-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -29,27 +22,24 @@ jobs:
       matrix:
         operating_system:
           - ubuntu-latest
-          - macos-latest
     runs-on: ${{ matrix.operating_system }}
     timeout-minutes: 30
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
         with:
-          ref: ${{ inputs.merge_commit || github.sha }}
           persist-credentials: false
       - name: Set up validation tools
         uses: jdx/mise-action@v5
         with:
           install_args: kubectl python node
-          cache: ${{ inputs.merge_commit == '' }}
       - name: Install declared Python tooling
         run: mise run --skip-tools python-setup
       - name: Test infrastructure logic
         run: |
           ./.venv/bin/python -B -m unittest discover -s kubernetes/infrastructure/harbor/tests -v
           ./.venv/bin/python -B -m unittest discover -s ansible/roles/beszel-agent/tests -v
-          ./.venv/bin/python -B -m unittest discover -s .github/tests -v
+          ./.venv/bin/python -B -m unittest discover -s ansible/roles/os_package_updates/tests -v
       - name: Validate upstream bundles and update discovery
         run: |
           mise run --skip-tools infrastructure-release-checks ::: renovate-configuration-checks

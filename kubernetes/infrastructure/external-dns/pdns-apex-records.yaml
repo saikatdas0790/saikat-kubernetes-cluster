@@ -24,25 +24,25 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: pdns-apex-records-395a0aa720d8
+  name: pdns-apex-records-e4b489fd6c0e
   namespace: external-dns
   labels:
     app.kubernetes.io/name: pdns-apex-records
 data:
   apex-records: |
-    saikat.dev|saikat.dev|A|300|20.198.74.224 20.219.32.205 20.235.109.17
+    saikat.dev|saikat.dev|A|300|20.198.74.224 20.198.86.213 20.204.46.96 20.219.32.205 20.235.109.17
     saikat.dev|saikat.dev|NS|300|ns1.saikat.dev ns4.saikat.dev ns5.saikat.dev
     oleole.ai|oleole.ai|A|300|20.219.36.211 20.219.222.27 20.235.107.58
     oleole.ai|oleole.ai|NS|300|ns1.oleole.ai ns4.oleole.ai ns5.oleole.ai
-    do-it-p.lease|do-it-p.lease|A|300|20.198.74.224 20.219.32.205 20.235.109.17
+    do-it-p.lease|do-it-p.lease|A|300|20.198.74.224 20.198.86.213 20.204.46.96 20.219.32.205 20.235.109.17
     do-it-p.lease|do-it-p.lease|NS|300|ns1.do-it-p.lease ns4.do-it-p.lease ns5.do-it-p.lease
-    agentp.lease|agentp.lease|A|300|20.198.74.224 20.219.32.205 20.235.109.17
+    agentp.lease|agentp.lease|A|300|20.198.74.224 20.198.86.213 20.204.46.96 20.219.32.205 20.235.109.17
     agentp.lease|agentp.lease|NS|300|ns1.agentp.lease ns4.agentp.lease ns5.agentp.lease
 ---
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: pdns-apex-records-395a0aa720d8
+  name: pdns-apex-records-e4b489fd6c0e
   namespace: external-dns
   labels:
     app.kubernetes.io/name: pdns-apex-records
@@ -172,4 +172,4 @@ spec:
       volumes:
         - name: apex-records
           configMap:
-            name: pdns-apex-records-395a0aa720d8
+            name: pdns-apex-records-e4b489fd6c0e

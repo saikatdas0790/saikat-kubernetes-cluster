@@ -37,7 +37,7 @@
 # an account-level allowlist, so an un-whitelisted delegate surfaces as
 # `1011150 Invalid request IP`. The preflight below turns that into an
 # actionable message instead. See TODO(namecheap-delegate) in
-# ansible/playbooks/operations/update-namecheap-dns.yml.
+# ansible/playbooks/operations/dns/update-namecheap-dns.yml.
 
 - name: Detect delegate host's public IP
   ansible.builtin.uri:

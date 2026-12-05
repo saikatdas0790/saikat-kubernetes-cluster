@@ -1,0 +1,33 @@
+{
+  "name": "agent-please-durable-object",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/worker.ts --bundle --minify --legal-comments=none --format=esm --target=es2024 --platform=neutral --main-fields=module,main --external:cloudflare:workers --outfile=../../../kubernetes/apps/agent-please-durable-object/dist/worker.js",
+    "check": "npm run generate-types && tsc --noEmit",
+    "dev": "wrangler dev --port 8787",
+    "generate-types": "wrangler types",
+    "test": "vitest run",
+    "test:browser": "playwright test"
+  },
+  "dependencies": {
+    "@scure/bip39": "^2.4.0",
+    "@simplewebauthn/server": "^14.1.0",
+    "xstate": "^5.33.4"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.10.2",
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^26.6.11",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.170.0"
+  },
+  "allowScripts": {
+    "esbuild": true,
+    "fsevents": false,
+    "workerd": true
+  }
+}

@@ -1,0 +1,24 @@
+---
+- name: Update OS packages serially and reboot only when required
+  hosts: "{{ target_host | default('localhost') }}"
+  gather_facts: false
+  become: true
+  serial: 1
+  any_errors_fatal: true
+  tasks:
+    - name: Require an explicit single control-plane target
+      ansible.builtin.assert:
+        that:
+          - target_host is defined
+          - target_host != 'localhost'
+          - ansible_play_hosts_all == [target_host]
+          - inventory_hostname in groups['control_plane']
+
+    - name: Update installed OS packages
+      ansible.builtin.include_role:
+        name: os_package_updates
+
+    - name: Reboot only when the OS requires it
+      ansible.builtin.include_role:
+        name: base-system
+        tasks_from: reboot-updated-node.yml

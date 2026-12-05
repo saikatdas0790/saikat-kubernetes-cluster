@@ -1,0 +1,6 @@
+---
+os_package_updates_held_packages:
+  - containerd.io
+  - kubeadm
+  - kubectl
+  - kubelet

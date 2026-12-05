@@ -4,6 +4,8 @@ resources:
   - namespace.yaml
   - storage.yaml
   - helmrelease.yaml
+  - expansion-helmrelease.yaml
+  - pool2-helmrelease.yaml
   - credentials.sops.yaml
   - sse-s3-master-key.sops.yaml
   - atmz-internal-apps-google-oauth.sops.yaml
@@ -11,11 +13,12 @@ resources:
   - loki-bucket.yaml
   - backup-buckets.yaml
   - bucket-encryption.yaml
-  - workerd-hello-access.yaml
-  - workerd-hello-provisioning.sops.yaml
+  - agent-please-durable-object-access.yaml
+  - agent-please-durable-object-provisioning.sops.yaml
+  - workerd-hello-access-cleanup.yaml
   - route.yaml
 configMapGenerator:
-  - name: workerd-hello-bucket-policy
+  - name: agent-please-durable-object-bucket-policy
     namespace: rustfs
     files:
-      - policy.json=workerd-hello-policy.json
+      - policy.json=agent-please-durable-object-policy.json

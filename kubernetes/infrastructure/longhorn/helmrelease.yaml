@@ -64,6 +64,10 @@ spec:
       concurrentReplicaRebuildPerNodeLimit: 2
       snapshotHeavyTaskConcurrentLimit: 2
 
+      # ! Bound live engine upgrade load on the shared etcd disk.
+      # * https://longhorn.io/docs/1.13.0/deploy/upgrade/auto-upgrade-engine/
+      concurrentAutomaticEngineUpgradePerNodeLimit: 1
+
       # Allow Longhorn to rebalance replica placement over time. best-effort tries to
       # spread replicas evenly across nodes and zones, and evicts replicas from disks
       # under storage pressure. This is required for Longhorn to remove excess replicas

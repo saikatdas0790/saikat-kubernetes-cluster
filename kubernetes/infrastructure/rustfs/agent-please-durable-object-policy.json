@@ -1,0 +1,20 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": ["s3:ListBucket"],
+      "Resource": ["arn:aws:s3:::workerd-v2"],
+      "Condition": {
+        "StringLike": {
+          "s3:prefix": ["agent-please/durable-object/*"]
+        }
+      }
+    },
+    {
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+      "Resource": ["arn:aws:s3:::workerd-v2/agent-please/durable-object/*"]
+    }
+  ]
+}

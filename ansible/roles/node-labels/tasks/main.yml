@@ -345,18 +345,11 @@
   environment:
     KUBECONFIG: /etc/kubernetes/admin.conf
   delegate_to: "{{ groups['control_plane'][0] }}"
-  register: topology_output
+  register: node_topology
   changed_when: false
   run_once: true
 
 - name: Display topology summary
   ansible.builtin.debug:
-    msg:
-      - "✅ Topology labels applied to all nodes"
-      - ""
-      - "{{ topology_output.stdout_lines }}"
-      - ""
-      - "Cluster distribution:"
-      - "  - Control planes: 3 nodes in HEL1-DC2 (Helsinki)"
-      - "  - Workers: 9 nodes in FSN1 (Falkenstein), 1 node in HEL1-DC2 (Helsinki)"
+    msg: "{{ node_topology.stdout_lines }}"
   run_once: true

@@ -33,7 +33,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: agent-please-web
-          image: harbor.saikat.dev/agent-please-web/agent-please-web:20261202203000-6ea35548 # {"$imagepolicy": "flux-system:agent-please-web"}
+          image: harbor.saikat.dev/agent-please-web/agent-please-web:20261205172601-b83c7fd1 # {"$imagepolicy": "flux-system:agent-please-web"}
           imagePullPolicy: Always
           ports:
             - name: http
@@ -41,8 +41,10 @@ spec:
           env:
             - name: ORIGIN
               value: https://agentp.lease
-            - name: AGENT_PLEASE_COUNTER_API_URL
-              value: http://workerd-hello.workerd-hello.svc.cluster.local/counter
+            - name: AGENT_PLEASE_AUTH_API_URL
+              value: http://agent-please-durable-object.agent-please-durable-object.svc.cluster.local
+            - name: AGENT_PLEASE_REALTIME_URL
+              value: wss://api.agentp.lease
           readinessProbe:
             httpGet:
               path: /healthz
