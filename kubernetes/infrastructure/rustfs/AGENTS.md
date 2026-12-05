@@ -85,9 +85,11 @@ A retiring pool rejects new writes with `SlowDown`; S3 clients must retry onto a
 remaining pool. Start only after all pools, workloads, and workerd are healthy,
 with no rollout in progress. Workerd's 4-second lease-renewal budget can expire
 when data movement makes retries slow, causing its pods to leave the cluster.
-`RUSTFS_SCANNER_SPEED=slow` reduces the metadata I/O that held `pool.bin` locks
-for 5-10 seconds during the migration. Keep decommission at its default
-concurrency and watch workerd restarts and RustFS latency throughout; avoid
-rolling either RustFS release until the operation finishes. Canceling preserves
-completed moves but requires `rc admin decommission clear` before a retry can
-write to the source again.
+The default scanner speed is `default`; `slow` reduces metadata pressure but
+did not eliminate workerd lease failures. Decommission defaults to 4 bucket and
+8 entry workers; this migration uses 8 and 64 (the entry hard cap) to use the
+VMs' spare CPU and memory. Higher concurrency can increase lock contention.
+Watch workerd restarts and RustFS latency throughout, and avoid rolling either
+RustFS release until the operation finishes. Canceling preserves completed moves
+but requires `rc admin decommission clear` before a retry can write to the source
+again.
