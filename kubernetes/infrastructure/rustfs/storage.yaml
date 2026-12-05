@@ -85,9 +85,6 @@ spec:
   accessModes: [ReadWriteOnce]
   persistentVolumeReclaimPolicy: Retain
   storageClassName: rustfs-local
-  claimRef:
-    namespace: rustfs
-    name: data-rustfs-pool1-0
   local:
     path: /var/lib/rustfs/pool1/disk-0
   nodeAffinity:
@@ -108,9 +105,6 @@ spec:
   accessModes: [ReadWriteOnce]
   persistentVolumeReclaimPolicy: Retain
   storageClassName: rustfs-local
-  claimRef:
-    namespace: rustfs
-    name: data-rustfs-pool1-1
   local:
     path: /var/lib/rustfs/pool1/disk-0
   nodeAffinity:
@@ -131,9 +125,6 @@ spec:
   accessModes: [ReadWriteOnce]
   persistentVolumeReclaimPolicy: Retain
   storageClassName: rustfs-local
-  claimRef:
-    namespace: rustfs
-    name: data-rustfs-pool1-2
   local:
     path: /var/lib/rustfs/pool1/disk-0
   nodeAffinity:
@@ -154,9 +145,6 @@ spec:
   accessModes: [ReadWriteOnce]
   persistentVolumeReclaimPolicy: Retain
   storageClassName: rustfs-local
-  claimRef:
-    namespace: rustfs
-    name: data-rustfs-pool1-3
   local:
     path: /var/lib/rustfs/pool1/disk-0
   nodeAffinity:
@@ -177,9 +165,6 @@ spec:
   accessModes: [ReadWriteOnce]
   persistentVolumeReclaimPolicy: Retain
   storageClassName: rustfs-local
-  claimRef:
-    namespace: rustfs
-    name: data-rustfs-pool1-4
   local:
     path: /var/lib/rustfs/pool1/disk-0
   nodeAffinity:

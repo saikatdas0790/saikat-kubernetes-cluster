@@ -111,7 +111,3 @@ spec:
                 persistentVolumeClaimRetentionPolicy:
                   whenDeleted: Delete
                   whenScaled: Retain
-                updateStrategy:
-                  type: RollingUpdate
-                  rollingUpdate:
-                    maxUnavailable: 5
