@@ -90,7 +90,7 @@
   until: >-
     reboot_rustfs_state.resources | length == 1 and
     (reboot_rustfs_state.resources[0].status.readyReplicas | default(0)) == reboot_rustfs_state.resources[0].spec.replicas
-  retries: 30
+  retries: 60
   delay: 10
 
 - name: Require RustFS write quorum and pool metadata readiness

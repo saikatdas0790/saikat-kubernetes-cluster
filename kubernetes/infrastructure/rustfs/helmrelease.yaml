@@ -75,6 +75,13 @@ spec:
     storageclass:
       name: rustfs-local
       dataStorageSize: 31Ti
+    # ! Avoid recursively chowning millions of files on every pod restart.
+    # * https://kubernetes.io/docs/tasks/configure-pod-container/security-context/#configure-volume-permission-and-ownership-change-policy-for-pods
+    podSecurityContext:
+      fsGroup: 10001
+      fsGroupChangePolicy: OnRootMismatch
+      runAsUser: 10001
+      runAsGroup: 10001
     affinity:
       nodeAffinity:
         requiredDuringSchedulingIgnoredDuringExecution:
