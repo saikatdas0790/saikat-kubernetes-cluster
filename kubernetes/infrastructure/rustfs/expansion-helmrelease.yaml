@@ -16,6 +16,7 @@ spec:
         name: rustfs
         namespace: rustfs
   values:
+    nameOverride: rustfs-pool1
     fullnameOverride: rustfs-pool1
     replicaCount: 5
     drivesPerNode: 1
@@ -79,8 +80,6 @@ spec:
       runAsUser: 10001
       runAsGroup: 10001
     affinity:
-      podAntiAffinity:
-        enabled: false
       nodeAffinity:
         requiredDuringSchedulingIgnoredDuringExecution:
           nodeSelectorTerms:
