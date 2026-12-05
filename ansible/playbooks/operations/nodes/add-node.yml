@@ -3,8 +3,8 @@
 # `node_role` in the inventory rather than by which playbook was invoked.
 #
 # Usage:
-#   ansible-playbook ansible/playbooks/operations/add-node.yml -e target_host=node-8
-#   ansible-playbook ansible/playbooks/operations/add-node.yml -e target_host=saikat-azure-central-india-4
+#   ansible-playbook ansible/playbooks/operations/nodes/add-node.yml -e target_host=node-8
+#   ansible-playbook ansible/playbooks/operations/nodes/add-node.yml -e target_host=saikat-azure-central-india-4
 #
 # WHY THERE IS NO add-worker/add-control-plane SPLIT ANY MORE: the two differed only in
 # the join role; every other role is either identical or self-gating. Keeping them apart
@@ -92,6 +92,6 @@
   hosts: localhost
   gather_facts: false
   vars:
-    pdns_zones_output_dir: "{{ playbook_dir }}/../../../kubernetes/infrastructure/external-dns"
+    pdns_zones_output_dir: "{{ playbook_dir }}/../../../../kubernetes/infrastructure/external-dns"
   roles:
     - role: pdns-zones

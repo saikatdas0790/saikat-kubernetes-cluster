@@ -12,7 +12,7 @@
       - ssh-keygen
       - -y
       - -f
-      - "{{ playbook_dir }}/../../../.saikat-machine-access-ed25519"
+      - "{{ playbook_dir }}/../../../../.saikat-machine-access-ed25519"
   changed_when: false
   check_mode: false
   register: azure_control_plane_public_key

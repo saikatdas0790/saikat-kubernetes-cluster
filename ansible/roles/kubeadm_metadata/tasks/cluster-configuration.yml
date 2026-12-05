@@ -16,7 +16,7 @@
 
 - name: Render the canonical metadata declaration
   ansible.builtin.set_fact:
-    kubeadm_metadata_desired: "{{ lookup('template', playbook_dir + '/../../manifests/kubeadm-cluster-configuration.yaml.j2') | from_yaml }}"
+    kubeadm_metadata_desired: "{{ lookup('template', playbook_dir + '/../../../manifests/kubeadm-cluster-configuration.yaml.j2') | from_yaml }}"
     kubeadm_metadata_existing: "{{ kubeadm_metadata_current.resources[0].data.ClusterConfiguration | from_yaml }}"
 
 - name: Decide whether endpoint metadata requires publication
@@ -33,7 +33,7 @@
   block:
     - name: Save the canonical cluster configuration for kubeadm's supported upload phase
       ansible.builtin.template:
-        src: "{{ playbook_dir }}/../../manifests/kubeadm-cluster-configuration.yaml.j2"
+        src: "{{ playbook_dir }}/../../../manifests/kubeadm-cluster-configuration.yaml.j2"
         dest: /etc/kubernetes/kubeadm-cluster-configuration.yaml
         mode: "0600"
 

@@ -3,10 +3,10 @@
 #
 # Usage:
 #   # every node, one at a time
-#   mise run ansible-playbook -- ansible/playbooks/operations/upgrade-kubernetes-node.yml
+#   mise run ansible-playbook -- ansible/playbooks/operations/nodes/upgrade-kubernetes-node.yml
 #
 #   # one node
-#   mise run ansible-playbook -- ansible/playbooks/operations/upgrade-kubernetes-node.yml -e target_host=node-3
+#   mise run ansible-playbook -- ansible/playbooks/operations/nodes/upgrade-kubernetes-node.yml -e target_host=node-3
 #
 # ! TARGETING DEFAULTS TO THE WHOLE FLEET, AND THAT IS DELIBERATE. With no target_host
 # ! this touches all inventory nodes serially, control planes included, which is a long rolling

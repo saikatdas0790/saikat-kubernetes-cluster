@@ -96,7 +96,7 @@
         ansible_port: "{{ ssh_url.port }}"
         ansible_user: "{{ ssh_url.username }}"
         ansible_python_interpreter: /usr/bin/python3
-        ansible_ssh_private_key_file: "{{ playbook_dir }}/../../../.saikat-machine-access-ed25519"
+        ansible_ssh_private_key_file: "{{ playbook_dir }}/../../../../.saikat-machine-access-ed25519"
         ansible_ssh_host_key_checking: true
         # ! Override the cluster-wide SSH arguments so first-seen keys are recorded, not discarded.
         ansible_ssh_args: >-

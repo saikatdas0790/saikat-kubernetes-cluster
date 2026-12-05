@@ -15,7 +15,7 @@
 
 - name: Render kubeadm ClusterConfiguration from shared declarative template
   ansible.builtin.template:
-    src: "{{ playbook_dir }}/../../manifests/kubeadm-cluster-configuration.yaml.j2"
+    src: "{{ playbook_dir }}/../../../manifests/kubeadm-cluster-configuration.yaml.j2"
     dest: /etc/kubernetes/kubeadm-control-plane-metrics.yaml
     mode: "0600"
   register: kubeadm_config_rendered

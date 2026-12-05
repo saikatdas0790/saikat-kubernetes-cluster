@@ -22,7 +22,7 @@ Keep either path declarative; a scheduling guard is not a substitute for a hard 
 - `kubectl drain/cordon/uncordon/taint/label/annotate` (use Ansible `node-*` roles or git)
 - `kubectl run`
 - Direct `helm` CLI mutations (install/upgrade/uninstall/repo add) — must be inside Ansible roles
-- SSH mutating commands (`apt`, `systemctl restart`, `kubeadm`, manual file copies)
+- Ad-hoc SSH mutating commands (`apt`, `systemctl restart`, `kubeadm`, manual file copies). Routine OS package updates are the one exception: use `update-node-packages.yml`, which runs serial `apt update`/`apt upgrade`, holds Kubernetes and containerd packages, and reboots only when the OS requests it.
 - **SQL mutations on live databases** (`ALTER USER`, `ALTER ROLE`, `CREATE DATABASE`, password changes, schema mutations via `kubectl exec -- psql -c ...` or any SQL client). All database configuration (passwords, roles, schemas) must be managed declaratively through the operator's CR spec (e.g., CNPG `enableSuperuserAccess` + `superuserSecret`) or through Ansible roles — never via imperative SQL against a live database.
 
 **Allowed read-only only:** `kubectl get/describe/logs/events/top/diff/auth/can-i`, `kubectl version`, `kubectl api-*`, etc.
@@ -39,7 +39,7 @@ Built-in primitives > ecosystem projects > third-party. Flux > Argo CD. CRD-nati
 **Decision rule:** "Does Kubernetes/CNCF already provide this?" before choosing third-party. Document rationale for exceptions.
 
 ### 1. Immutable Infrastructure
-Nodes are **never patched in place**. Reprovision from a clean slate on every run of a provisioning playbook/role.
+Reprovision from a clean slate on every run of a provisioning playbook/role. Routine OS package updates are the one in-place exception: `update-node-packages.yml` runs serial apt updates with Kubernetes and containerd packages held, then reboots only when `/run/reboot-required` exists. Kubernetes upgrades and OS baseline changes still require reprovisioning.
 
 - No "already done" guard logic in roles (provision, storage-longhorn, etc. always run fully).
 - Correctness/safety nets only (e.g. don't double-add a btrfs device).
@@ -447,7 +447,7 @@ Maintain a top-level `constants.rs` beside `lib.rs` for constants shared between
 - Storage (Longhorn): see `kubernetes/infrastructure/longhorn/helmrelease.yaml` for version and settings. Default `longhorn` SC (2 replicas, LUKS2 encryption, `dataLocality: best-effort` for local primary replica). `longhorn-1replica` SC for workloads with app-layer replication. `storage-longhorn` role handles btrfs RAID0 expansion + Longhorn data dir creation on all nodes.
 - Node naming convention: `node-N` for all cluster nodes (control plane + workers). Workers still named `worker-N` until reprovisioned.
 - **kubeadm ClusterConfiguration is declarative only:** the single source of truth is `ansible/manifests/kubeadm-cluster-configuration.yaml.j2`, rendered at bootstrap and uploaded before control-plane joins. Component extraArgs are config-file-only in kubeadm v1beta4. ConfigMap edits do not propagate to running static pod manifests. The historical metrics backfill entry point is retired; future changes converge through serial node replacement using the remove/add lifecycle, with surviving etcd quorum verified before each removal. Never patch the live ConfigMap as a substitute.
-- **`apiServer.certSANs` changes require new certificates:** editing the declaration does not change existing certificates, and `kubeadm certs renew` preserves existing SANs. Node replacement remains the default; an explicitly approved, one-time SAN-only reissuance may use `ansible/playbooks/operations/reissue-api-serving-certificates.yml`. It stages and validates candidates with the existing CA, activates one API server at a time, and restores the original pair and manifest on failure. This does not authorize OS changes, node reset or etcd membership changes. **Adding a SAN must be additive**: preserve existing names and addresses, verify every serving endpoint before DNS/client cutover, and retire old names only after every client has moved. Recurring in-place backfill remains retired.
+- **`apiServer.certSANs` changes require new certificates:** editing the declaration does not change existing certificates, and `kubeadm certs renew` preserves existing SANs. Node replacement remains the default; an explicitly approved, one-time SAN-only reissuance may use `ansible/playbooks/operations/nodes/reissue-api-serving-certificates.yml`. It stages and validates candidates with the existing CA, activates one API server at a time, and restores the original pair and manifest on failure. This does not authorize OS changes, node reset or etcd membership changes. **Adding a SAN must be additive**: preserve existing names and addresses, verify every serving endpoint before DNS/client cutover, and retire old names only after every client has moved. Recurring in-place backfill remains retired.
 
 ### Storage Replication Policy
 
@@ -713,7 +713,7 @@ exist rather than a `hosts:` expression) are in `ansible/AGENTS.md`.
   where the cause is still visible.
 - Always run playbooks in foreground.
 - **Always use mise tasks for Ansible operations.** Never invoke `ansible-playbook`, `ansible-vault`, `ansible-lint`, or `.venv/bin/ansible-*` directly — use the corresponding mise task instead:
-  - `mise run ansible-playbook -- ansible/playbooks/operations/<playbook>.yml [-e target_host=...]` — run a playbook
+  - `mise run ansible-playbook -- ansible/playbooks/operations/<domain>/<playbook>.yml [-e target_host=...]` — run a playbook
   - `mise run ansible-lint` — lint playbooks and roles (runs on `ansible/playbooks/operations/`)
   - `mise run ansible-vault-decrypt` / `ansible-vault-encrypt` — decrypt/encrypt the vault for editing
   - `mise run ansible-vault-view -- <yaml key>` — extract a single vault key (e.g. `mise run ansible-vault-view -- vault_age_private_key`)
@@ -833,7 +833,7 @@ So every `<app>-image` task passes `--cpus 17 --memory 40gb` on macOS (all but o
 
 ## Deployment / Upgrade Workflow
 
-Full clean playbook run (no partial apply). On failure: diagnose read-only, fix the role, re-run the entire playbook from scratch.
+Full clean playbook run (no partial apply). On failure: diagnose read-only, fix the role, re-run the entire playbook from scratch. The serial OS-package path is `update-node-packages.yml`; it does not upgrade Kubernetes or reset kubeadm.
 
 **When a step fails:**
 1. Read-only investigation only.

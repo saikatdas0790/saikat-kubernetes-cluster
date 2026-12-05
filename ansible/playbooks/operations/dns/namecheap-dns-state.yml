@@ -16,7 +16,7 @@
 # See ansible/roles/namecheap-dns/tasks/report_state.yml for what each API call means.
 #
 # Usage:
-#   mise run ansible-playbook -- ansible/playbooks/operations/namecheap-dns-state.yml \
+#   mise run ansible-playbook -- ansible/playbooks/operations/dns/namecheap-dns-state.yml \
 #     -e namecheap_domain_sld=oleole -e namecheap_domain_tld=ai
 
 - name: Report Namecheap DNS state (read-only)

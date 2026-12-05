@@ -2,7 +2,7 @@
 
 This role is an explicitly approved, one-time serving-certificate operation, not
 a node replacement or a recurring certificate backfill. Use
-[reissue-api-serving-certificates.yml](../../playbooks/operations/reissue-api-serving-certificates.yml)
+[reissue-api-serving-certificates.yml](../../playbooks/operations/nodes/reissue-api-serving-certificates.yml)
 with one target at a time, or its serial control-plane default.
 
 The ClusterConfiguration comes from the canonical kubeadm template. Preserve

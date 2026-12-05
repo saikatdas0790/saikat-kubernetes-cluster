@@ -179,7 +179,7 @@ meaningful once a shipped unit in the image genuinely errors.
 
 ## Roles and playbooks
 
-- Playbooks in `ansible/playbooks/operations/` are thin single-play wrappers: a `roles:` list or minimal `include_role` for pre/post task files. No conditional logic, loops, or non-role modules in playbooks.
+- Playbooks in `ansible/playbooks/operations/<domain>/` are thin single-play wrappers: a `roles:` list or minimal `include_role` for pre/post task files. No conditional logic, loops, or non-role modules in playbooks.
 - Roles are atomic, independently executable, and contain only role-specific conditions. Do not call `include_role` inside a role or hide orchestration there.
 - A playbook orchestrates the ordered sequence of roles. Add new capabilities as roles to an existing playbook; ask before creating a structurally distinct playbook with a different host target or lifecycle stage.
 - Reboot handling belongs only in `base-system`, using `/var/run/reboot-required` and `ansible.builtin.reboot`. Playbooks orchestrate across nodes.
@@ -193,7 +193,7 @@ The root `AGENTS.md` retains the shared immutable-infrastructure, production-saf
 ### Current lifecycle entry points and limits
 
 Run from the repository root with
-`mise run ansible-playbook -- ansible/playbooks/operations/<operation>.yml -e target_host=<node>`.
+`mise run ansible-playbook -- ansible/playbooks/operations/<domain>/<operation>.yml -e target_host=<node>`.
 Use `init-control-plane.yml` for bootstrap, `add-node.yml` for joining either node role,
 `remove-node.yml` for retirement, and `upgrade-kubernetes-node.yml` for the existing
 Kubernetes upgrade path. The latter is not an OS-only maintenance playbook.
@@ -219,13 +219,16 @@ bootstrap defaults to `control_plane`. Removal's initial Beszel cleanup play als
 defaults to all `nodes`, before the localhost removal role validates `target_host`.
 Do not rely on a later validation task to protect an earlier play.
 
-**Existing upgrade behavior is not the immutable provisioning policy.** The active
-roles are `upgrade-control-plane` and `upgrade-worker`, not `node-upgrade`. They run
-in-place package upgrades and handle their own reboots. Workers retain their Node
-registration; control planes reset and rejoin when rebooting. The playbook runs in
-inventory order, with no separate control-plane-first phase or inter-node pauses.
-These are implementation limitations, not exceptions authorizing new in-place
-maintenance or reboot logic outside `base-system`.
+**OS package updates use `update-node-packages.yml`; Kubernetes upgrades remain
+reprovisioning.** The OS-only path runs `apt update` and safe `apt upgrade` serially,
+holds containerd and Kubernetes packages, and reboots only when the OS requests it.
+
+**Existing Kubernetes upgrade behavior is not the immutable provisioning policy.**
+The active roles are `upgrade-control-plane` and `upgrade-worker`, not `node-upgrade`.
+They run in-place package upgrades and handle their own reboots. Workers retain their
+Node registration; control planes reset and rejoin when rebooting. The playbook runs
+in inventory order, with no separate control-plane-first phase or inter-node pauses.
+Do not use it for OS-only maintenance.
 
 **Serial execution and confirmation do not prove quorum safety.** The control-plane
 upgrade check counts Kubernetes Ready nodes, including the target; removal has no

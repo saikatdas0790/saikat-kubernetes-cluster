@@ -15,6 +15,6 @@
   hosts: localhost
   gather_facts: false
   vars:
-    pdns_zones_output_dir: "{{ playbook_dir }}/../../../kubernetes/infrastructure/external-dns"
+    pdns_zones_output_dir: "{{ playbook_dir }}/../../../../kubernetes/infrastructure/external-dns"
   roles:
     - role: pdns-zones

@@ -162,7 +162,7 @@
 
 - name: Render the canonical cluster declaration and retain every current SAN
   ansible.builtin.set_fact:
-    certificate_reissue_cluster_configuration: "{{ lookup('template', playbook_dir + '/../../manifests/kubeadm-cluster-configuration.yaml.j2') | from_yaml }}"
+    certificate_reissue_cluster_configuration: "{{ lookup('template', playbook_dir + '/../../../manifests/kubeadm-cluster-configuration.yaml.j2') | from_yaml }}"
     certificate_reissue_original_subject_alternative_names: >-
       {{ certificate_reissue_original_information.subject_alt_name
         | map('regex_replace', '^(DNS|IP):', '') | list }}

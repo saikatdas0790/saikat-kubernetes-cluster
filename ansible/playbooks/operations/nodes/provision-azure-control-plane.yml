@@ -4,6 +4,6 @@
   connection: local
   gather_facts: false
   vars:
-    ansible_python_interpreter: "{{ playbook_dir }}/../../../.venv-azure/bin/python"
+    ansible_python_interpreter: "{{ playbook_dir }}/../../../../.venv-azure/bin/python"
   roles:
     - azure_control_plane

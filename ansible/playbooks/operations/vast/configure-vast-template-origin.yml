@@ -33,7 +33,7 @@
         ansible_port: "{{ rental.ports['22/tcp'][0].HostPort }}"
         ansible_user: root
         ansible_python_interpreter: /usr/bin/python3
-        ansible_ssh_private_key_file: "{{ playbook_dir }}/../../../.saikat-machine-access-ed25519"
+        ansible_ssh_private_key_file: "{{ playbook_dir }}/../../../../.saikat-machine-access-ed25519"
         ansible_ssh_host_key_checking: true
         ansible_ssh_args: >-
           -o StrictHostKeyChecking=yes -o HostKeyAlias=vast-instance-{{ rental.id }}-ripple-ssh
@@ -66,7 +66,7 @@
 
     - name: Declare the private Caddy configuration
       ansible.builtin.template:
-        src: "{{ playbook_dir }}/../../roles/vast_inference/templates/Caddyfile.j2"
+        src: "{{ playbook_dir }}/../../../roles/vast_inference/templates/Caddyfile.j2"
         dest: /etc/saikat-inference.Caddyfile
         mode: '0600'
         validate: '/opt/instance-tools/bin/caddy adapt --adapter caddyfile --config %s'

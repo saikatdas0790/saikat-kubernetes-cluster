@@ -76,7 +76,7 @@
   # Same template cluster-init and control-plane-metrics render, so the SANs come
   # from one place and cannot drift from what those roles write.
   ansible.builtin.template:
-    src: "{{ playbook_dir }}/../../manifests/kubeadm-cluster-configuration.yaml.j2"
+    src: "{{ playbook_dir }}/../../../manifests/kubeadm-cluster-configuration.yaml.j2"
     dest: "{{ kubeadm_cluster_configuration_path }}"
     mode: "0600"
 

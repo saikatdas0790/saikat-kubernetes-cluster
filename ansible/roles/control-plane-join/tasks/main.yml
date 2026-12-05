@@ -57,7 +57,7 @@
 
           Remove the node from the cluster first, then join it again:
 
-            mise run ansible-playbook -- ansible/playbooks/operations/remove-node.yml -e target_host={{ inventory_hostname }}
+            mise run ansible-playbook -- ansible/playbooks/operations/nodes/remove-node.yml -e target_host={{ inventory_hostname }}
 
           Detection detail:
             Node object in cluster: {{ 'yes' if control_plane_join_existing_node.rc == 0 else 'no' }}
@@ -150,7 +150,7 @@
     # separate per-node operation — see the control-plane-certificates role.
     - name: Render the declarative kubeadm ClusterConfiguration on an existing control plane
       ansible.builtin.template:
-        src: "{{ playbook_dir }}/../../manifests/kubeadm-cluster-configuration.yaml.j2"
+        src: "{{ playbook_dir }}/../../../manifests/kubeadm-cluster-configuration.yaml.j2"
         dest: /etc/kubernetes/kubeadm-cluster-configuration.yaml
         mode: "0600"
       delegate_to: "{{ (groups['control_plane'] | reject('equalto', inventory_hostname) | list)[0] }}"
