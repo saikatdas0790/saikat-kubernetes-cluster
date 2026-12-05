@@ -143,6 +143,28 @@ all:
           location: centralindia
           provider_zone: "3"
 
+        saikat-azure-central-india-4:
+          ansible_host: 20.198.86.213
+          powerdns_frontend_address: 172.16.0.8
+          ansible_user: saikat-machine-access
+          ansible_become: true
+          ansible_ssh_common_args: "-o StrictHostKeyChecking=yes -o UserKnownHostsFile=ansible/azure-control-plane-known-hosts"
+          provider: azure
+          node_role: control-plane
+          stacked_control_plane: true
+          location: centralindia
+
+        saikat-azure-central-india-5:
+          ansible_host: 20.204.46.96
+          powerdns_frontend_address: 172.16.0.9
+          ansible_user: saikat-machine-access
+          ansible_become: true
+          ansible_ssh_common_args: "-o StrictHostKeyChecking=yes -o UserKnownHostsFile=ansible/azure-control-plane-known-hosts"
+          provider: azure
+          node_role: control-plane
+          stacked_control_plane: true
+          location: centralindia
+
         # ── Workers ───────────────────────────────────────────────────
         # `node_role` is inherited as `worker` from the group vars above, so these
         # entries declare only what distinguishes each node (address, provider,

@@ -59,7 +59,7 @@
 - name: Download and unpack the pinned agent release
   # ! Binary existence alone cannot identify the installed version.
   ansible.builtin.unarchive:
-    src: "https://github.com/henrygd/beszel/releases/download/v{{ beszel_agent_version }}/{{ beszel_agent_asset }}"
+    src: "{{ beszel_agent_release_url }}{{ beszel_agent_asset }}"
     dest: "{{ beszel_agent_install_dir }}"
     remote_src: true
     owner: "{{ beszel_agent_user }}"
@@ -75,6 +75,7 @@
     group: "{{ beszel_agent_group }}"
     mode: "0644"
   when: beszel_agent_needs_install
+  notify: Reload systemd and restart the beszel agent
 
 - name: Write the agent environment file
   ansible.builtin.template:

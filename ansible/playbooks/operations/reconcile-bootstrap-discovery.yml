@@ -1,0 +1,8 @@
+---
+- name: Reconcile the public kubeadm bootstrap endpoint
+  hosts: "{{ groups['control_plane'][0] }}"
+  gather_facts: false
+  become: true
+  roles:
+    - role: kubeadm_metadata
+      kubeadm_metadata_bootstrap_discovery_only: true
