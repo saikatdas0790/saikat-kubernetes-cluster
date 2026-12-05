@@ -67,19 +67,33 @@ Bucket defaults do not encrypt historical objects. Migrate each workload separat
 
 The chart's `pools.list` is append-only: removing pool 0 would reindex pool 1 and
 rename its StatefulSet/PVCs. Keep each additional pool in its own HelmRelease
-so it has an independent lifecycle; `rustfs-pool1` shares the credentials and
-SSE master key but can be started, updated, and retired without touching the
-original `rustfs` release. Set `nameOverride` to the pool's own name so the
-chart's required pod anti-affinity is scoped to that pool; leaving it at
+so it has an independent lifecycle; `rustfs-pool1` and `rustfs-pool2` share the
+credentials and SSE master key but can be started, updated, and retired without
+touching the original `rustfs` release. Set `nameOverride` to the pool's own name
+so the chart's required pod anti-affinity is scoped to that pool; leaving it at
 `rustfs` blocks the new pool from nodes that already run the old pool. Do not
 disable anti-affinity: the PV node affinities already pin each pod, and the
 scoped rule keeps a pool's own replicas on distinct nodes.
 
-All pools must carry the same `RUSTFS_VOLUMES` until the old pool's
+Pool 2 is five 3000 GiB PremiumV2_LRS disks, one per Azure VM, mounted at
+`/var/lib/rustfs/pool2/disk-0` and provisioned at 6000 IOPS / 750 MB/s. Nodes
+1-3 use LUN 2 and nodes 4-5 use LUN 1. Every release sets
+`RUSTFS_STORAGE_CLASS_STANDARD=EC:1`: 4-5-drive pools otherwise default to EC:2.
+This is a single-node-failure budget per pool and does not protect against a
+second failure during rebuild. The setting affects new writes only; existing
+objects retain their original parity until they are rewritten.
+
+All pools must carry the same `RUSTFS_VOLUMES`. When adding a pool, first
+declare its PVs and suspended HelmRelease with the complete topology, then roll
+the existing releases onto that topology, and only then unsuspend the new pool.
+This mirrors the supported expansion order without leaving a separate one-pool
+cluster that would later need a topology change.
+
+Before retiring a pool, run its
 [native decommission](https://docs.rustfs.com/en/operations/scaling/storage-pool-decommission)
-completes. Only then remove the old pool from the new release's launch arguments
-and detach its drives. Decommission is not complete until its status reports
-`complete: true` with zero failed objects and bytes.
+until it reports `complete: true` with zero failed objects and bytes. Only then
+remove the retired pool from every remaining release's launch arguments and
+detach its drives.
 
 A retiring pool rejects new writes with `SlowDown`; S3 clients must retry onto a
 remaining pool. Start only after all pools, workloads, and workerd are healthy,

@@ -42,6 +42,10 @@ spec:
           secretKeyRef:
             name: rustfs-sse-s3-master-key
             key: RUSTFS_SSE_S3_MASTER_KEY
+      # * Five-drive pools default to EC:2. Keep one parity shard so a
+      # * single node/disk failure per pool is tolerated.
+      - name: RUSTFS_STORAGE_CLASS_STANDARD
+        value: EC:1
       - name: RUSTFS_BROWSER_REDIRECT_URL
         value: https://rust-fs.saikat.dev
       - name: RUSTFS_CONSOLE_OIDC_SESSION_DURATION
@@ -70,10 +74,12 @@ spec:
       rustfs:
         obs_log_directory: ""
         obs_environment: production
-        volumes: "http://rustfs-{0...2}.rustfs-headless.rustfs.svc.cluster.local:9000/data http://rustfs-pool1-{0...4}.rustfs-pool1-headless.rustfs.svc.cluster.local:9000/data"
+        volumes: "http://rustfs-{0...2}.rustfs-headless.rustfs.svc.cluster.local:9000/data http://rustfs-pool1-{0...4}.rustfs-pool1-headless.rustfs.svc.cluster.local:9000/data http://rustfs-pool2-{0...4}.rustfs-pool2-headless.rustfs.svc.cluster.local:9000/data"
     storageclass:
       name: rustfs-local
       dataStorageSize: 4Ti
+    podAnnotations:
+      rustfs.saikat.dev/config-revision: expand-pool2-1
     podSecurityContext:
       fsGroup: 10001
       fsGroupChangePolicy: OnRootMismatch

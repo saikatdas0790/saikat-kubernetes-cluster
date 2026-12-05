@@ -107,6 +107,8 @@ all:
               mount_path: /var/lib/rustfs/data/disk-0
             - device: /dev/disk/azure/data/by-lun/1
               mount_path: /var/lib/rustfs/pool1/disk-0
+            - device: /dev/disk/azure/data/by-lun/2
+              mount_path: /var/lib/rustfs/pool2/disk-0
           namecheap_nameserver: "ns1"
           powerdns_frontend_address: 172.16.0.4
           ansible_user: saikat-machine-access
@@ -123,6 +125,8 @@ all:
               mount_path: /var/lib/rustfs/data/disk-0
             - device: /dev/disk/azure/data/by-lun/1
               mount_path: /var/lib/rustfs/pool1/disk-0
+            - device: /dev/disk/azure/data/by-lun/2
+              mount_path: /var/lib/rustfs/pool2/disk-0
           namecheap_nameserver: "ns4"
           powerdns_frontend_address: 172.16.0.5
           ansible_user: saikat-machine-access
@@ -139,6 +143,8 @@ all:
               mount_path: /var/lib/rustfs/data/disk-0
             - device: /dev/disk/azure/data/by-lun/1
               mount_path: /var/lib/rustfs/pool1/disk-0
+            - device: /dev/disk/azure/data/by-lun/2
+              mount_path: /var/lib/rustfs/pool2/disk-0
           namecheap_nameserver: "ns5"
           powerdns_frontend_address: 172.16.0.6
           ansible_user: saikat-machine-access
@@ -154,6 +160,8 @@ all:
           rustfs_data_disks:
             - device: /dev/disk/azure/data/by-lun/0
               mount_path: /var/lib/rustfs/pool1/disk-0
+            - device: /dev/disk/azure/data/by-lun/1
+              mount_path: /var/lib/rustfs/pool2/disk-0
           powerdns_frontend_address: 172.16.0.8
           ansible_user: saikat-machine-access
           ansible_become: true
@@ -168,6 +176,8 @@ all:
           rustfs_data_disks:
             - device: /dev/disk/azure/data/by-lun/0
               mount_path: /var/lib/rustfs/pool1/disk-0
+            - device: /dev/disk/azure/data/by-lun/1
+              mount_path: /var/lib/rustfs/pool2/disk-0
           powerdns_frontend_address: 172.16.0.9
           ansible_user: saikat-machine-access
           ansible_become: true
