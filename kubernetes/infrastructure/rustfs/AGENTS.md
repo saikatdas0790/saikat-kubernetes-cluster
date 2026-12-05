@@ -59,22 +59,34 @@ Bucket defaults do not encrypt historical objects. Migrate each workload separat
    `AES256` response on destination objects, and perform isolated restore/query
    tests. For PostgreSQL, include a restore through archived WAL. Do not assume
    encrypted ETags are plaintext checksums.
-
-   ## Pool expansion
-
-   The chart's `pools.list` is append-only: removing pool 0 would reindex pool 1 and
-   rename its StatefulSet/PVCs. Keep each additional pool in its own HelmRelease
-   so it has an independent lifecycle; `rustfs-pool1` shares the credentials and
-   SSE master key but can be started, updated, and retired without touching the
-   original `rustfs` release. Set `nameOverride` to the pool's own name so the
-   chart's required pod anti-affinity is scoped to that pool; leaving it at
-   `rustfs` blocks the new pool from nodes that already run the old pool. Do not
-   disable anti-affinity: the PV node affinities already pin each pod, and the
-   scoped rule keeps a pool's own replicas on distinct nodes.
-
-   All pools must carry the same `RUSTFS_VOLUMES` until the old pool's
-   decommission completes, then remove the old pool from the new release's launch
-   arguments before detaching its drives.
 4. Switch each consumer declaratively, verify production writes and reads, and
    retain the original bucket for rollback. Retire plaintext copies, historical
    versions, and any old snapshots only after separate retention approval.
+
+## Pool expansion and retirement
+
+The chart's `pools.list` is append-only: removing pool 0 would reindex pool 1 and
+rename its StatefulSet/PVCs. Keep each additional pool in its own HelmRelease
+so it has an independent lifecycle; `rustfs-pool1` shares the credentials and
+SSE master key but can be started, updated, and retired without touching the
+original `rustfs` release. Set `nameOverride` to the pool's own name so the
+chart's required pod anti-affinity is scoped to that pool; leaving it at
+`rustfs` blocks the new pool from nodes that already run the old pool. Do not
+disable anti-affinity: the PV node affinities already pin each pod, and the
+scoped rule keeps a pool's own replicas on distinct nodes.
+
+All pools must carry the same `RUSTFS_VOLUMES` until the old pool's
+[native decommission](https://docs.rustfs.com/en/operations/scaling/storage-pool-decommission)
+completes. Only then remove the old pool from the new release's launch arguments
+and detach its drives. Decommission is not complete until its status reports
+`complete: true` with zero failed objects and bytes.
+
+A retiring pool rejects new writes with `SlowDown`; S3 clients must retry onto a
+remaining pool. Start only after all pools, workloads, and workerd are healthy,
+with no rollout in progress. Workerd's 4-second lease-renewal budget can expire
+when data movement makes retries slow, causing its pods to leave the cluster.
+Set `RUSTFS_DECOMMISSION_BUCKET_CONCURRENCY` and
+`RUSTFS_DECOMMISSION_ENTRY_CONCURRENCY` before starting, then watch workerd
+restarts and RustFS latency throughout; avoid rolling either RustFS release
+until the operation finishes. Canceling preserves completed moves but requires
+`rc admin decommission clear` before a retry can write to the source again.
