@@ -7,6 +7,7 @@
   vars:
     rustfs_bucket_to_purge: workerd
     rustfs_bucket_purge_confirmed: true
+    rustfs_skip_disk_preparation: true
 
   roles:
     - role: storage-rustfs
