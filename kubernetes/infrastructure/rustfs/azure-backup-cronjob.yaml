@@ -44,8 +44,9 @@ spec:
                         loki:*) continue ;;
                       esac
                       printf 'Backing up bucket %s\n' "$bucket"
+                      # ! RustFS SSE-S3 ETags are not plaintext MD5s; verify by downloading both copies.
                       if ! rclone copy "source:$bucket" "backup:rustfs-backups/$bucket" \
-                        --metadata --verbose; then
+                        --metadata --azureblob-disable-checksum --ignore-checksum --verbose; then
                         printf 'Backup failed for bucket %s\n' "$bucket" >&2
                         failed=1
                       fi

@@ -71,6 +71,8 @@ copies current objects to `rustfs-backups/<source-bucket>/<object-key>`, with
 Loki last. A bucket failure is reported without skipping the other buckets.
 Source deletions are not mirrored. Empty buckets, source version history,
 delete markers, and RustFS IAM/configuration are not captured by this copy.
+RustFS SSE-S3 ETags are not plaintext MD5s. Do not forward them as Azure MD5s
+or use them for rclone's post-copy check; verify bytes by downloading instead.
 
 The [Azure destination playbook](../../../ansible/playbooks/operations/storage/configure-rustfs-azure-backup.yml)
 allows only the Central India VM subnet over a
