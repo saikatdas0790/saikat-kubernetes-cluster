@@ -74,12 +74,12 @@ spec:
       rustfs:
         obs_log_directory: ""
         obs_environment: production
-        volumes: "http://rustfs-{0...2}.rustfs-headless.rustfs.svc.cluster.local:9000/data http://rustfs-pool1-{0...4}.rustfs-pool1-headless.rustfs.svc.cluster.local:9000/data http://rustfs-pool2-{0...4}.rustfs-pool2-headless.rustfs.svc.cluster.local:9000/data"
+        volumes: "http://rustfs-{0...2}.rustfs-headless.rustfs.svc.cluster.local:9000/data http://rustfs-pool2-{0...4}.rustfs-pool2-headless.rustfs.svc.cluster.local:9000/data"
     storageclass:
       name: rustfs-local
       dataStorageSize: 3000Gi
     podAnnotations:
-      rustfs.saikat.dev/config-revision: expand-pool2-1
+      rustfs.saikat.dev/config-revision: retire-pool1
     podSecurityContext:
       fsGroup: 10001
       fsGroupChangePolicy: OnRootMismatch
