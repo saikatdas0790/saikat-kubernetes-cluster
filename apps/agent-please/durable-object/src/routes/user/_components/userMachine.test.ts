@@ -328,7 +328,37 @@ describe('user machine', () => {
         actor,
         (snapshot) => snapshot.matches('idle') && completions.length === 4
       );
-      expect(completions[3]).toMatchObject({ ok: true, kind: 'counter', counter: 1 });
+      expect(completions[3]).toMatchObject({
+        ok: true,
+        kind: 'counter',
+        counter: 1,
+        version: 1
+      });
+
+      actor.send({
+        type: 'counter.increment',
+        commandId: 'counter:increment:1',
+        userId: user.id,
+        sessionId: loginResult.sessionId
+      });
+      await waitFor(
+        actor,
+        (snapshot) => snapshot.matches('idle') && completions.length === 5
+      );
+      expect(completions[4]).toMatchObject({
+        ok: true,
+        kind: 'counter',
+        counter: 1,
+        version: 1
+      });
+      expect(
+        state.storage.sql
+          .exec<{ count: number }>(
+            'SELECT COUNT(*) AS count FROM processed_commands WHERE command_id = ?',
+            'counter:increment:1'
+          )
+          .one().count
+      ).toBe(1);
 
       actor.send({
         type: 'session.revoke',
@@ -338,9 +368,9 @@ describe('user machine', () => {
       });
       await waitFor(
         actor,
-        (snapshot) => snapshot.matches('idle') && completions.length === 5
+        (snapshot) => snapshot.matches('idle') && completions.length === 6
       );
-      expect(completions[4]).toMatchObject({ ok: true, kind: 'session' });
+      expect(completions[5]).toMatchObject({ ok: true, kind: 'session' });
       expect(
         state.storage.sql
           .exec<{ count: number }>(
@@ -450,7 +480,7 @@ describe('user machine', () => {
         (snapshot) => snapshot.matches('idle') && completions.length === 4
       );
       expect(broadcasts).toEqual([
-        { type: 'counter.updated', payload: { counter: 1 } }
+        { type: 'counter.updated', payload: { counter: 1, version: 1 } }
       ]);
 
       const currentTime = Date.now();

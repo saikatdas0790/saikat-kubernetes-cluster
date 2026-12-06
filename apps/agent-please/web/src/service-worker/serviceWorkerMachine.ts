@@ -15,7 +15,7 @@ export type ServiceWorkerPorts = {
   claimClients: () => Promise<void>;
   matchAsset: (path: string) => Promise<Response | undefined>;
   fetch: (request: Request) => Promise<Response>;
-  matchOffline: () => Promise<Response | undefined>;
+  offlineResponse: (path: string) => Promise<Response | undefined>;
 };
 
 export type ServiceWorkerOutput =
@@ -38,6 +38,10 @@ type RequestInput = PortInput & {
 };
 
 type AssetInput = PortInput & {
+  path: string;
+};
+
+type OfflinePathInput = PortInput & {
   path: string;
 };
 
@@ -90,8 +94,8 @@ export const serviceWorkerMachine = setup({
     fetchRequest: fromPromise<Response, RequestInput>(async ({ input }) =>
       input.ports.fetch(input.request)
     ),
-    matchOffline: fromPromise<Response | undefined, PortInput>(
-      async ({ input }) => input.ports.matchOffline()
+    offlineResponse: fromPromise<Response | undefined, OfflinePathInput>(
+      async ({ input }) => input.ports.offlineResponse(input.path)
     )
   },
   actions: {
@@ -255,8 +259,14 @@ export const serviceWorkerMachine = setup({
     },
     servingOffline: {
       invoke: {
-        src: 'matchOffline',
-        input: ({ context }) => ({ ports: context.ports }),
+        src: 'offlineResponse',
+        input: ({ context }) => ({
+          ports: context.ports,
+          path:
+            context.event.type === 'fetch'
+              ? new URL(context.event.request.url).pathname
+              : ''
+        }),
         onDone: {
           target: 'done',
           actions: {

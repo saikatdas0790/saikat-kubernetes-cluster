@@ -80,7 +80,7 @@ describe('realtime machine', () => {
     });
     expect(ports.send).toHaveBeenCalledWith(acceptedServer, {
       type: 'counter.snapshot',
-      payload: { counter: 7 }
+      payload: { counter: 7, version: 7 }
     });
   });
 
@@ -145,7 +145,7 @@ describe('realtime machine', () => {
     expect(ports.readCounter).toHaveBeenCalledWith('user-id', 'session-id');
     expect(ports.send).toHaveBeenCalledWith(server, {
       type: 'counter.snapshot',
-      payload: { counter: 3 }
+      payload: { counter: 3, version: 3 }
     });
 
     const ignored = createPorts();
@@ -224,7 +224,7 @@ describe('realtime machine', () => {
     const other = { name: 'other' } as unknown as WebSocket;
     const message: RealtimeServerMessage = {
       type: 'counter.updated',
-      payload: { counter: 4 }
+      payload: { counter: 4, version: 4 }
     };
     const broadcasting = createPorts({
       getSockets: vi.fn(() => [server, other]),

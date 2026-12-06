@@ -61,7 +61,7 @@ describe('home page load machine', () => {
       response: () =>
         jsonResponse({
           type: 'counter.read',
-          payload: { user, counter: 7 }
+          payload: { user, counter: 7, version: 7 }
         })
     });
 
@@ -70,7 +70,9 @@ describe('home page load machine', () => {
       authenticated: true,
       user,
       counter: 7,
-      loadErrorMessage: null
+      version: 7,
+      loadErrorMessage: null,
+      serverUnavailable: false
     });
     expect(result.setHeaders).toHaveBeenCalledWith({
       'cache-control': 'no-store'
@@ -100,7 +102,9 @@ describe('home page load machine', () => {
       authenticated: false,
       user: null,
       counter: null,
-      loadErrorMessage: null
+      version: null,
+      loadErrorMessage: null,
+      serverUnavailable: false
     });
   });
 
@@ -118,7 +122,9 @@ describe('home page load machine', () => {
       authenticated: false,
       user: null,
       counter: null,
-      loadErrorMessage: 'The session has expired.'
+      version: null,
+      loadErrorMessage: 'The session has expired.',
+      serverUnavailable: false
     });
   });
 
@@ -132,7 +138,9 @@ describe('home page load machine', () => {
       authenticated: false,
       user: null,
       counter: null,
-      loadErrorMessage: 'Counter request returned HTTP 503'
+      version: null,
+      loadErrorMessage: 'Counter request returned HTTP 503',
+      serverUnavailable: true
     });
   });
 
@@ -141,7 +149,7 @@ describe('home page load machine', () => {
       response: () =>
         jsonResponse({
           type: 'counter.read',
-          payload: { user, counter: -1 }
+          payload: { user, counter: -1, version: 0 }
         })
     });
 
@@ -150,7 +158,9 @@ describe('home page load machine', () => {
       authenticated: false,
       user: null,
       counter: null,
-      loadErrorMessage: 'Counter response was invalid.'
+      version: null,
+      loadErrorMessage: 'Counter response was invalid.',
+      serverUnavailable: false
     });
   });
 
@@ -164,7 +174,9 @@ describe('home page load machine', () => {
       authenticated: false,
       user: null,
       counter: null,
-      loadErrorMessage: 'network unavailable'
+      version: null,
+      loadErrorMessage: 'network unavailable',
+      serverUnavailable: true
     });
   });
 
@@ -173,7 +185,7 @@ describe('home page load machine', () => {
       response: () =>
         jsonResponse({
           type: 'counter.read',
-          payload: { user, counter: 0 }
+          payload: { user, counter: 0, version: 0 }
         })
     });
 

@@ -22,7 +22,8 @@ data class PairingClaim(
 
 data class CounterSnapshot(
     val user: PasskeyUser,
-    val counter: Int
+    val counter: Int,
+    val version: Int
 )
 
 data class StartedPairing(
@@ -55,7 +56,7 @@ sealed interface UserTransition {
         val credential: AuthenticationCredential
     ) : UserTransition
     data object CounterRead : UserTransition
-    data object CounterIncrement : UserTransition
+    data class CounterIncrement(val commandId: String) : UserTransition
     data object RealtimeTicketRequested : UserTransition
     data object SessionEnded : UserTransition
     data object PairingStarted : UserTransition

@@ -18,7 +18,7 @@ public final class RealtimeMachine {
         case connectionOpened
         case connectionClosed
         case connectionFailed(String)
-        case counterReceived(Int)
+        case counterReceived(counter: Int, version: Int)
         case retryElapsed
     }
 
@@ -26,7 +26,8 @@ public final class RealtimeMachine {
         case connect(attempt: Int)
         case disconnect
         case scheduleRetry(attempt: Int)
-        case publishCounter(Int)
+        case publishCounter(counter: Int, version: Int)
+        case publishConnection(isReconnect: Bool)
     }
 
     public nonisolated struct Transition: Equatable, Sendable {
@@ -41,7 +42,7 @@ public final class RealtimeMachine {
 
     public nonisolated enum ConnectionEvent: Equatable, Sendable {
         case opened
-        case counterReceived(Int)
+        case counterReceived(counter: Int, version: Int)
     }
 
     public nonisolated struct Connection: Sendable {
@@ -71,7 +72,8 @@ public final class RealtimeMachine {
     }
 
     public private(set) var state: State
-    public var onCounter: (@MainActor (Int) -> Void)?
+    public var onCounter: (@MainActor (Int, Int) -> Void)?
+    public var onConnected: (@MainActor (Bool) -> Void)?
 
     private let actors: Actors
     private var connection: Connection?
@@ -102,8 +104,11 @@ public final class RealtimeMachine {
                 state: .connecting(attempt: 0),
                 effect: .connect(attempt: 0)
             )
-        case (.connecting, .connectionOpened):
-            Transition(state: .live)
+        case let (.connecting(attempt), .connectionOpened):
+            Transition(
+                state: .live,
+                effect: .publishConnection(isReconnect: attempt > 0)
+            )
         case let (.connecting(attempt), .connectionFailed(message)):
             Transition(
                 state: .retrying(attempt: attempt + 1, message: message),
@@ -117,8 +122,14 @@ public final class RealtimeMachine {
                 ),
                 effect: .scheduleRetry(attempt: attempt + 1)
             )
-        case let (.live, .counterReceived(counter)):
-            Transition(state: state, effect: .publishCounter(counter))
+        case let (.live, .counterReceived(counter, version)):
+            Transition(
+                state: state,
+                effect: .publishCounter(
+                    counter: counter,
+                    version: version
+                )
+            )
         case (.live, .connectionClosed):
             Transition(
                 state: .retrying(
@@ -160,8 +171,13 @@ public final class RealtimeMachine {
                         switch event {
                         case .opened:
                             send(.connectionOpened)
-                        case let .counterReceived(counter):
-                            send(.counterReceived(counter))
+                        case let .counterReceived(counter, version):
+                            send(
+                                .counterReceived(
+                                    counter: counter,
+                                    version: version
+                                )
+                            )
                         }
                     }
                     send(.connectionClosed)
@@ -196,8 +212,10 @@ public final class RealtimeMachine {
                     return
                 }
             }
-        case let .publishCounter(counter):
-            onCounter?(counter)
+        case let .publishCounter(counter, version):
+            onCounter?(counter, version)
+        case let .publishConnection(isReconnect):
+            onConnected?(isReconnect)
         }
     }
 }

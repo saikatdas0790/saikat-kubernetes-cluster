@@ -3,8 +3,14 @@ import { assign, fromCallback, fromPromise, setup } from 'xstate';
 export type RealtimeStatus = 'connecting' | 'live' | 'retrying' | 'disabled';
 
 export type RealtimeServerMessage =
-  | { type: 'counter.snapshot'; payload: { counter: number } }
-  | { type: 'counter.updated'; payload: { counter: number } };
+  | {
+      type: 'counter.snapshot';
+      payload: { counter: number; version: number };
+    }
+  | {
+      type: 'counter.updated';
+      payload: { counter: number; version: number };
+    };
 
 export type RealtimeInput = {
   ticketUrl: string | null;
@@ -16,6 +22,8 @@ type RealtimeContext = {
   ticketUrl: string | null;
   socketUrl: string | null;
   counter: number | null;
+  version: number | null;
+  lastMessage: RealtimeServerMessage | null;
   status: RealtimeStatus;
   fetch: typeof fetch;
   webSocketFactory: (url: string) => WebSocket;
@@ -51,17 +59,24 @@ export function parseRealtimeServerMessage(
   ) {
     return null;
   }
-  const payload = candidate.payload as { counter?: unknown } | null;
+  const payload = candidate.payload as {
+    counter?: unknown;
+    version?: unknown;
+  } | null;
   if (typeof payload !== 'object' || payload === null) return null;
   const counter = payload.counter;
+  const version = payload.version;
   if (
     typeof counter !== 'number' ||
     !Number.isSafeInteger(counter) ||
-    counter < 0
+    counter < 0 ||
+    typeof version !== 'number' ||
+    !Number.isSafeInteger(version) ||
+    version < 0
   ) {
     return null;
   }
-  return { type: candidate.type, payload: { counter } };
+  return { type: candidate.type, payload: { counter, version } };
 }
 
 const fetchTicket = fromPromise<
@@ -121,6 +136,8 @@ export const realtimeMachine = setup({
     ticketUrl: input.ticketUrl,
     socketUrl: null,
     counter: null,
+    version: null,
+    lastMessage: null,
     status: 'connecting',
     fetch: input.fetch ?? globalThis.fetch.bind(globalThis),
     webSocketFactory:
@@ -174,8 +191,13 @@ export const realtimeMachine = setup({
       },
       on: {
         'socket.message': {
+          guard: ({ context, event }) =>
+            context.version === null ||
+            event.message.payload.version > context.version,
           actions: assign({
-            counter: ({ event }) => event.message.payload.counter
+            counter: ({ event }) => event.message.payload.counter,
+            version: ({ event }) => event.message.payload.version,
+            lastMessage: ({ event }) => event.message
           })
         },
         'socket.closed': { target: 'retrying' }

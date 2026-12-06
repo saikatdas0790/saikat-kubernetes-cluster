@@ -195,7 +195,10 @@ export const userMachine = setup({
       if (params.result.ok && params.result.kind === 'counter') {
         context.broadcast({
           type: 'counter.updated',
-          payload: { counter: params.result.counter }
+          payload: {
+            counter: params.result.counter,
+            version: params.result.version
+          }
         });
       }
     },
@@ -571,13 +574,33 @@ export const userMachine = setup({
             name: userRow.name,
             displayName: userRow.display_name
           },
-          counter: counterRow.value
+          counter: counterRow.value,
+          version: counterRow.value
         };
       })
     ),
     incrementCounter: fromPromise<UserResult, CounterInput>(async ({ input }) =>
       input.storage.transactionSync(() => {
         const { sql } = input.storage;
+        const existingCommand = sql
+          .exec<{ command_type: string; result_json: string }>(
+            'SELECT command_type, result_json FROM processed_commands WHERE command_id = ?',
+            input.command.commandId
+          )
+          .toArray()[0];
+        if (existingCommand) {
+          if (existingCommand.command_type !== 'counter.increment') {
+            return {
+              ok: false,
+              error: {
+                code: 'command_id_conflict',
+                message: 'The command identifier was already used.',
+                retryable: false
+              }
+            };
+          }
+          return JSON.parse(existingCommand.result_json) as UserResult;
+        }
         const session = sql
           .exec<{ user_id: string; expires_at: number }>(
             'SELECT user_id, expires_at FROM sessions WHERE id = ?',
@@ -620,7 +643,7 @@ export const userMachine = setup({
             }
           };
         }
-        return {
+        const result: UserResult = {
           ok: true,
           kind: 'counter',
           user: {
@@ -628,8 +651,17 @@ export const userMachine = setup({
             name: userRow.name,
             displayName: userRow.display_name
           },
-          counter: counterRow.value
+          counter: counterRow.value,
+          version: counterRow.value
         };
+        sql.exec(
+          'INSERT INTO processed_commands (command_id, command_type, result_json, created_at) VALUES (?, ?, ?, ?)',
+          input.command.commandId,
+          'counter.increment',
+          JSON.stringify(result),
+          Date.now()
+        );
+        return result;
       })
     ),
     createRealtimeTicket: fromPromise<

@@ -18,13 +18,15 @@ import androidx.navigation.navArgument
 import com.atmzaiinformationtechnologyltd.agentplease.routes.auth.AuthMachine
 import com.atmzaiinformationtechnologyltd.agentplease.routes.auth.AuthScreen
 import com.atmzaiinformationtechnologyltd.agentplease.routes.auth.liveAuthActors
+import com.atmzaiinformationtechnologyltd.agentplease.routes.counter.CounterDatabase
 import com.atmzaiinformationtechnologyltd.agentplease.routes.counter.CounterMachine
+import com.atmzaiinformationtechnologyltd.agentplease.routes.counter.CounterProjection
 import com.atmzaiinformationtechnologyltd.agentplease.routes.counter.CounterScreen
+import com.atmzaiinformationtechnologyltd.agentplease.routes.counter.RealtimeMachine
+import com.atmzaiinformationtechnologyltd.agentplease.routes.counter.RoomCounterLocalStoreActor
 import com.atmzaiinformationtechnologyltd.agentplease.routes.counter.deviceenrollment.DeviceEnrollmentRoute
 import com.atmzaiinformationtechnologyltd.agentplease.routes.counter.liveCounterActors
-import com.atmzaiinformationtechnologyltd.agentplease.routes.counter.realtime.RealtimeMachine
 import com.atmzaiinformationtechnologyltd.agentplease.shared.theme.AgentPleaseTheme
-import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.CounterSnapshot
 import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.PasskeyUser
 import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.SessionCookieJar
 import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.TransportActors
@@ -181,13 +183,25 @@ fun AgentPleaseRootScreen(
             modifier = modifier
         )
     } else if (authState is AuthMachine.State.Authenticated) {
+        val context = LocalContext.current
         val scope = rememberCoroutineScope()
+        val counterStore = remember(context) {
+            RoomCounterLocalStoreActor(
+                CounterDatabase.getInstance(context.applicationContext)
+            )
+        }
         val counterMachine = remember(
             authState.user.id,
-            transportActors
+            transportActors,
+            counterStore
         ) {
             CounterMachine(
-                actors = liveCounterActors(transportActors),
+                userId = authState.user.id,
+                actors = liveCounterActors(
+                    transport = transportActors,
+                    store = counterStore,
+                    userId = authState.user.id
+                ),
                 realtime = RealtimeMachine(
                     transport = transportActors,
                     scope = scope
@@ -236,9 +250,11 @@ private val previewUser = PasskeyUser(
     displayName = "Agent Please user"
 )
 
-private val previewCounterSnapshot = CounterSnapshot(
+private val previewCounterProjection = CounterProjection(
     user = previewUser,
-    counter = 42
+    acknowledgedCounter = 42,
+    version = 42,
+    pendingIncrements = 0
 )
 
 @Preview(showBackground = true)
@@ -266,7 +282,7 @@ private fun AgentPleaseRootScreenSignedInPreview() {
             onLinkDevice = {},
             onSignedOut = {},
             previewCounterState = CounterMachine.State.Ready(
-                previewCounterSnapshot
+                previewCounterProjection
             ),
             previewRealtimeState = RealtimeMachine.State.Live
         )

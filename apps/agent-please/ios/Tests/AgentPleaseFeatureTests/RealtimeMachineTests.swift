@@ -34,17 +34,30 @@ struct RealtimeMachineTests {
         )
 
         #expect(transition.state == .live)
-        #expect(transition.effect == nil)
+        #expect(transition.effect == .publishConnection(isReconnect: false))
+    }
+
+    @Test func reconnectingPublishesCatchUp() {
+        let transition = RealtimeMachine.transition(
+            from: .connecting(attempt: 2),
+            on: .connectionOpened
+        )
+
+        #expect(transition.state == .live)
+        #expect(transition.effect == .publishConnection(isReconnect: true))
     }
 
     @Test func publishesCountersWhileLive() {
         let transition = RealtimeMachine.transition(
             from: .live,
-            on: .counterReceived(7)
+            on: .counterReceived(counter: 7, version: 7)
         )
 
         #expect(transition.state == .live)
-        #expect(transition.effect == .publishCounter(7))
+        #expect(
+            transition.effect
+                == .publishCounter(counter: 7, version: 7)
+        )
     }
 
     @Test func retriesAfterAClose() {
@@ -114,28 +127,35 @@ struct RealtimeMachineTests {
         #expect(
             RealtimeConnection.parse(
                 .string(
-                    "{\"type\":\"counter.snapshot\",\"payload\":{\"counter\":3}}"
+                    "{\"type\":\"counter.snapshot\",\"payload\":{\"counter\":3,\"version\":3}}"
                 )
-            ) == .counterReceived(3)
+            ) == .counterReceived(counter: 3, version: 3)
         )
         #expect(
             RealtimeConnection.parse(
                 .string(
-                    "{\"type\":\"counter.updated\",\"payload\":{\"counter\":4}}"
+                    "{\"type\":\"counter.updated\",\"payload\":{\"counter\":4,\"version\":4}}"
                 )
-            ) == .counterReceived(4)
+            ) == .counterReceived(counter: 4, version: 4)
         )
         #expect(
             RealtimeConnection.parse(
                 .string(
-                    "{\"type\":\"other\",\"payload\":{\"counter\":4}}"
+                    "{\"type\":\"other\",\"payload\":{\"counter\":4,\"version\":4}}"
                 )
             ) == nil
         )
         #expect(
             RealtimeConnection.parse(
                 .string(
-                    "{\"type\":\"counter.updated\",\"payload\":{\"counter\":-1}}"
+                    "{\"type\":\"counter.updated\",\"payload\":{\"counter\":-1,\"version\":4}}"
+                )
+            ) == nil
+        )
+        #expect(
+            RealtimeConnection.parse(
+                .string(
+                    "{\"type\":\"counter.updated\",\"payload\":{\"counter\":4}}"
                 )
             ) == nil
         )
@@ -154,18 +174,25 @@ struct RealtimeMachineTests {
             actors: RealtimeMachine.Actors(
                 connect: {
                     continuation.yield(.opened)
-                    continuation.yield(.counterReceived(9))
+                    continuation.yield(
+                        .counterReceived(counter: 9, version: 9)
+                    )
                     return connection
                 },
                 sleep: { _ in }
             )
         )
-        var received: [Int] = []
-        machine.onCounter = { received.append($0) }
+        var received: [(counter: Int, version: Int)] = []
+        machine.onCounter = { counter, version in
+            received.append((counter: counter, version: version))
+        }
 
         machine.send(.startRequested)
         try await waitUntil {
-            machine.state == .live && received == [9]
+            machine.state == .live
+                && received.count == 1
+                && received[0].counter == 9
+                && received[0].version == 9
         }
 
         machine.send(.stopRequested)

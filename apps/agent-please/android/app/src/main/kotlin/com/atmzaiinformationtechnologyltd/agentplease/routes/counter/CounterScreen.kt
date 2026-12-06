@@ -24,9 +24,7 @@ import androidx.compose.ui.unit.dp
 import com.atmzaiinformationtechnologyltd.agentplease.components.atoms.BrandPrimaryButton
 import com.atmzaiinformationtechnologyltd.agentplease.components.atoms.BrandSecondaryButton
 import com.atmzaiinformationtechnologyltd.agentplease.components.organisms.AgentPHero
-import com.atmzaiinformationtechnologyltd.agentplease.routes.counter.realtime.RealtimeMachine
 import com.atmzaiinformationtechnologyltd.agentplease.shared.theme.AgentPleaseTheme
-import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.CounterSnapshot
 import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.PasskeyUser
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -96,24 +94,16 @@ private fun CounterContent(
                 )
             }
         is CounterMachine.State.Ready ->
-            CounterSnapshotContent(
-                snapshot = state.snapshot,
+            CounterProjectionContent(
+                projection = state.projection,
                 realtimeState = realtimeState,
                 isBusy = false,
                 onEvent = onEvent,
                 onLinkDevice = onLinkDevice
             )
-        is CounterMachine.State.Incrementing ->
-            CounterSnapshotContent(
-                snapshot = state.snapshot,
-                realtimeState = realtimeState,
-                isBusy = true,
-                onEvent = onEvent,
-                onLinkDevice = onLinkDevice
-            )
         is CounterMachine.State.SigningOut ->
-            CounterSnapshotContent(
-                snapshot = state.snapshot,
+            CounterProjectionContent(
+                projection = state.projection,
                 realtimeState = realtimeState,
                 isBusy = true,
                 onEvent = onEvent,
@@ -124,8 +114,8 @@ private fun CounterContent(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                CounterSnapshotContent(
-                    snapshot = state.snapshot,
+                CounterProjectionContent(
+                    projection = state.projection,
                     realtimeState = realtimeState,
                     isBusy = false,
                     onEvent = onEvent,
@@ -156,8 +146,8 @@ private fun CounterContent(
 }
 
 @Composable
-private fun CounterSnapshotContent(
-    snapshot: CounterSnapshot,
+private fun CounterProjectionContent(
+    projection: CounterProjection,
     realtimeState: RealtimeMachine.State,
     isBusy: Boolean,
     onEvent: (CounterMachine.Event) -> Unit,
@@ -168,7 +158,7 @@ private fun CounterSnapshotContent(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Text(
-            text = snapshot.user.displayName,
+            text = projection.user.displayName,
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -187,11 +177,18 @@ private fun CounterSnapshotContent(
             )
         }
         Text(
-            text = snapshot.counter.toString(),
+            text = projection.counter.toString(),
             style = MaterialTheme.typography.displayLarge,
             color = MaterialTheme.colorScheme.primary,
             fontWeight = FontWeight.Bold
         )
+        if (projection.pendingIncrements > 0) {
+            Text(
+                text = "${projection.pendingIncrements} pending sync",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
         if (isBusy) {
             CircularProgressIndicator()
         }
@@ -202,7 +199,7 @@ private fun CounterSnapshotContent(
         )
         BrandSecondaryButton(
             text = "Link a device",
-            onClick = { onLinkDevice(snapshot.user.id) },
+            onClick = { onLinkDevice(projection.user.id) },
             enabled = !isBusy
         )
         BrandSecondaryButton(
@@ -225,13 +222,15 @@ private fun ErrorText(message: String) {
     )
 }
 
-private val previewSnapshot = CounterSnapshot(
+private val previewProjection = CounterProjection(
     user = PasskeyUser(
         id = "preview-user",
         name = "user-preview-user",
         displayName = "Agent Please user"
     ),
-    counter = 42
+    acknowledgedCounter = 42,
+    version = 42,
+    pendingIncrements = 0
 )
 
 @Preview(showBackground = true)
@@ -239,7 +238,7 @@ private val previewSnapshot = CounterSnapshot(
 private fun CounterScreenReadyPreview() {
     AgentPleaseTheme {
         CounterScreen(
-            state = CounterMachine.State.Ready(previewSnapshot),
+            state = CounterMachine.State.Ready(previewProjection),
             realtimeState = RealtimeMachine.State.Live,
             onEvent = {},
             onLinkDevice = {}
@@ -249,11 +248,20 @@ private fun CounterScreenReadyPreview() {
 
 @Preview(showBackground = true)
 @Composable
-private fun CounterScreenIncrementingPreview() {
+private fun CounterScreenPendingPreview() {
     AgentPleaseTheme {
         CounterScreen(
-            state = CounterMachine.State.Incrementing(previewSnapshot),
-            realtimeState = RealtimeMachine.State.Live,
+            state = CounterMachine.State.Ready(
+                previewProjection.copy(
+                    acknowledgedCounter = 41,
+                    version = 41,
+                    pendingIncrements = 1
+                )
+            ),
+            realtimeState = RealtimeMachine.State.Retrying(
+                attempt = 1,
+                message = "offline"
+            ),
             onEvent = {},
             onLinkDevice = {}
         )

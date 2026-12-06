@@ -80,7 +80,7 @@ const acceptConnection = fromPromise<
   });
   input.ports.send(server, {
     type: 'counter.snapshot',
-    payload: { counter: input.counter }
+    payload: { counter: input.counter, version: input.counter }
   });
   return new Response(null, { status: 101, webSocket: client });
 });
@@ -185,7 +185,10 @@ export const realtimeMachine = setup({
       }
       context.ports.send(context.event.socket, {
         type: 'counter.snapshot',
-        payload: { counter: context.counter }
+        payload: {
+          counter: context.counter,
+          version: context.counter
+        }
       });
     },
     closeWithCode: ({ context }) => {

@@ -8,7 +8,7 @@ Mirror the web app's route hierarchy and shared-component tiers:
 
 - `App/` — the root view and app composition.
 - `Routes/Auth/` — the auth route, its machine, passkey actors, and QR scanner.
-- `Routes/Counter/` — the counter route and its machine.
+- `Routes/Counter/` — the counter route, its machine, SwiftData persistence, realtime machine/connection, and local-store actor. The feature folder is flat; there are no `Persistence/` or `Realtime/` subfolders.
 - `Routes/Counter/DeviceEnrollment/` — the nested device-linking route, its machine, and QR rendering.
 - `Shared/Theme/` and `Shared/Transport/` — brand tokens and the generated-client transport.
 - `SharedComponents/Atoms/`, `SharedComponents/Molecules/`, `SharedComponents/Organisms/` — reusable UI, promoted only after a second consumer exists. Route-specific UI stays in its route folder.
@@ -46,9 +46,21 @@ The contract includes `realtime.ticket.requested` for the backend's hibernatable
 
 ## Realtime counter
 
-`Routes/Counter/Realtime/RealtimeMachine.swift` owns the WebSocket lifecycle (`idle`, `connecting`, `live`, `retrying`, `stopped`). It requests a single-use ticket through the `realtime.ticket.requested` transition, opens `wss://api.agentp.lease/user/<uuid>/ws?ticket=...` with `URLSessionWebSocketTask`, and publishes `counter.snapshot`/`counter.updated` values to `CounterMachine`.
+`Routes/Counter/RealtimeMachine.swift` owns the WebSocket lifecycle (`idle`, `connecting`, `live`, `retrying`, `stopped`). It requests a single-use ticket through the `realtime.ticket.requested` transition, opens `wss://api.agentp.lease/user/<uuid>/ws?ticket=...` with `URLSessionWebSocketTask`, and publishes `counter.snapshot`/`counter.updated` values to `CounterMachine`.
 
-`RealtimeConnection.swift` parses socket messages and keeps the URLSession task behind the machine's `Connection` value. `CounterMachine` starts realtime after the initial counter load, applies realtime counters to ready/failed snapshots, and stops the socket on sign-out. The UI shows Live/Connecting/Reconnecting beside the counter.
+`RealtimeConnection.swift` parses socket messages and keeps the URLSession task behind the machine's `Connection` value. `CounterMachine` starts realtime after the initial counter load, uses versioned realtime messages only as synchronization triggers, and stops the socket on sign-out. The UI shows Live/Connecting/Reconnecting beside the counter.
+
+## Offline counter persistence
+
+The counter screen renders only `CounterMachine.Snapshot.projectedCounter`, which is the acknowledged counter plus the pending increment count. `CounterStore` is a `@ModelActor`; its SwiftData models never cross the actor boundary, only `Sendable` snapshots and outbox commands do.
+
+`AcknowledgedCounterRecord` stores the current user, counter, version, pending count, and a local `revision`. `CounterIncrementOutboxRecord` stores the stable command UUID and creation time. `enqueueIncrement` increments the pending count and inserts the outbox row in one `modelContext.transaction`, so the local mutation and its durable command commit atomically.
+
+`CounterMachine` sends local writes through `CounterStore`, then synchronizes in the background. Initial start, reconnect, foreground, and realtime all request the same single-flight sync actor; no path reads and applies a remote snapshot directly. The actor drains the outbox in order with stable command IDs, then fetches `counter.read` and applies that authoritative snapshot only after the pending count is zero. Retries load the command back from the outbox, so the same `commandId` is reused until the server acknowledges it. Network and 5xx failures keep the row and schedule exponential backoff; a definitive 4xx rejection deletes the row and surfaces the server message after the drain/read pass. Every store mutation bumps the local revision so a slower, stale actor result cannot overwrite a newer local projection.
+
+`CounterStore.live()` throws when the persistent container cannot be opened; there is no in-memory fallback and no `fatalError`. `CounterMachine.Actors.live` converts that construction failure into actor errors, so the machine enters `.loadFailed` on startup or `.failed` on a later sync instead of silently using non-durable storage.
+
+Realtime messages are synchronization triggers only. `CounterStore` records the highest realtime version it has seen and never applies the message's absolute counter, so an update that already includes a pending increment cannot double-count it. A fresh realtime version, a reconnect, or `scenePhase == .active` requests a sync. Only one sync runs at a time: a request arriving during a pass sets `SyncProgress.isRequested`, and the machine starts another pass after the current one finishes. If a local enqueue races the final read, the sync actor drains it before applying the authoritative snapshot.
 
 ## Build and test
 

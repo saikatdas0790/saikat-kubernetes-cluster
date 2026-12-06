@@ -112,7 +112,7 @@ describe('realtime machine', () => {
     socket.dispatch('message', {
       data: JSON.stringify({
         type: 'counter.snapshot',
-        payload: { counter: 5 }
+        payload: { counter: 5, version: 5 }
       })
     });
     await vi.waitFor(() =>
@@ -122,7 +122,7 @@ describe('realtime machine', () => {
     socket.dispatch('message', {
       data: JSON.stringify({
         type: 'counter.updated',
-        payload: { counter: 6 }
+        payload: { counter: 6, version: 6 }
       })
     });
     await vi.waitFor(() =>
@@ -131,6 +131,15 @@ describe('realtime machine', () => {
 
     socket.dispatch('message', { data: 'not json' });
     expect(actor.getSnapshot().context.counter).toBe(6);
+
+    socket.dispatch('message', {
+      data: JSON.stringify({
+        type: 'counter.updated',
+        payload: { counter: 5, version: 5 }
+      })
+    });
+    expect(actor.getSnapshot().context.counter).toBe(6);
+    expect(actor.getSnapshot().context.version).toBe(6);
 
     socket.dispatch('close', {});
     await waitFor(actor, (state) => state.matches('retrying'));
@@ -159,14 +168,20 @@ describe('parseRealtimeServerMessage', () => {
   test('accepts counter messages and rejects malformed payloads', () => {
     expect(
       parseRealtimeServerMessage(
-        '{"type":"counter.snapshot","payload":{"counter":2}}'
+        '{"type":"counter.snapshot","payload":{"counter":2,"version":2}}'
       )
-    ).toEqual({ type: 'counter.snapshot', payload: { counter: 2 } });
+    ).toEqual({
+      type: 'counter.snapshot',
+      payload: { counter: 2, version: 2 }
+    });
     expect(
       parseRealtimeServerMessage(
-        '{"type":"counter.updated","payload":{"counter":3}}'
+        '{"type":"counter.updated","payload":{"counter":3,"version":3}}'
       )
-    ).toEqual({ type: 'counter.updated', payload: { counter: 3 } });
+    ).toEqual({
+      type: 'counter.updated',
+      payload: { counter: 3, version: 3 }
+    });
 
     for (const raw of [
       'not json',
@@ -175,7 +190,9 @@ describe('parseRealtimeServerMessage', () => {
       '{}',
       '{"type":"counter.updated","payload":{"counter":-1}}',
       '{"type":"counter.updated","payload":{"counter":1.5}}',
-      '{"type":"other","payload":{"counter":1}}'
+      '{"type":"other","payload":{"counter":1}}',
+      '{"type":"counter.updated","payload":{"counter":1}}',
+      '{"type":"counter.updated","payload":{"counter":1,"version":-1}}'
     ]) {
       expect(parseRealtimeServerMessage(raw)).toBeNull();
     }

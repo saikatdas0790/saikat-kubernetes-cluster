@@ -55,7 +55,10 @@ export type TransitionRequest =
   | { type: 'login.options.requested'; payload: Record<string, unknown> }
   | { type: 'login.submitted'; payload: { credential: AuthenticationResponseJSON } }
   | { type: 'counter.read'; payload: Record<string, unknown> }
-  | { type: 'counter.increment'; payload: Record<string, unknown> }
+  | {
+      type: 'counter.increment';
+      payload: { commandId: string };
+    }
   | { type: 'realtime.ticket.requested'; payload: Record<string, unknown> }
   | { type: 'session.ended'; payload: Record<string, unknown> }
   | { type: 'pairing.started'; payload: Record<string, unknown> }
@@ -165,6 +168,7 @@ type CounterInput = {
   environment: WorkerEnvironment;
   userId: string;
   sessionId: string;
+  commandId: string;
 };
 
 type RealtimeTicketInput = {
@@ -360,9 +364,22 @@ export const workerMachine = setup({
           };
         }
 
+        if (candidate.type === 'counter.read') {
+          return { type: candidate.type, payload: {} };
+        }
+
         if (
-          candidate.type === 'counter.read' ||
-          candidate.type === 'counter.increment' ||
+          candidate.type === 'counter.increment' &&
+          typeof payload.commandId === 'string' &&
+          userIdentifierPattern.test(payload.commandId)
+        ) {
+          return {
+            type: candidate.type,
+            payload: { commandId: payload.commandId }
+          };
+        }
+
+        if (
           candidate.type === 'realtime.ticket.requested' ||
           candidate.type === 'session.ended' ||
           candidate.type === 'pairing.started'
@@ -718,7 +735,7 @@ export const workerMachine = setup({
       const user = input.environment.USER.getByName(input.userId);
       return user.transition({
         type: 'counter.read',
-        commandId: crypto.randomUUID(),
+        commandId: input.commandId,
         userId: input.userId,
         sessionId: input.sessionId
       });
@@ -727,7 +744,7 @@ export const workerMachine = setup({
       const user = input.environment.USER.getByName(input.userId);
       return user.transition({
         type: 'counter.increment',
-        commandId: crypto.randomUUID(),
+        commandId: input.commandId,
         userId: input.userId,
         sessionId: input.sessionId
       });
@@ -3022,7 +3039,8 @@ export const workerMachine = setup({
           return {
             environment: context.environment,
             userId: context.sessionCookie.userId,
-            sessionId: context.sessionCookie.sessionId
+            sessionId: context.sessionCookie.sessionId,
+            commandId: crypto.randomUUID()
           };
         },
         onDone: {
@@ -3034,7 +3052,11 @@ export const workerMachine = setup({
                 return Response.json(
                   {
                     type: 'counter.read',
-                    payload: { user: result.user, counter: result.counter }
+                    payload: {
+                      user: result.user,
+                      counter: result.counter,
+                      version: result.version
+                    }
                   },
                   { headers: jsonHeaders }
                 );
@@ -3087,13 +3109,17 @@ export const workerMachine = setup({
       invoke: {
         src: 'incrementCounter',
         input: ({ context }) => {
-          if (!context.sessionCookie) {
-            throw new Error('A session is required.');
+          if (
+            !context.sessionCookie ||
+            context.transition?.type !== 'counter.increment'
+          ) {
+            throw new Error('A session and counter increment command are required.');
           }
           return {
             environment: context.environment,
             userId: context.sessionCookie.userId,
-            sessionId: context.sessionCookie.sessionId
+            sessionId: context.sessionCookie.sessionId,
+            commandId: context.transition.payload.commandId
           };
         },
         onDone: {
@@ -3105,7 +3131,11 @@ export const workerMachine = setup({
                 return Response.json(
                   {
                     type: 'counter.incremented',
-                    payload: { user: result.user, counter: result.counter }
+                    payload: {
+                      user: result.user,
+                      counter: result.counter,
+                      version: result.version
+                    }
                   },
                   { headers: jsonHeaders }
                 );

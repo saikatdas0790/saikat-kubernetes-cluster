@@ -59,13 +59,56 @@ class TransitionTransportMachineTest {
     }
 
     @Test
+    fun counterIncrementSendsTheStableCommandIdentifier() {
+        val transition = TransitionTransportMachine.transition(
+            TransitionTransportMachine.State.Idle(
+                TransitionTransportMachine.Request.User(
+                    UserTransition.CounterIncrement(
+                        commandId = "123e4567-e89b-12d3-a456-426614174000"
+                    ),
+                    userId = "anonymous"
+                )
+            ),
+            TransitionTransportMachine.Event.Start
+        )
+
+        val expectedRequest = UserTransitionRequest(
+            actualInstance = com.atmzaiinformationtechnologyltd
+                .agentplease.shared.transport.generated.models
+                .CounterIncrementRequest(
+                    type = com.atmzaiinformationtechnologyltd
+                        .agentplease.shared.transport.generated.models
+                        .CounterIncrementRequest.Type
+                        .counterPeriodIncrement,
+                    payload = com.atmzaiinformationtechnologyltd
+                        .agentplease.shared.transport.generated.models
+                        .CounterIncrementRequestPayload(
+                            commandId = java.util.UUID.fromString(
+                                "123e4567-e89b-12d3-a456-426614174000"
+                            )
+                        )
+                )
+        )
+        assertEquals(
+            TransitionTransportMachine.State.Sending(
+                TransitionTransportMachine.HttpRequest.User(
+                    userId = "anonymous",
+                    request = expectedRequest
+                )
+            ),
+            transition.state
+        )
+    }
+
+    @Test
     fun userResponseMapsToTheDomainResult() {
         val response = UserTransitionResponse(
             actualInstance = CounterReadResponse(
                 type = CounterReadResponse.Type.counterPeriodRead,
                 payload = CounterReadResponsePayload(
                     user = user,
-                    counter = 7
+                    counter = 7,
+                    version = 7
                 )
             )
         )
@@ -91,7 +134,7 @@ class TransitionTransportMachineTest {
             TransitionTransportMachine.State.Succeeded(
                 TransitionTransportMachine.Result.User(
                     UserTransitionResult.CounterRead(
-                        CounterSnapshot(user = user, counter = 7)
+                        CounterSnapshot(user = user, counter = 7, version = 7)
                     )
                 )
             ),
@@ -229,7 +272,8 @@ class TransitionTransportMachineTest {
                                 .counterPeriodRead,
                             payload = CounterReadResponsePayload(
                                 user = user,
-                                counter = 7
+                                counter = 7,
+                                version = 7
                             )
                         )
                     )
@@ -246,7 +290,7 @@ class TransitionTransportMachineTest {
             listOf(
                 TransitionTransportMachine.Result.User(
                     UserTransitionResult.CounterRead(
-                        CounterSnapshot(user = user, counter = 7)
+                        CounterSnapshot(user = user, counter = 7, version = 7)
                     )
                 )
             ),

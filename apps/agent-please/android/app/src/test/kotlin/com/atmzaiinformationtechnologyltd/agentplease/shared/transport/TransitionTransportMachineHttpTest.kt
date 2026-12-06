@@ -97,7 +97,8 @@ class TransitionTransportMachineHttpTest {
                           "name": "user-user-id",
                           "displayName": "Agent Please user"
                         },
-                        "counter": 7
+                        "counter": 7,
+                        "version": 7
                       }
                     }
                     """.trimIndent()
@@ -120,7 +121,8 @@ class TransitionTransportMachineHttpTest {
                         name = "user-user-id",
                         displayName = "Agent Please user"
                     ),
-                    counter = 7
+                    counter = 7,
+                    version = 7
                 )
             ),
             result
@@ -131,6 +133,59 @@ class TransitionTransportMachineHttpTest {
             "{\"type\":\"counter.read\",\"payload\":{}}",
             request.body.readUtf8()
         )
+    }
+
+    @Test
+    fun counterIncrementSendsCommandIdAndMapsTheVersion() = runTest {
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setBody(
+                    """
+                    {
+                      "type": "counter.incremented",
+                      "payload": {
+                        "user": {
+                          "id": "user-id",
+                          "name": "user-user-id",
+                          "displayName": "Agent Please user"
+                        },
+                        "counter": 8,
+                        "version": 8
+                      }
+                    }
+                    """.trimIndent()
+                )
+        )
+
+        val result = TransitionTransportMachine.perform(
+            TransitionTransportMachine.Request.User(
+                UserTransition.CounterIncrement(
+                    commandId = "123e4567-e89b-12d3-a456-426614174000"
+                ),
+                userId = "anonymous"
+            ),
+            actors()
+        )
+
+        assertEquals(
+            UserTransitionResult.CounterIncremented(
+                CounterSnapshot(
+                    user = PasskeyUser(
+                        id = "user-id",
+                        name = "user-user-id",
+                        displayName = "Agent Please user"
+                    ),
+                    counter = 8,
+                    version = 8
+                )
+            ),
+            result
+        )
+        val request = server.takeRequest()
+        val expectedBody =
+            "{\"type\":\"counter.increment\",\"payload\":{\"commandId\":\"123e4567-e89b-12d3-a456-426614174000\"}}"
+        assertEquals(expectedBody, request.body.readUtf8())
     }
 
     @Test

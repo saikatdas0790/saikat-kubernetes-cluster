@@ -23,7 +23,9 @@
     authenticated: true as const,
     user: previewUser,
     counter: 42,
-    loadErrorMessage: null
+    version: 42,
+    loadErrorMessage: null,
+    serverUnavailable: false as const
   };
   const passkeyContext = (
     overrides: Partial<ReturnType<typeof createInitialPasskeyContext>> = {}

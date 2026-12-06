@@ -1,6 +1,8 @@
 import SwiftUI
 
 public struct CounterScreen: View {
+    @Environment(\.scenePhase) private var scenePhase
+
     private let machine: CounterMachine
     private let onSignedOut: @MainActor () -> Void
 
@@ -38,6 +40,11 @@ public struct CounterScreen: View {
                 onSignedOut()
             }
         }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                machine.send(.syncRequested)
+            }
+        }
     }
 
     @ViewBuilder
@@ -47,8 +54,10 @@ public struct CounterScreen: View {
             ProgressView("Loading your counter…")
         case let .ready(snapshot):
             counterContent(snapshot)
-        case let .incrementing(snapshot):
-            counterContent(snapshot, isBusy: true)
+        case let .syncing(snapshot, _):
+            counterContent(snapshot)
+        case let .retrying(snapshot, _, _):
+            counterContent(snapshot, isRetrying: true)
         case let .signingOut(snapshot):
             counterContent(snapshot, isBusy: true)
         case let .failed(snapshot, message):
@@ -84,7 +93,8 @@ public struct CounterScreen: View {
 
     private func counterContent(
         _ snapshot: CounterSnapshot,
-        isBusy: Bool = false
+        isBusy: Bool = false,
+        isRetrying: Bool = false
     ) -> some View {
         VStack(spacing: 16) {
             Text(snapshot.user.displayName)
@@ -97,10 +107,20 @@ public struct CounterScreen: View {
                     .foregroundStyle(BrandTheme.secondaryText)
             }
 
-            Text("\(snapshot.counter)")
+            Text("\(snapshot.projectedCounter)")
                 .font(.system(size: 72, weight: .bold, design: .rounded))
                 .foregroundStyle(BrandTheme.accent)
                 .contentTransition(.numericText())
+
+            if snapshot.pendingIncrementCount > 0 {
+                Text(
+                    isRetrying
+                        ? "Saved on this device — retrying…"
+                        : "Saving \(snapshot.pendingIncrementCount) change(s)…"
+                )
+                .font(.caption)
+                .foregroundStyle(BrandTheme.secondaryText)
+            }
 
             if isBusy {
                 ProgressView()
@@ -157,18 +177,60 @@ public struct CounterScreen: View {
     )
 }
 
-#Preview("Incrementing") {
+#Preview("Optimistic pending") {
     CounterScreen(
         machine: CounterMachine(
-            state: .incrementing(
+            state: .ready(
                 CounterSnapshot(
                     user: PasskeyUser(
                         id: "preview-user",
                         name: "user-preview-user",
                         displayName: "Agent Please user"
                     ),
-                    counter: 42
+                    counter: 42,
+                    version: 42,
+                    pendingIncrementCount: 2
                 )
+            )
+        )
+    )
+}
+
+#Preview("Retrying") {
+    CounterScreen(
+        machine: CounterMachine(
+            state: .retrying(
+                CounterSnapshot(
+                    user: PasskeyUser(
+                        id: "preview-user",
+                        name: "user-preview-user",
+                        displayName: "Agent Please user"
+                    ),
+                    counter: 42,
+                    version: 42,
+                    pendingIncrementCount: 1
+                ),
+                attempt: 1,
+                message: "The network is unavailable."
+            )
+        )
+    )
+}
+
+#Preview("Server rejected") {
+    CounterScreen(
+        machine: CounterMachine(
+            state: .failed(
+                CounterSnapshot(
+                    user: PasskeyUser(
+                        id: "preview-user",
+                        name: "user-preview-user",
+                        displayName: "Agent Please user"
+                    ),
+                    counter: 42,
+                    version: 42
+                ),
+                "The session is invalid or has expired."
             )
         )
     )

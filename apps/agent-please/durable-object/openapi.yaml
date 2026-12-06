@@ -337,7 +337,12 @@ components:
           type: string
           enum: [counter.increment]
         payload:
-          $ref: "#/components/schemas/EmptyPayload"
+          type: object
+          required: [commandId]
+          properties:
+            commandId:
+              type: string
+              format: uuid
     RealtimeTicketRequestedRequest:
       type: object
       required: [type, payload]
@@ -539,11 +544,13 @@ components:
           enum: [counter.read]
         payload:
           type: object
-          required: [user, counter]
+          required: [user, counter, version]
           properties:
             user:
               $ref: "#/components/schemas/PasskeyUser"
             counter:
+              type: integer
+            version:
               type: integer
     CounterIncrementedResponse:
       type: object
@@ -554,11 +561,13 @@ components:
           enum: [counter.incremented]
         payload:
           type: object
-          required: [user, counter]
+          required: [user, counter, version]
           properties:
             user:
               $ref: "#/components/schemas/PasskeyUser"
             counter:
+              type: integer
+            version:
               type: integer
     RealtimeTicketIssuedResponse:
       type: object

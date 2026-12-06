@@ -2,6 +2,7 @@ package com.atmzaiinformationtechnologyltd.agentplease.shared.transport
 
 import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.generated.infrastructure.Serializer
 import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.generated.models.CounterIncrementRequest
+import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.generated.models.CounterIncrementRequestPayload
 import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.generated.models.CounterIncrementedResponse
 import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.generated.models.CounterReadRequest
 import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.generated.models.CounterReadResponse
@@ -267,12 +268,21 @@ class TransitionTransportMachine(
                                                 .counterPeriodRead,
                                             payload = emptyMap<String, Any>()
                                         )
-                                    UserTransition.CounterIncrement ->
+                                    is UserTransition.CounterIncrement ->
                                         CounterIncrementRequest(
                                             type = CounterIncrementRequest
                                                 .Type
                                                 .counterPeriodIncrement,
-                                            payload = emptyMap<String, Any>()
+                                            payload =
+                                                CounterIncrementRequestPayload(
+                                                    commandId =
+                                                        java.util.UUID
+                                                            .fromString(
+                                                                request
+                                                                    .transition
+                                                                    .commandId
+                                                            )
+                                                )
                                         )
                                     UserTransition.RealtimeTicketRequested ->
                                         RealtimeTicketRequestedRequest(
@@ -466,7 +476,9 @@ class TransitionTransportMachine(
                                                                 user =
                                                                     actual.payload.user,
                                                                 counter =
-                                                                    actual.payload.counter
+                                                                    actual.payload.counter,
+                                                                version =
+                                                                    actual.payload.version
                                                             )
                                                         )
                                                 )
@@ -482,7 +494,9 @@ class TransitionTransportMachine(
                                                                 user =
                                                                     actual.payload.user,
                                                                 counter =
-                                                                    actual.payload.counter
+                                                                    actual.payload.counter,
+                                                                version =
+                                                                    actual.payload.version
                                                             )
                                                         )
                                                 )

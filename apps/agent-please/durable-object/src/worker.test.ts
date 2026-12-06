@@ -205,6 +205,32 @@ describe('worker transition endpoint', () => {
     expect(body.payload.error.code).toBe('session_missing');
   });
 
+  test('requires a command id for counter increments before session validation', async () => {
+    const invalid = await postTransition('anonymous', {
+      type: 'counter.increment',
+      payload: {}
+    });
+    expect(invalid.status).toBe(400);
+    const invalidBody = await invalid.json<{
+      type: string;
+      payload: { error: { code: string } };
+    }>();
+    expect(invalidBody.type).toBe('worker.invalid_transition');
+    expect(invalidBody.payload.error.code).toBe('invalid_transition');
+
+    const valid = await postTransition('anonymous', {
+      type: 'counter.increment',
+      payload: { commandId: crypto.randomUUID() }
+    });
+    expect(valid.status).toBe(401);
+    const validBody = await valid.json<{
+      type: string;
+      payload: { error: { code: string } };
+    }>();
+    expect(validBody.type).toBe('session.invalid');
+    expect(validBody.payload.error.code).toBe('session_missing');
+  });
+
   test('rejects realtime ticket requests without a session', async () => {
     const response = await postTransition('anonymous', {
       type: 'realtime.ticket.requested',
@@ -428,11 +454,11 @@ describe('worker transition endpoint', () => {
     await vi.waitFor(() => {
       expect(firstMessages).toContainEqual({
         type: 'counter.snapshot',
-        payload: { counter: 0 }
+        payload: { counter: 0, version: 0 }
       });
       expect(secondMessages).toContainEqual({
         type: 'counter.snapshot',
-        payload: { counter: 0 }
+        payload: { counter: 0, version: 0 }
       });
     });
 
@@ -447,11 +473,11 @@ describe('worker transition endpoint', () => {
     await vi.waitFor(() => {
       expect(firstMessages).toContainEqual({
         type: 'counter.updated',
-        payload: { counter: 1 }
+        payload: { counter: 1, version: 1 }
       });
       expect(secondMessages).toContainEqual({
         type: 'counter.updated',
-        payload: { counter: 1 }
+        payload: { counter: 1, version: 1 }
       });
     });
 

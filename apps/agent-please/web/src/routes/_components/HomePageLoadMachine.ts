@@ -9,22 +9,35 @@ export interface HomePageLoadInput {
 }
 
 export type HomePageLoadResult =
-  | { kind: 'authenticated'; user: PasskeyUser; counter: number }
+  | {
+      kind: 'authenticated';
+      user: PasskeyUser;
+      counter: number;
+      version: number;
+    }
   | { kind: 'unauthenticated' }
-  | { kind: 'failed'; errorMessage: string };
+  | {
+      kind: 'failed';
+      errorMessage: string;
+      retryable: boolean;
+    };
 
 export type HomePageLoadOutput =
   | {
       authenticated: true;
       user: PasskeyUser;
       counter: number;
+      version: number;
       loadErrorMessage: null;
+      serverUnavailable: false;
     }
   | {
       authenticated: false;
       user: null;
       counter: null;
+      version: null;
       loadErrorMessage: string | null;
+      serverUnavailable: boolean;
     };
 
 interface HomePageLoadContext {
@@ -60,6 +73,7 @@ export const homePageLoadMachine = setup({
             payload?: {
               user?: { id?: string; name?: string; displayName?: string };
               counter?: number;
+              version?: number;
               error?: { message?: string };
             };
           };
@@ -72,12 +86,17 @@ export const homePageLoadMachine = setup({
               kind: 'failed',
               errorMessage:
                 body.payload?.error?.message ??
-                `Counter request returned HTTP ${response.status}`
+                `Counter request returned HTTP ${response.status}`,
+              retryable:
+                response.status >= 500 ||
+                response.status === 408 ||
+                response.status === 429
             };
           }
 
           const user = body.payload?.user;
           const counter = body.payload?.counter;
+          const version = body.payload?.version;
           if (
             body.type !== 'counter.read' ||
             !user ||
@@ -86,11 +105,15 @@ export const homePageLoadMachine = setup({
             typeof user.displayName !== 'string' ||
             typeof counter !== 'number' ||
             !Number.isSafeInteger(counter) ||
-            counter < 0
+            counter < 0 ||
+            typeof version !== 'number' ||
+            !Number.isSafeInteger(version) ||
+            version < 0
           ) {
             return {
               kind: 'failed',
-              errorMessage: 'Counter response was invalid.'
+              errorMessage: 'Counter response was invalid.',
+              retryable: false
             };
           }
 
@@ -101,7 +124,8 @@ export const homePageLoadMachine = setup({
               name: user.name,
               displayName: user.displayName
             },
-            counter
+            counter,
+            version
           };
         } catch (error) {
           return {
@@ -109,7 +133,8 @@ export const homePageLoadMachine = setup({
             errorMessage:
               error instanceof Error
                 ? error.message
-                : 'The counter could not be loaded.'
+                : 'The counter could not be loaded.',
+            retryable: true
           };
         }
       }
@@ -129,7 +154,9 @@ export const homePageLoadMachine = setup({
         authenticated: true,
         user: result.user,
         counter: result.counter,
-        loadErrorMessage: null
+        version: result.version,
+        loadErrorMessage: null,
+        serverUnavailable: false
       };
     }
     if (result?.kind === 'unauthenticated') {
@@ -137,17 +164,22 @@ export const homePageLoadMachine = setup({
         authenticated: false,
         user: null,
         counter: null,
-        loadErrorMessage: null
+        version: null,
+        loadErrorMessage: null,
+        serverUnavailable: false
       };
     }
     return {
       authenticated: false,
       user: null,
       counter: null,
+      version: null,
       loadErrorMessage:
         result?.kind === 'failed'
           ? result.errorMessage
-          : 'The counter could not be loaded.'
+          : 'The counter could not be loaded.',
+      serverUnavailable:
+        result?.kind === 'failed' ? result.retryable : true
     };
   },
   states: {
@@ -188,7 +220,8 @@ export const homePageLoadMachine = setup({
               errorMessage:
                 event.error instanceof Error
                   ? event.error.message
-                  : 'The counter could not be loaded.'
+                  : 'The counter could not be loaded.',
+              retryable: true
             })
           })
         }

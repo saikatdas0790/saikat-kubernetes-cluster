@@ -171,7 +171,13 @@ export type LoginResult =
   | { ok: false; error: { code: string; message: string; retryable: boolean } };
 
 export type CounterResult =
-  | { ok: true; kind: 'counter'; user: PasskeyUser; counter: number }
+  | {
+      ok: true;
+      kind: 'counter';
+      user: PasskeyUser;
+      counter: number;
+      version: number;
+    }
   | { ok: false; error: { code: string; message: string; retryable: boolean } };
 
 export type RealtimeTicketResult =
@@ -200,8 +206,14 @@ export interface RealtimeAttachment {
 }
 
 export type RealtimeServerMessage =
-  | { type: 'counter.snapshot'; payload: { counter: number } }
-  | { type: 'counter.updated'; payload: { counter: number } };
+  | {
+      type: 'counter.snapshot';
+      payload: { counter: number; version: number };
+    }
+  | {
+      type: 'counter.updated';
+      payload: { counter: number; version: number };
+    };
 
 export type RealtimeBroadcast = (message: RealtimeServerMessage) => void;
 

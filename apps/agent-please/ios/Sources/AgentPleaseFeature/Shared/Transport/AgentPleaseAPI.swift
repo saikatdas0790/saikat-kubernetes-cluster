@@ -32,7 +32,7 @@ public nonisolated enum UserTransition: Sendable {
     case loginOptionsRequested
     case loginSubmitted(AuthMachine.AuthenticationCredential)
     case counterRead
-    case counterIncrement
+    case counterIncrement(commandID: UUID)
     case realtimeTicketRequested
     case sessionEnded
     case pairingStarted

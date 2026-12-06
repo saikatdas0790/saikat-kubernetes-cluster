@@ -37,45 +37,99 @@
     previewErrorMessage = null,
   }: HomePageProps = $props();
 
+  const isPreview = $derived(previewState !== null);
   const { snapshot, send } = useMachine(userCounterMachine, {
     input: untrack(() => ({
-      user: data.user ?? previewUser,
-      counter: data.counter ?? previewCounter,
-      errorMessage: data.loadErrorMessage,
+      user: isPreview ? previewUser : data.user,
+      counter: isPreview ? previewCounter : data.counter,
+      version: isPreview ? 0 : data.version,
+      loadErrorMessage: isPreview
+        ? previewErrorMessage
+        : data.loadErrorMessage,
+      restoreLocalOnFailure:
+        !isPreview && !data.authenticated && data.serverUnavailable,
       realtimeTicketUrl:
-        browser && previewState === null && data.authenticated
+        browser && !isPreview && data.authenticated
           ? "/realtime/ticket"
           : null,
+      previewMode: isPreview,
     })),
   });
-  const currentState = $derived(previewState ?? $snapshot.value);
+  const currentState = $derived(
+    previewState ??
+      ($snapshot.matches("restoring")
+        ? "restoring"
+        : $snapshot.matches("signingOut")
+          ? "signingOut"
+          : $snapshot.matches("signedOut")
+            ? "signedOut"
+            : $snapshot.matches("unavailable")
+              ? "failed"
+              : $snapshot.matches({
+                    ready: { writes: { local: "persistingIncrement" } },
+                  })
+                ? "incrementing"
+                : "ready"),
+  );
   const realtimeStatus = $derived(
-    previewState === null ? $snapshot.context.realtimeStatus : "disabled",
+    isPreview ? "disabled" : $snapshot.context.realtimeStatus,
   );
   const currentUser = $derived(
-    previewState === null ? $snapshot.context.user : previewUser,
+    isPreview ? previewUser : $snapshot.context.user,
   );
   const currentCounter = $derived(
-    previewState === null ? $snapshot.context.counter : previewCounter,
+    isPreview
+      ? previewCounter
+      : $snapshot.context.acknowledgedCounter +
+          $snapshot.context.pendingIncrementCount,
   );
   const currentError = $derived(
-    previewState === null
-      ? $snapshot.context.errorMessage
-      : previewState === "failed"
+    isPreview
+      ? previewState === "failed"
         ? previewErrorMessage
-        : null,
+        : null
+      : $snapshot.context.errorMessage,
   );
   const isBusy = $derived(
-    currentState === "incrementing" || currentState === "signingOut",
+    currentState === "incrementing" ||
+      currentState === "signingOut" ||
+      currentState === "restoring",
+  );
+  const showCounter = $derived(
+    isPreview ||
+      (!$snapshot.matches("restoring") &&
+        currentUser !== null &&
+        !$snapshot.matches("signedOut")),
+  );
+  const showSignedOut = $derived(
+    !isPreview &&
+      currentUser === null &&
+      $snapshot.matches("signedOut") &&
+      data.authenticated,
   );
   let showEnrollment = $state(false);
+
+  $effect(() => {
+    if (!browser || isPreview) return;
+    const requestCatchUp = () => {
+      if (document.visibilityState === "visible") {
+        send({ type: "catchup.requested" });
+      }
+    };
+    window.addEventListener("focus", requestCatchUp);
+    document.addEventListener("visibilitychange", requestCatchUp);
+    return () => {
+      window.removeEventListener("focus", requestCatchUp);
+      document.removeEventListener("visibilitychange", requestCatchUp);
+    };
+  });
 </script>
 
 <svelte:head>
   <title>Agent Please · Your counter</title>
 </svelte:head>
 
-{#if data.authenticated && data.user && data.counter !== null}
+{#if showCounter}
   <main class="page-shell">
     <section
       class="counter-card"
@@ -94,16 +148,21 @@
         data-testid="user-counter-state"
         data-state={currentState}
         data-realtime-state={realtimeStatus}
+        data-pending-count={isPreview
+          ? 0
+          : $snapshot.context.pendingIncrementCount}
       >
         <span class="status-dot" aria-hidden="true"></span>
         {#if currentState === "incrementing"}
-          Incrementing
+          Saving
         {:else if currentState === "signingOut"}
           Signing out
         {:else if currentState === "failed"}
           Unavailable
         {:else if currentState === "signedOut"}
           Signed out
+        {:else if !isPreview && $snapshot.context.pendingIncrementCount > 0}
+          Saved locally
         {:else if realtimeStatus === "live" || realtimeStatus === "disabled"}
           Live
         {:else if realtimeStatus === "retrying"}
@@ -156,12 +215,39 @@
           {showEnrollment ? "Hide device linking" : "Add a device"}
         </button>
       {/if}
-      {#if showEnrollment}
+      {#if showEnrollment && currentUser}
         <DeviceEnrollmentScreen
           userId={currentUser.id}
           onClose={() => (showEnrollment = false)}
         />
       {/if}
+    </section>
+  </main>
+{:else if currentState === "restoring"}
+  <main class="page-shell">
+    <section class="welcome-card" aria-labelledby="loading-heading">
+      <div class="brand-lockup">
+        <img class="brand-mark" src={brandMark} alt="" />
+        <p class="eyebrow">Agent Please</p>
+      </div>
+      <h1 id="loading-heading">Restoring your counter</h1>
+      <p class="description">Reading the counter saved on this device.</p>
+    </section>
+  </main>
+{:else if showSignedOut}
+  <main class="page-shell">
+    <section class="welcome-card" aria-labelledby="signed-out-heading">
+      <div class="brand-lockup">
+        <img class="brand-mark" src={brandMark} alt="" />
+        <p class="eyebrow">Agent Please</p>
+      </div>
+      <h1 id="signed-out-heading">Signed out</h1>
+      <p class="description">
+        Your local counter data has been removed from this device.
+      </p>
+      <div class="actions">
+        <a class="primary-link" href="/login">Sign in again</a>
+      </div>
     </section>
   </main>
 {:else}
@@ -183,8 +269,8 @@
         Continue with a passkey to view and increment the counter stored in your
         own Durable Object.
       </p>
-      {#if data.loadErrorMessage}
-        <p class="error-message" role="alert">{data.loadErrorMessage}</p>
+      {#if currentError}
+        <p class="error-message" role="alert">{currentError}</p>
       {/if}
       <div class="actions">
         <a class="primary-link" href="/login">Continue with passkey</a>

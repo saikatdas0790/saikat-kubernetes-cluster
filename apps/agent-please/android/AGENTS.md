@@ -11,9 +11,8 @@ Mirror the web route hierarchy and iOS feature folders:
 - `MainActivity.kt` — activity entry point, deep links, and composition root.
 - `app/AgentPleaseRootScreen.kt` — root navigation and machine composition.
 - `routes/auth/` — auth machine, actors, passkey ceremonies, QR scanner.
-- `routes/counter/` — counter machine and screen.
-- `routes/counter/DeviceEnrollment/` — pairing machine, QR rendering, screen.
-- `routes/counter/Realtime/` — realtime machine and WebSocket adapter.
+- `routes/counter/` — counter machine and its Room-backed local-store actor in `CounterMachine.kt`, the live actor factory, Room database/DAO/entities, realtime machine, synchronization machine, and screen. The feature folder is flat; there are no `persistence/` or `Realtime/` subfolders.
+- `routes/counter/DeviceEnrollment/` — nested route, pairing machine, QR rendering, screen.
 - `shared/transport/` — generated OpenAPI bindings and the transition transport.
 - `shared/theme/` — brand-token Material color schemes.
 - `components/atoms|organisms/` — reusable native controls, promoted only after
@@ -38,6 +37,44 @@ no ViewModels, DI containers, or service locators. Pass `Context`, `Activity`,
 and other platform capabilities directly into the actor factory at the
 composition site. `remember` scopes the machine to the composition; `LaunchedEffect`
 sends the initial event.
+
+Tests drive the real machines through `send()` with actor lambdas colocated in
+the test file. Do not create a shared fake store that reimplements persistence
+or production state.
+
+## Offline-first counter persistence
+
+Room is the counter's local source of truth. `CounterDatabase`, the DAO, and
+the entities live beside `CounterMachine` in `routes/counter/` with three tables:
+`acknowledged_counter` (the last server-acknowledged user/counter/version),
+`counter_local_mutations` (the optimistic +1 rows), and `counter_outbox`
+(durable command ids and retry attempts). `RoomCounterLocalStoreActor` is
+defined in `CounterMachine.kt` alongside the machine it serves; it is the
+Room-backed effect actor, not a ViewModel. Its `enqueueIncrement` inserts the
+local mutation and its outbox entry in one `withTransaction` block. The UI
+projection is the acknowledged counter plus the local mutation count, observed
+as a Room `Flow`.
+
+Synchronization uses the stable outbox `commandId` for every attempt. The
+sync actor drains the outbox in order, then reads `counter.read` and persists
+the authoritative snapshot; entries enqueued during the drain are sent before
+the final read. The server response is an absolute snapshot, so acknowledging
+the same command twice cannot double-apply it. `CounterPersistenceReducer`
+keeps acknowledgements and remote snapshots from regressing a newer version.
+A network failure or HTTP 5xx leaves the outbox intact and schedules backoff;
+a definitive rejection removes the mutation/outbox and fetches authoritative
+state before surfacing the server's error message.
+
+Synchronization is single-flight: a request arriving during a pass queues
+exactly one follow-up pass after it completes. `Effect.Start` only observes
+the local projection and starts realtime; it never reads the network directly.
+Initial loads, reconnects, and realtime versions all request the same
+synchronization path, which drains the outbox before reading the authoritative
+snapshot. Realtime frames are never applied directly to UI state and never
+persist an absolute counter. Their version only triggers synchronization when
+it is newer than the acknowledged projection, preventing a realtime value that
+already includes a pending increment from being counted again. Room uses KSP
+(`room` and `ksp` entries in `gradle/libs.versions.toml`).
 
 ## API bindings
 

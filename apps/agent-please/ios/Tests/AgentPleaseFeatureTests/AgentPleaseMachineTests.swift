@@ -253,33 +253,195 @@ struct AuthMachineTests {
 
 @MainActor
 struct CounterMachineTests {
+    private let user = AuthMachine.User(
+        id: "user-id",
+        name: "user-user-id",
+        displayName: "Agent Please user"
+    )
+
     private let snapshot = CounterMachine.Snapshot(
         user: AuthMachine.User(
             id: "user-id",
             name: "user-user-id",
             displayName: "Agent Please user"
         ),
-        counter: 42
+        counter: 42,
+        version: 42
     )
 
-    @Test func incrementMovesThroughTheBusyState() {
-        let incrementing = CounterMachine.transition(
-            from: .ready(snapshot),
-            on: .incrementRequested
-        )
-        #expect(incrementing.state == .incrementing(snapshot))
-        #expect(incrementing.effect == .incrementCounter)
+    private let command = CounterIncrementCommand(
+        commandID: UUID(uuidString: "123E4567-E89B-42D3-A456-426614174000")!,
+        createdAt: Date(timeIntervalSince1970: 0)
+    )
 
-        let updated = CounterMachine.Snapshot(
-            user: snapshot.user,
-            counter: 43
+    private func syncing(
+        _ snapshot: CounterMachine.Snapshot,
+        attempt: Int = 0,
+        isRequested: Bool = false,
+        rejectionMessage: String? = nil
+    ) -> CounterMachine.State {
+        .syncing(
+            snapshot,
+            CounterMachine.SyncProgress(
+                attempt: attempt,
+                isRequested: isRequested,
+                rejectionMessage: rejectionMessage
+            )
+        )
+    }
+
+    @Test func incrementIsOptimisticAndUsesTheDurableCommand() {
+        let requested = CounterMachine.transition(
+            from: .ready(snapshot),
+            on: .incrementRequestedWithID(command.commandID)
+        )
+        #expect(requested.state == .ready(snapshot))
+        #expect(
+            requested.effect
+                == .enqueueIncrement(commandID: command.commandID)
+        )
+
+        let optimistic = CounterMachine.Snapshot(
+            user: user,
+            counter: 42,
+            version: 42,
+            pendingIncrementCount: 1
+        )
+        #expect(optimistic.projectedCounter == 43)
+
+        let persisted = CounterMachine.transition(
+            from: .ready(snapshot),
+            on: .incrementPersisted(optimistic)
+        )
+        #expect(persisted.state == syncing(optimistic))
+        #expect(persisted.effect == .synchronize)
+    }
+
+    @Test func retryRetainsTheOutboxAndSchedulesBackoff() {
+        let failed = CounterMachine.transition(
+            from: syncing(snapshot, attempt: 1),
+            on: .syncRetryableFailed("The network is unavailable.")
+        )
+        #expect(
+            failed.state == .retrying(
+                snapshot,
+                attempt: 2,
+                message: "The network is unavailable."
+            )
+        )
+        #expect(failed.effect == .scheduleRetry(attempt: 2))
+
+        let retry = CounterMachine.transition(
+            from: failed.state,
+            on: .retryElapsed
+        )
+        #expect(retry.state == syncing(snapshot, attempt: 2))
+        #expect(retry.effect == .synchronize)
+    }
+
+    @Test func successfulSyncDrainsTheRemainingOutbox() {
+        let morePending = CounterMachine.Snapshot(
+            user: user,
+            counter: 43,
+            version: 43,
+            pendingIncrementCount: 1
+        )
+        let next = CounterMachine.transition(
+            from: syncing(snapshot),
+            on: .syncFinished(morePending)
+        )
+        #expect(next.state == syncing(morePending))
+        #expect(next.effect == .synchronize)
+
+        let drained = CounterMachine.Snapshot(
+            user: user,
+            counter: 43,
+            version: 43
         )
         let ready = CounterMachine.transition(
-            from: incrementing.state,
-            on: .incrementCompleted(updated)
+            from: syncing(morePending),
+            on: .syncFinished(drained)
         )
-        #expect(ready.state == .ready(updated))
+        #expect(ready.state == .ready(drained))
         #expect(ready.effect == nil)
+    }
+
+    @Test func syncRequestDuringSyncRunsAnotherPass() {
+        let requested = CounterMachine.transition(
+            from: syncing(snapshot),
+            on: .syncRequested
+        )
+        #expect(
+            requested.state == syncing(
+                snapshot,
+                isRequested: true
+            )
+        )
+        #expect(requested.effect == nil)
+
+        let next = CounterMachine.transition(
+            from: requested.state,
+            on: .syncFinished(snapshot)
+        )
+        #expect(next.state == syncing(snapshot))
+        #expect(next.effect == .synchronize)
+    }
+
+    @Test func definitiveRejectionSurfacesTheServerError() {
+        let reconciled = CounterMachine.Snapshot(
+            user: user,
+            counter: 7,
+            version: 7
+        )
+        let transition = CounterMachine.transition(
+            from: syncing(snapshot),
+            on: .syncRejected(
+                reconciled,
+                "The session is invalid or has expired."
+            )
+        )
+
+        #expect(
+            transition.state == .failed(
+                reconciled,
+                "The session is invalid or has expired."
+            )
+        )
+        #expect(transition.effect == nil)
+    }
+
+    @Test func queuedSyncAfterRejectionKeepsTheServerError() {
+        let reconciled = CounterMachine.Snapshot(
+            user: user,
+            counter: 7,
+            version: 7
+        )
+        let rejected = CounterMachine.transition(
+            from: syncing(snapshot, isRequested: true),
+            on: .syncRejected(
+                reconciled,
+                "The session is invalid or has expired."
+            )
+        )
+        #expect(
+            rejected.state == syncing(
+                reconciled,
+                rejectionMessage: "The session is invalid or has expired."
+            )
+        )
+        #expect(rejected.effect == .synchronize)
+
+        let finished = CounterMachine.transition(
+            from: rejected.state,
+            on: .syncFinished(reconciled)
+        )
+        #expect(
+            finished.state == .failed(
+                reconciled,
+                "The session is invalid or has expired."
+            )
+        )
+        #expect(finished.effect == nil)
     }
 
     @Test func signOutEndsAtSignedOut() {
@@ -298,31 +460,85 @@ struct CounterMachineTests {
         #expect(signedOut.effect == .stopRealtime)
     }
 
-    @Test func counterLoadedStartsRealtime() {
-        let transition = CounterMachine.transition(
+    @Test func initialLoadUsesSyncThenStartsRealtime() {
+        let loading = CounterMachine.transition(
             from: .loading,
-            on: .counterLoaded(snapshot)
+            on: .localProjectionLoaded(nil)
         )
+        #expect(loading.state == .loading)
+        #expect(loading.effect == .synchronize)
 
-        #expect(transition.state == .ready(snapshot))
-        #expect(transition.effect == .startRealtime)
+        let loaded = CounterMachine.transition(
+            from: loading.state,
+            on: .syncFinished(snapshot)
+        )
+        #expect(loaded.state == .ready(snapshot))
+        #expect(loaded.effect == .startRealtime)
     }
 
-    @Test func realtimeCounterUpdatesTheReadySnapshot() {
+    @Test func startWithPendingOutboxRoutesThroughSync() {
+        let pending = CounterMachine.Snapshot(
+            user: user,
+            counter: 42,
+            version: 42,
+            pendingIncrementCount: 1
+        )
+        let local = CounterMachine.transition(
+            from: .loading,
+            on: .localProjectionLoaded(pending)
+        )
+        #expect(local.state == .ready(pending))
+        #expect(local.effect == .startRealtime)
+
+        let sync = CounterMachine.transition(
+            from: local.state,
+            on: .syncRequested
+        )
+        #expect(sync.state == syncing(pending))
+        #expect(sync.effect == .synchronize)
+    }
+
+    @Test func realtimeCountersOnlyTriggerVersionTracking() {
+        let received = CounterMachine.transition(
+            from: .ready(snapshot),
+            on: .realtimeCounterReceived(counter: 43, version: 43)
+        )
+        #expect(received.state == .ready(snapshot))
+        #expect(received.effect == .recordRealtimeVersion(43))
+    }
+
+    @Test func reconnectAndForegroundTriggerSynchronization() {
         let transition = CounterMachine.transition(
             from: .ready(snapshot),
-            on: .realtimeCounterReceived(43)
+            on: .syncRequested
         )
 
-        #expect(
-            transition.state == .ready(
-                CounterMachine.Snapshot(
-                    user: snapshot.user,
-                    counter: 43
-                )
-            )
+        #expect(transition.state == syncing(snapshot))
+        #expect(transition.effect == .synchronize)
+    }
+
+    @Test func staleSyncSuccessStillDrainsNewerPendingCommands() {
+        let current = CounterMachine.Snapshot(
+            user: user,
+            counter: 42,
+            version: 42,
+            pendingIncrementCount: 1,
+            revision: 5
         )
-        #expect(transition.effect == nil)
+        let stale = CounterMachine.Snapshot(
+            user: user,
+            counter: 42,
+            version: 42,
+            revision: 4
+        )
+
+        let transition = CounterMachine.transition(
+            from: syncing(current),
+            on: .syncFinished(stale)
+        )
+
+        #expect(transition.state == syncing(current))
+        #expect(transition.effect == .synchronize)
     }
 }
 

@@ -231,20 +231,23 @@ test('a passkey registration completes through the transition endpoint', async (
   });
   expect(counterRead).toMatchObject({
     type: 'counter.read',
-    payload: { counter: 0 }
+    payload: { counter: 0, version: 0 }
   });
 
   const counterIncrement = await page.evaluate(async () => {
     const response = await fetch('/user/anonymous/transition', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ type: 'counter.increment', payload: {} })
+      body: JSON.stringify({
+      type: 'counter.increment',
+      payload: { commandId: crypto.randomUUID() }
+    })
     });
     return response.json();
   });
   expect(counterIncrement).toMatchObject({
     type: 'counter.incremented',
-    payload: { counter: 1 }
+    payload: { counter: 1, version: 1 }
   });
 
   const counterReadAgain = await page.evaluate(async () => {
@@ -257,7 +260,7 @@ test('a passkey registration completes through the transition endpoint', async (
   });
   expect(counterReadAgain).toMatchObject({
     type: 'counter.read',
-    payload: { counter: 1 }
+    payload: { counter: 1, version: 1 }
   });
 
   const requestTicket = () =>
@@ -301,7 +304,10 @@ test('a passkey registration completes through the transition endpoint', async (
       const increment = await fetch('/user/anonymous/transition', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ type: 'counter.increment', payload: {} })
+        body: JSON.stringify({
+        type: 'counter.increment',
+        payload: { commandId: crypto.randomUUID() }
+      })
       });
       const incrementBody = await increment.json();
       await new Promise((resolve) => setTimeout(resolve, 100));
@@ -322,16 +328,16 @@ test('a passkey registration completes through the transition endpoint', async (
 
   expect(realtime.incrementBody).toMatchObject({
     type: 'counter.incremented',
-    payload: { counter: 2 }
+    payload: { counter: 2, version: 2 }
   });
   for (const messages of [realtime.firstMessages, realtime.secondMessages]) {
     expect(messages).toContainEqual({
       type: 'counter.snapshot',
-      payload: { counter: 1 }
+      payload: { counter: 1, version: 1 }
     });
     expect(messages).toContainEqual({
       type: 'counter.updated',
-      payload: { counter: 2 }
+      payload: { counter: 2, version: 2 }
     });
   }
 

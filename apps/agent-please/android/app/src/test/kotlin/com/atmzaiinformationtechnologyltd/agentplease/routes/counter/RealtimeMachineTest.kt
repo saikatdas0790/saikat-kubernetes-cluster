@@ -1,4 +1,4 @@
-package com.atmzaiinformationtechnologyltd.agentplease.routes.counter.realtime
+package com.atmzaiinformationtechnologyltd.agentplease.routes.counter
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -51,15 +51,35 @@ class RealtimeMachineTest {
     }
 
     @Test
-    fun liveCounterPublishesWithoutChangingState() {
+    fun liveCounterPublishesVersionWithoutChangingState() {
         val transition = RealtimeMachine.transition(
             RealtimeMachine.State.Live,
-            RealtimeMachine.Event.CounterReceived(43)
+            RealtimeMachine.Event.CounterReceived(
+                counter = 43,
+                version = 43
+            )
         )
 
         assertEquals(RealtimeMachine.State.Live, transition.state)
         assertEquals(
-            RealtimeMachine.Effect.PublishCounter(43),
+            RealtimeMachine.Effect.PublishCounter(
+                counter = 43,
+                version = 43
+            ),
+            transition.effect
+        )
+    }
+
+    @Test
+    fun reconnectTriggersCatchUp() {
+        val transition = RealtimeMachine.transition(
+            RealtimeMachine.State.Connecting(attempt = 2),
+            RealtimeMachine.Event.ConnectionOpened
+        )
+
+        assertEquals(RealtimeMachine.State.Live, transition.state)
+        assertEquals(
+            RealtimeMachine.Effect.NotifyCatchUp,
             transition.effect
         )
     }

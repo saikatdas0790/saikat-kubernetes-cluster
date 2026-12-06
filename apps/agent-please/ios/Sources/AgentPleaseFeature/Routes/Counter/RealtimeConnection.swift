@@ -57,10 +57,16 @@ nonisolated enum RealtimeConnection {
         }
         switch message.type {
         case "counter.snapshot", "counter.updated":
-            guard message.payload.counter >= 0 else {
+            guard
+                message.payload.counter >= 0,
+                message.payload.version >= 0
+            else {
                 return nil
             }
-            return .counterReceived(message.payload.counter)
+            return .counterReceived(
+                counter: message.payload.counter,
+                version: message.payload.version
+            )
         default:
             return nil
         }
@@ -70,6 +76,7 @@ nonisolated enum RealtimeConnection {
 private struct RealtimeServerMessage: Decodable {
     struct Payload: Decodable {
         let counter: Int
+        let version: Int
     }
 
     let type: String

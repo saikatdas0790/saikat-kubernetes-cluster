@@ -125,11 +125,13 @@ public nonisolated final class LiveTransitionTransport: TransitionTransport, @un
                     payload: .init()
                 )
             )
-        case .counterIncrement:
+        case let .counterIncrement(commandID):
             .counter_period_increment(
                 Components.Schemas.CounterIncrementRequest(
                     _type: .counter_period_increment,
-                    payload: .init()
+                    payload: .init(
+                        commandId: commandID.uuidString.lowercased()
+                    )
                 )
             )
         case .realtimeTicketRequested:
@@ -223,14 +225,16 @@ public nonisolated final class LiveTransitionTransport: TransitionTransport, @un
             .counterRead(
                 CounterMachine.Snapshot(
                     user: user(from: value.payload.user),
-                    counter: value.payload.counter
+                    counter: value.payload.counter,
+                    version: value.payload.version
                 )
             )
         case let .counter_period_incremented(value):
             .counterIncremented(
                 CounterMachine.Snapshot(
                     user: user(from: value.payload.user),
-                    counter: value.payload.counter
+                    counter: value.payload.counter,
+                    version: value.payload.version
                 )
             )
         case let .realtime_period_ticket_period_issued(value):

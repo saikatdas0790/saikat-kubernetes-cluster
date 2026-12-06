@@ -1,4 +1,4 @@
-package com.atmzaiinformationtechnologyltd.agentplease.routes.counter.realtime
+package com.atmzaiinformationtechnologyltd.agentplease.routes.counter
 
 import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.AgentPleaseApiError
 import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.TransportActors
@@ -46,7 +46,10 @@ class RealtimeMachine(
         data object ConnectionOpened : Event
         data object ConnectionClosed : Event
         data class ConnectionFailed(val message: String) : Event
-        data class CounterReceived(val counter: Int) : Event
+        data class CounterReceived(
+            val counter: Int,
+            val version: Int
+        ) : Event
         data object RetryElapsed : Event
     }
 
@@ -54,7 +57,11 @@ class RealtimeMachine(
         data class Connect(val attempt: Int) : Effect
         data object Disconnect : Effect
         data class ScheduleRetry(val attempt: Int) : Effect
-        data class PublishCounter(val counter: Int) : Effect
+        data class PublishCounter(
+            val counter: Int,
+            val version: Int
+        ) : Effect
+        data object NotifyCatchUp : Effect
     }
 
     data class Transition(
@@ -64,7 +71,10 @@ class RealtimeMachine(
 
     sealed interface ConnectionEvent {
         data object Opened : ConnectionEvent
-        data class CounterReceived(val counter: Int) : ConnectionEvent
+        data class CounterReceived(
+            val counter: Int,
+            val version: Int
+        ) : ConnectionEvent
     }
 
     data class Connection(
@@ -74,7 +84,8 @@ class RealtimeMachine(
 
     private val _state = MutableStateFlow(initialState)
     val state: StateFlow<State> = _state.asStateFlow()
-    var onCounter: ((Int) -> Unit)? = null
+    var onCounter: ((Int, Int) -> Unit)? = null
+    var onCatchUp: (() -> Unit)? = null
     private val json = Json { ignoreUnknownKeys = true }
 
     private var connection: Connection? = null
@@ -149,9 +160,11 @@ class RealtimeMachine(
                                         return
                                     }
                                     if (message.payload.counter < 0) return
+                                    if (message.payload.version < 0) return
                                     trySend(
                                         ConnectionEvent.CounterReceived(
-                                            message.payload.counter
+                                            message.payload.counter,
+                                            message.payload.version
                                         )
                                     )
                                 }
@@ -202,7 +215,12 @@ class RealtimeMachine(
                                 ConnectionEvent.Opened ->
                                     send(Event.ConnectionOpened)
                                 is ConnectionEvent.CounterReceived ->
-                                    send(Event.CounterReceived(event.counter))
+                                    send(
+                                        Event.CounterReceived(
+                                            event.counter,
+                                            event.version
+                                        )
+                                    )
                             }
                         }
                         send(Event.ConnectionClosed)
@@ -235,11 +253,13 @@ class RealtimeMachine(
                     } catch (error: kotlinx.coroutines.CancellationException) {
                         throw error
                     } catch (_: Throwable) {
-                        // A cancelled retry must not trigger another connection.
+                        // ! A cancelled retry must not trigger another connection.
                     }
                 }
             }
-            is Effect.PublishCounter -> onCounter?.invoke(effect.counter)
+            is Effect.PublishCounter ->
+                onCounter?.invoke(effect.counter, effect.version)
+            Effect.NotifyCatchUp -> onCatchUp?.invoke()
         }
     }
 
@@ -255,7 +275,12 @@ class RealtimeMachine(
                     else -> Transition(from)
                 }
                 is State.Connecting -> when (on) {
-                    Event.ConnectionOpened -> Transition(State.Live)
+                    Event.ConnectionOpened ->
+                        if (from.attempt > 0) {
+                            Transition(State.Live, Effect.NotifyCatchUp)
+                        } else {
+                            Transition(State.Live)
+                        }
                     is Event.ConnectionFailed ->
                         Transition(
                             State.Retrying(
@@ -276,7 +301,10 @@ class RealtimeMachine(
                 }
                 State.Live -> when (on) {
                     is Event.CounterReceived ->
-                        Transition(from, Effect.PublishCounter(on.counter))
+                        Transition(
+                            from,
+                            Effect.PublishCounter(on.counter, on.version)
+                        )
                     Event.ConnectionClosed ->
                         Transition(
                             State.Retrying(
@@ -319,5 +347,8 @@ private data class RealtimeServerMessage(
     val payload: Payload
 ) {
     @Serializable
-    data class Payload(val counter: Int)
+    data class Payload(
+        val counter: Int,
+        val version: Int
+    )
 }

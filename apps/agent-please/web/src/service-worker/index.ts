@@ -2,6 +2,8 @@ import { version } from '$app/env';
 import { assets, immutable } from '$app/manifest';
 import { self } from '$app/service-worker';
 import { createActor, waitFor } from 'xstate';
+import { createCounterPersistence } from '../routes/_components/counterPersistence.js';
+import { renderOfflineCounterDocument } from './offlineCounterDocument.js';
 import {
   serviceWorkerMachine,
   type ServiceWorkerEvent,
@@ -15,6 +17,7 @@ const assetPaths = [...immutable, ...assets].map(({ path }) =>
 );
 const offlinePath =
   assetPaths.find((path) => path.endsWith('/offline.html')) ?? '/offline.html';
+const counterPersistence = createCounterPersistence(self.indexedDB);
 
 const ports: ServiceWorkerPorts = {
   cacheName,
@@ -37,8 +40,22 @@ const ports: ServiceWorkerPorts = {
     return cache.match(path);
   },
   fetch: (request) => fetch(request),
-  matchOffline: async () => {
+  offlineResponse: async (path) => {
     const cache = await caches.open(cacheName);
+    try {
+      const projection =
+        path === '/' ? await counterPersistence.readLastUserProjection() : null;
+      if (projection) {
+        return new Response(renderOfflineCounterDocument(projection), {
+          headers: {
+            'content-type': 'text/html; charset=utf-8',
+            'cache-control': 'no-store'
+          }
+        });
+      }
+    } catch {
+      return cache.match(offlinePath);
+    }
     return cache.match(offlinePath);
   }
 };
