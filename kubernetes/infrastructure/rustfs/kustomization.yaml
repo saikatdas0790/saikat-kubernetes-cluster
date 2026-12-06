@@ -4,7 +4,6 @@ resources:
   - namespace.yaml
   - storage.yaml
   - helmrelease.yaml
-  - expansion-helmrelease.yaml
   - pool2-helmrelease.yaml
   - credentials.sops.yaml
   - sse-s3-master-key.sops.yaml

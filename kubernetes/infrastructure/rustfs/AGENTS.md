@@ -67,9 +67,8 @@ Bucket defaults do not encrypt historical objects. Migrate each workload separat
 
 The chart's `pools.list` is append-only: removing pool 0 would reindex pool 1 and
 rename its StatefulSet/PVCs. Keep each additional pool in its own HelmRelease
-so it has an independent lifecycle; `rustfs-pool1` and `rustfs-pool2` share the
-credentials and SSE master key but can be started, updated, and retired without
-touching the original `rustfs` release. Set `nameOverride` to the pool's own name
+so its StatefulSet and PVC names remain stable even when runtime pool IDs change.
+All releases share credentials and the SSE master key. Set `nameOverride` to the pool's own name
 so the chart's required pod anti-affinity is scoped to that pool; leaving it at
 `rustfs` blocks the new pool from nodes that already run the old pool. Do not
 disable anti-affinity: the PV node affinities already pin each pod, and the
@@ -92,8 +91,9 @@ cluster that would later need a topology change.
 Before retiring a pool, run its
 [native decommission](https://docs.rustfs.com/en/operations/scaling/storage-pool-decommission)
 until it reports `complete: true` with zero failed objects and bytes. Only then
-remove the retired pool from every remaining release's launch arguments and
-detach its drives.
+remove the retired pool from every remaining release's launch arguments. Verify
+write readiness on every survivor before pruning the retired release and its
+volumes. Unmount the retired filesystems before detaching their drives.
 
 A retiring pool rejects new writes with `SlowDown`; S3 clients must retry onto a
 remaining pool. Start only after all pools, workloads, and workerd are healthy,
