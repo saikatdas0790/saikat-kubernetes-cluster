@@ -40,6 +40,8 @@ Every screen file includes `#Preview` coverage for its meaningful states. Previe
 
 Passkeys use AuthenticationServices with relying party `agentp.lease`. The app target carries `webcredentials:agentp.lease` in `agent-please-ios.entitlements`, and the web app serves the matching `/.well-known/apple-app-site-association` document. Keep the app identifier in that document aligned with `PRODUCT_BUNDLE_IDENTIFIER` and `DEVELOPMENT_TEAM`.
 
+For UIKit, provide AuthenticationServices with the key window of a foreground-active scene as the [presentation anchor](https://developer.apple.com/documentation/authenticationservices/asauthorizationcontrollerpresentationcontextproviding/presentationanchor(for:)). If none exists, return a presentation error rather than creating an unattached window.
+
 The API contract lives at `apps/agent-please/durable-object/openapi.yaml`. The package symlinks it into the target and generates the Swift client with Swift OpenAPI Generator at build time. Do not hand-write parallel API DTOs.
 
 The contract includes `realtime.ticket.requested` for the backend's hibernatable WebSocket endpoint, and `UserTransition`/`UserTransitionResult` expose it. The native client opens the socket for live counter updates; increments and reads still use the transition API.

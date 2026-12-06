@@ -58,6 +58,23 @@ struct AuthMachineTests {
         displayName: "Agent Please user"
     )
 
+    #if os(iOS)
+    @Test func passkeyAuthenticationWithoutAnAppWindowFailsBeforePresenting() async {
+        let options = AuthMachine.AuthenticationOptions(
+            challenge: "Y2hhbGxlbmdl",
+            relyingPartyIdentifier: "agentp.lease",
+            allowedCredentialIDs: []
+        )
+
+        await #expect {
+            _ = try await LivePasskeyClient().authenticate(options: options)
+        } throws: { error in
+            guard case PasskeyClientError.presentationUnavailable = error else { return false }
+            return true
+        }
+    }
+    #endif
+
     @Test func continueRequestsLoginOptions() {
         let transition = AuthMachine.transition(
             from: .idle,

@@ -10,6 +10,7 @@ public nonisolated enum PasskeyClientError: Error, LocalizedError, Sendable {
     case cancelled
     case invalidOptions
     case invalidCredential
+    case presentationUnavailable
     case failed(String)
 
     public var errorDescription: String? {
@@ -20,6 +21,8 @@ public nonisolated enum PasskeyClientError: Error, LocalizedError, Sendable {
             "The passkey options were invalid."
         case .invalidCredential:
             "The passkey response was invalid."
+        case .presentationUnavailable:
+            "There is no active window to present the passkey request."
         case let .failed(message):
             message
         }
@@ -124,7 +127,20 @@ public final class LivePasskeyClient: PasskeyClient {
         _ request: ASAuthorizationRequest,
         transform: @escaping @MainActor (ASAuthorizationCredential) throws -> Credential
     ) async throws -> Credential {
-        let anchor = presentationAnchor()
+        #if os(macOS)
+        let anchor = NSApplication.shared.keyWindow
+            ?? NSApplication.shared.windows.first
+            ?? NSWindow()
+        #else
+        guard let anchor = UIApplication.shared.connectedScenes
+            .compactMap({ $0 as? UIWindowScene })
+            .filter({ $0.activationState == .foregroundActive })
+            .compactMap(\.keyWindow)
+            .first
+        else {
+            throw PasskeyClientError.presentationUnavailable
+        }
+        #endif
         return try await withCheckedThrowingContinuation { continuation in
             let delegate = AuthorizationDelegate(
                 anchor: anchor,
@@ -150,20 +166,6 @@ public final class LivePasskeyClient: PasskeyClient {
             authorizationDelegate = delegate
             controller.performRequests()
         }
-    }
-
-    private func presentationAnchor() -> ASPresentationAnchor {
-        #if os(macOS)
-        NSApplication.shared.keyWindow
-            ?? NSApplication.shared.windows.first
-            ?? NSWindow()
-        #else
-        let window = UIApplication.shared.connectedScenes
-            .compactMap { $0 as? UIWindowScene }
-            .flatMap(\.windows)
-            .first { $0.isKeyWindow }
-        return window ?? UIWindow()
-        #endif
     }
 }
 
