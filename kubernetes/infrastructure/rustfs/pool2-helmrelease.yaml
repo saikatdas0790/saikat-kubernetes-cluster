@@ -6,7 +6,11 @@ metadata:
 spec:
   suspend: false
   interval: 30m
-  timeout: 10m
+  upgrade:
+    # ! Five sequential peer readmissions exceeded the previous 10-minute budget.
+    timeout: 15m
+    strategy:
+      name: RetryOnFailure
   chart:
     spec:
       chart: rustfs
