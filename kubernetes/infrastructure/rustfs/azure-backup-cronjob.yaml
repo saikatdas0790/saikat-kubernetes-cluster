@@ -1,0 +1,90 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: rustfs-azure-backup
+  namespace: rustfs
+spec:
+  schedule: '*/15 * * * *'
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 600
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 86400
+      template:
+        spec:
+          automountServiceAccountToken: false
+          nodeSelector:
+            topology.kubernetes.io/region: centralindia
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: copy-buckets
+              image: rclone/rclone:1.76.0
+              command: [/bin/sh, -ec]
+              args:
+                - |
+                  buckets=$(rclone lsf source: --dirs-only --format p)
+                  if [ -z "$buckets" ]; then
+                    printf 'RustFS returned no buckets; refusing to report a successful backup\n' >&2
+                    exit 1
+                  fi
+                  failed=0
+                  for backup_group in non-loki loki; do
+                    while IFS= read -r bucket_path; do
+                      bucket=${bucket_path%/}
+                      case "$backup_group:$bucket" in
+                        non-loki:saikat-kubernetes-loki-log-chunks-index-and-rules) continue ;;
+                        loki:saikat-kubernetes-loki-log-chunks-index-and-rules) ;;
+                        loki:*) continue ;;
+                      esac
+                      printf 'Backing up bucket %s\n' "$bucket"
+                      if ! rclone copy "source:$bucket" "backup:rustfs-backups/$bucket" \
+                        --metadata --verbose; then
+                        printf 'Backup failed for bucket %s\n' "$bucket" >&2
+                        failed=1
+                      fi
+                    done <<EOF
+                  $buckets
+                  EOF
+                  done
+                  exit "$failed"
+              env:
+                - name: RCLONE_CONFIG
+                  value: /dev/null
+                - name: RCLONE_CONFIG_SOURCE_TYPE
+                  value: s3
+                - name: RCLONE_CONFIG_SOURCE_PROVIDER
+                  value: Other
+                - name: RCLONE_CONFIG_SOURCE_ENDPOINT
+                  value: http://rustfs-svc:9000
+                - name: RCLONE_CONFIG_SOURCE_REGION
+                  value: us-east-1
+                - name: RCLONE_CONFIG_SOURCE_NO_CHECK_BUCKET
+                  value: 'true'
+                - name: RCLONE_CONFIG_SOURCE_ACCESS_KEY_ID
+                  value: rustfs-azure-backup
+                - name: RCLONE_CONFIG_SOURCE_SECRET_ACCESS_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: rustfs-azure-backup
+                      key: rustfs-reader-secret-key
+                - name: RCLONE_CONFIG_BACKUP_TYPE
+                  value: azureblob
+                - name: RCLONE_CONFIG_BACKUP_NO_CHECK_CONTAINER
+                  value: 'true'
+                - name: RCLONE_CONFIG_BACKUP_SAS_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: rustfs-azure-backup
+                      key: azure-container-sas-url
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]

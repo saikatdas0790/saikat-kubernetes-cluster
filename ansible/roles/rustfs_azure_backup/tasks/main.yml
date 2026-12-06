@@ -1,0 +1,80 @@
+---
+- name: Load the existing Azure network declaration
+  ansible.builtin.include_vars:
+    file: "{{ role_path }}/../azure_control_plane/defaults/main.yml"
+    name: rustfs_azure_backup_network
+
+- name: Enable the regional Storage service endpoint on the cluster subnet
+  azure.azcollection.azure_rm_subnet:
+    auth_source: cli
+    subscription_id: "{{ rustfs_azure_backup_network.azure_control_plane_subscription_identifier }}"
+    resource_group: "{{ rustfs_azure_backup_network.azure_control_plane_resource_group }}"
+    virtual_network_name: "{{ rustfs_azure_backup_network.azure_control_plane_virtual_network }}"
+    name: "{{ rustfs_azure_backup_network.azure_control_plane_subnet }}"
+    address_prefixes_cidr: [172.16.0.0/24]
+    private_endpoint_network_policies: Disabled
+    service_endpoints:
+      - service: Microsoft.Storage
+        locations: [centralindia]
+  register: rustfs_azure_backup_subnet
+
+- name: Restrict backup storage access to the cluster subnet
+  azure.azcollection.azure_rm_storageaccount:
+    auth_source: cli
+    subscription_id: "{{ rustfs_azure_backup_network.azure_control_plane_subscription_identifier }}"
+    resource_group: "{{ rustfs_azure_backup_network.azure_control_plane_resource_group }}"
+    name: saikat1
+    account_type: Standard_RAGRS
+    kind: StorageV2
+    access_tier: Cool
+    network_acls:
+      # ! Azure rejects the empty bypass value suggested by the collection docs.
+      bypass: None
+      default_action: Deny
+      virtual_network_rules:
+        - id: "{{ rustfs_azure_backup_subnet.state.id }}"
+  when: not ansible_check_mode
+
+- name: Retain previous blob versions and recoverable deletions
+  azure.azcollection.azure_rm_resource:
+    auth_source: cli
+    subscription_id: "{{ rustfs_azure_backup_network.azure_control_plane_subscription_identifier }}"
+    resource_group: "{{ rustfs_azure_backup_network.azure_control_plane_resource_group }}"
+    provider: Storage
+    resource_type: storageAccounts
+    resource_name: saikat1
+    subresource:
+      - type: blobServices
+        name: default
+    api_version: '2025-06-01'
+    idempotency: true
+    body:
+      properties:
+        isVersioningEnabled: true
+        deleteRetentionPolicy:
+          enabled: true
+          days: 7
+        containerDeleteRetentionPolicy:
+          enabled: true
+          days: 7
+  when: not ansible_check_mode
+
+- name: Provision the private backup container through Azure Resource Manager
+  azure.azcollection.azure_rm_resource:
+    auth_source: cli
+    subscription_id: "{{ rustfs_azure_backup_network.azure_control_plane_subscription_identifier }}"
+    resource_group: "{{ rustfs_azure_backup_network.azure_control_plane_resource_group }}"
+    provider: Storage
+    resource_type: storageAccounts
+    resource_name: saikat1
+    subresource:
+      - type: blobServices
+        name: default
+      - type: containers
+        name: rustfs-backups
+    api_version: '2025-06-01'
+    idempotency: true
+    body:
+      properties:
+        publicAccess: None
+  when: not ansible_check_mode
