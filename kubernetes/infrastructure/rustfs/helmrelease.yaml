@@ -88,14 +88,14 @@ spec:
         # ! No log PVC: dedicated data claims must not be consumed by log volumes.
         obs_log_directory: ""
         obs_environment: production
-        volumes: "http://rustfs-{0...2}.rustfs-headless.rustfs.svc.cluster.local:9000/data http://rustfs-pool1-{0...4}.rustfs-pool1-headless.rustfs.svc.cluster.local:9000/data http://rustfs-pool2-{0...4}.rustfs-pool2-headless.rustfs.svc.cluster.local:9000/data"
+        volumes: "http://rustfs-{0...2}.rustfs-headless.rustfs.svc.cluster.local:9000/data http://rustfs-pool2-{0...4}.rustfs-pool2-headless.rustfs.svc.cluster.local:9000/data"
     storageclass:
       name: rustfs-local
       dataStorageSize: 31Ti
     # ! Avoid recursively chowning millions of files on every pod restart.
     # * https://kubernetes.io/docs/tasks/configure-pod-container/security-context/#configure-volume-permission-and-ownership-change-policy-for-pods
     podAnnotations:
-      rustfs.saikat.dev/config-revision: expand-pool2-2
+      rustfs.saikat.dev/config-revision: retire-pool1
     podSecurityContext:
       fsGroup: 10001
       fsGroupChangePolicy: OnRootMismatch
