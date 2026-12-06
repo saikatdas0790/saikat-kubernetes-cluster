@@ -4,7 +4,7 @@ metadata:
   name: rustfs-azure-backup
   namespace: rustfs
 spec:
-  schedule: '*/15 * * * *'
+  schedule: '15 20 * * *'
   timeZone: Etc/UTC
   concurrencyPolicy: Forbid
   startingDeadlineSeconds: 600

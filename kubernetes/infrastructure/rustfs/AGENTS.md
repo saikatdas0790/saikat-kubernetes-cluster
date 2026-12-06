@@ -65,14 +65,25 @@ Bucket defaults do not encrypt historical objects. Migrate each workload separat
 
 ## Independent Azure Blob copies
 
-The [backup CronJob](azure-backup-cronjob.yaml) uses `rclone copy` every 15
-minutes, without overlapping runs. It reads the in-cluster S3 service and
+The [backup CronJob](azure-backup-cronjob.yaml) uses `rclone copy` daily at
+20:15 UTC, without overlapping runs. It reads the in-cluster S3 service and
 copies current objects to `rustfs-backups/<source-bucket>/<object-key>`, with
 Loki last. A bucket failure is reported without skipping the other buckets.
 Source deletions are not mirrored. Empty buckets, source version history,
 delete markers, and RustFS IAM/configuration are not captured by this copy.
 RustFS SSE-S3 ETags are not plaintext MD5s. Do not forward them as Azure MD5s
 or use them for rclone's post-copy check; verify bytes by downloading instead.
+
+Follow the active Job's per-object logs and periodic transfer stats:
+
+```sh
+mise exec kubectl -- kubectl -n rustfs get cronjob rustfs-azure-backup -w
+mise exec kubectl -- kubectl -n rustfs logs -f job/<active-job-name>
+```
+
+To find the active Job name, use `kubectl get cronjob rustfs-azure-backup -n
+rustfs -o jsonpath='{.status.active[*].name}'`. A run that is still active at
+the next schedule prevents a new run from starting at that time.
 
 The [Azure destination playbook](../../../ansible/playbooks/operations/storage/configure-rustfs-azure-backup.yml)
 allows only the Central India VM subnet over a
