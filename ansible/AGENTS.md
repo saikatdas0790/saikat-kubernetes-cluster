@@ -204,6 +204,11 @@ and after the reboot. Finish verification before targeting another node.
 Use `prepare-rustfs-disks.yml -e target_host=<node>` to format and mount newly
 attached disks already declared in `rustfs_data_disks`, one node at a time. It
 never removes or replaces a disk. Run it before declaring PVs for a new pool.
+After Flux prunes a retired pool's workload and volumes, remove its disks from
+`rustfs_data_disks` and run `retire-rustfs-disk.yml` for one host at a time with
+`target_host`, `rustfs_retired_device`, and `rustfs_retired_mount_path`. It
+unmounts the filesystem and removes its `fstab` entry without erasing or
+detaching the disk. Verify this before cloud detachment.
 On Azure, use a guest reboot, not Stop (deallocate) or Redeploy, to keep the VM
 allocated. See [Azure VM power states](https://learn.microsoft.com/en-us/azure/virtual-machines/states-billing)
 and [Update Manager reboot settings](https://learn.microsoft.com/en-us/azure/update-manager/manage-vms-programmatically).
