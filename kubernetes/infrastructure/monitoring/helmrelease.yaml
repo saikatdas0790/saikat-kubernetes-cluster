@@ -200,7 +200,8 @@ spec:
           cpu: 100m
           memory: 256Mi
         limits:
-          cpu: 500m
+          # ! At 500m, Grafana was throttled in every CPU period and readiness stalled.
+          cpu: '2'
           memory: 512Mi
 
       # Loki datasource — populated once the infrastructure-loki Kustomization is ready
