@@ -137,8 +137,9 @@ with no rollout in progress. Workerd's 4-second lease-renewal budget can expire
 when data movement makes retries slow, causing its pods to leave the cluster.
 The default scanner speed is `default`; `slow` reduces metadata pressure but
 did not eliminate workerd lease failures. Decommission defaults to 4 bucket and
-8 entry workers; this migration uses 8 and 64 (the entry hard cap) to use the
-VMs' spare CPU and memory. Higher concurrency can increase lock contention.
+8 entry workers; this migration uses 8 bucket and 4 entry workers while
+measuring target-gate contention (the entry hard cap is 64). Compare committed
+bytes per minute and deferrals before changing concurrency further.
 Watch workerd restarts and RustFS latency throughout, and avoid rolling either
 RustFS release until the operation finishes. Canceling preserves completed moves
 but requires `rc admin decommission clear` before a retry can write to the source

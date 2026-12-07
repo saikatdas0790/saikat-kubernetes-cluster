@@ -53,12 +53,11 @@ spec:
       # * single node/disk failure per pool is tolerated.
       - name: RUSTFS_STORAGE_CLASS_STANDARD
         value: EC:1
-      # * Evacuate the 32 TiB pool at the highest supported entry concurrency;
-      # * the VMs have ample CPU and memory headroom.
+      # * Four entry workers avoid the capacity-gate contention seen at the 64-worker cap.
       - name: RUSTFS_DECOMMISSION_BUCKET_CONCURRENCY
         value: "8"
       - name: RUSTFS_DECOMMISSION_ENTRY_CONCURRENCY
-        value: "64"
+        value: "4"
       - name: RUSTFS_BROWSER_REDIRECT_URL
         value: https://rust-fs.saikat.dev
       - name: RUSTFS_CONSOLE_OIDC_SESSION_DURATION
