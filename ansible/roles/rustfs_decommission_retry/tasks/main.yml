@@ -1,0 +1,63 @@
+---
+- name: Read the RustFS administrator credential without logging it
+  ansible.builtin.command:
+    argv: [mise, exec, kubectl, --, kubectl, -n, rustfs, get, secret, rustfs-credentials, -o, json]
+  changed_when: false
+  check_mode: false
+  no_log: true
+  register: rustfs_decommission_retry_credentials
+
+- name: Inspect and retry only the original failed pool
+  vars:
+    rustfs_decommission_retry_source: 'http://rustfs-{0...2}.rustfs-headless.rustfs.svc.cluster.local:9000/data'
+    rustfs_decommission_retry_destination: 'http://rustfs-pool2-{0...4}.rustfs-pool2-headless.rustfs.svc.cluster.local:9000/data'
+    rustfs_decommission_retry_admin_url: https://s3.saikat.dev/rustfs/admin/v3
+    rustfs_decommission_retry_signing_arguments:
+      - curl
+      - --fail-with-body
+      - --show-error
+      - --max-time
+      - '30'
+      - --aws-sigv4
+      - aws:amz:us-east-1:s3
+      - --variable
+      - '%RUSTFS_ACCESS_KEY'
+      - --variable
+      - '%RUSTFS_SECRET_KEY'
+      - --expand-user
+      - '{% raw %}{{RUSTFS_ACCESS_KEY}}:{{RUSTFS_SECRET_KEY}}{% endraw %}'
+    rustfs_decommission_retry_secret: "{{ (rustfs_decommission_retry_credentials.stdout | from_json).data }}"
+  environment:
+    RUSTFS_ACCESS_KEY: "{{ rustfs_decommission_retry_secret.RUSTFS_ACCESS_KEY | b64decode }}"
+    RUSTFS_SECRET_KEY: "{{ rustfs_decommission_retry_secret.RUSTFS_SECRET_KEY | b64decode }}"
+  block:
+    - name: Read the original and Premium pool states
+      ansible.builtin.command:
+        argv: "{{ rustfs_decommission_retry_signing_arguments + [rustfs_decommission_retry_admin_url ~ '/decommission/status'] }}"
+      changed_when: false
+      check_mode: false
+      register: rustfs_decommission_retry_status
+
+    - name: Require the known failure and only Loki unresolved entries
+      vars:
+        rustfs_decommission_retry_pools: "{{ (rustfs_decommission_retry_status.stdout | from_json).pools }}"
+        rustfs_decommission_retry_entries: "{{ rustfs_decommission_retry_pools[0].decommissionInfo.unresolvedEntries }}"
+      ansible.builtin.assert:
+        that:
+          - rustfs_decommission_retry_pools | length == 2
+          - rustfs_decommission_retry_pools[0].cmdline == rustfs_decommission_retry_source
+          - rustfs_decommission_retry_pools[0].status == 'failed'
+          - rustfs_decommission_retry_pools[1].cmdline == rustfs_decommission_retry_destination
+          - rustfs_decommission_retry_pools[1].poolStatus == 'active'
+          - rustfs_decommission_retry_entries | length > 0
+          - rustfs_decommission_retry_entries | map(attribute='bucket') | unique | list == ['saikat-kubernetes-loki-log-chunks-index-and-rules']
+        fail_msg: Unexpected pool or retry state; no decommission was started.
+
+    - name: Submit one native retry without clearing the decommission ledger
+      ansible.builtin.command:
+        argv: >-
+          {{ rustfs_decommission_retry_signing_arguments + ['--request', 'POST',
+          '--url-query', 'pool=' ~ rustfs_decommission_retry_source,
+          rustfs_decommission_retry_admin_url ~ '/pools/decommission'] }}
+      changed_when: true
+      when: not ansible_check_mode
