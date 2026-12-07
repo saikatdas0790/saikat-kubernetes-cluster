@@ -22,6 +22,8 @@ spec:
     persistence:
       originals:
         enabled: false
+      storage:
+        size: 10Gi
       storageClassName: longhorn
     oidc:
       PHOTOPRISM_DISABLE_OIDC: false
