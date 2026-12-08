@@ -3,7 +3,7 @@
   export const previewEntry: ProjectEntry = {
     title: 'My Personal Website', description: 'My personal website.', author: 'Saikat Das',
     technologiesUsed: ['SvelteJS', 'SvelteKit', 'TypeScript', 'TailwindCSS'],
-    coverPhoto: 'my-website/my-website-cover.jpg', startDate: '2021-06-13', endDate: '2021-07-21',
+    coverPhoto: 'my-website/my-website-cover.jpg', startDate: '2021-06-13', endDate: '2021-07-21', featured: false,
     slug: '/projects/entries/my-website', bodyHtml: '<p>Offline project preview.</p>'
   };
 </script>

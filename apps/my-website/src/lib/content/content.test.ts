@@ -11,14 +11,18 @@ const posts = blogFiles.map((filename) => parseBlogPost(readFileSync(`content/bl
 const entries = projectFiles.map((filename) => parseProjectEntry(readFileSync(`content/projects/${filename}`, 'utf8'), filename));
 
 describe('complete checked-in content corpus', () => {
-  test('retains all 30 posts and 5 projects and sorts newest-first without mutation', () => {
+  test('retains all 30 posts and 8 projects and sorts featured then newest-first without mutation', () => {
     expect(posts).toHaveLength(30);
-    expect(entries).toHaveLength(5);
+    expect(entries).toHaveLength(8);
     const sortedPosts = sortBlogPosts(posts);
     expect(sortedPosts[0].slug).toBe('/blog/posts/git-branching');
     expect(sortedPosts.at(-1)?.slug).toBe('/blog/posts/react-hooks-an-overview');
     const sortedEntries = sortProjectEntries(entries);
-    expect(sortedEntries[0].slug).toBe('/projects/entries/my-website');
+    expect(sortedEntries.slice(0, 3).map((entry) => entry.slug)).toEqual([
+      '/projects/entries/yral',
+      '/projects/entries/estatedao',
+      '/projects/entries/fuel-dao'
+    ]);
     expect(sortedEntries.at(-1)?.slug).toBe('/projects/entries/the-knotty-tales');
     expect(sortBlogPosts(posts)).not.toBe(posts);
     expect(sortProjectEntries(entries)).not.toBe(entries);
