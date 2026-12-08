@@ -51,8 +51,8 @@ projection, and retry with backoff. Only a definitive server response may discar
 or compensate a local mutation. After a non-retryable rejection or conflict, fetch
 the authoritative remote state, replace the local acknowledged state, and surface
 the server error. Per-user Durable Object actors serialize server writes; model
-commutative operations such as counter increments so they can be reapplied to the
-latest acknowledged state rather than treated as conflicts. Do not blindly
+operations designed to be commutative so they can be reapplied to the latest
+acknowledged state rather than treated as conflicts. Do not blindly
 last-write-wins user data that has not been explicitly designed for it.
 
 ## External Ownership

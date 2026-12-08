@@ -1,11 +1,6 @@
 package com.atmzaiinformationtechnologyltd.agentplease.shared.transport
 
 import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.generated.infrastructure.Serializer
-import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.generated.models.CounterIncrementRequest
-import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.generated.models.CounterIncrementRequestPayload
-import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.generated.models.CounterIncrementedResponse
-import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.generated.models.CounterReadRequest
-import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.generated.models.CounterReadResponse
 import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.generated.models.ErrorResponse
 import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.generated.models.LoginCompletedResponse
 import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.generated.models.LoginOptionsIssuedResponse
@@ -28,8 +23,6 @@ import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.generated
 import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.generated.models.PairingStatusRequest
 import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.generated.models.PairingStatusRequestPayload
 import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.generated.models.PairingStatusResponse
-import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.generated.models.RealtimeTicketIssuedResponse
-import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.generated.models.RealtimeTicketRequestedRequest
 import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.generated.models.RegistrationCompletedResponse
 import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.generated.models.RegistrationOptionsIssuedResponse
 import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.generated.models.RegistrationOptionsRequest
@@ -37,6 +30,8 @@ import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.generated
 import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.generated.models.RegistrationSubmittedRequestPayload
 import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.generated.models.SessionEndedRequest
 import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.generated.models.SessionEndedResponse
+import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.generated.models.SessionReadRequest
+import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.generated.models.SessionReadResponse
 import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.generated.models.UserTransitionRequest
 import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.generated.models.UserTransitionResponse
 import kotlinx.coroutines.CancellationException
@@ -262,34 +257,10 @@ class TransitionTransportMachine(
                                                     request.transition.credential
                                             )
                                         )
-                                    UserTransition.CounterRead ->
-                                        CounterReadRequest(
-                                            type = CounterReadRequest.Type
-                                                .counterPeriodRead,
-                                            payload = emptyMap<String, Any>()
-                                        )
-                                    is UserTransition.CounterIncrement ->
-                                        CounterIncrementRequest(
-                                            type = CounterIncrementRequest
-                                                .Type
-                                                .counterPeriodIncrement,
-                                            payload =
-                                                CounterIncrementRequestPayload(
-                                                    commandId =
-                                                        java.util.UUID
-                                                            .fromString(
-                                                                request
-                                                                    .transition
-                                                                    .commandId
-                                                            )
-                                                )
-                                        )
-                                    UserTransition.RealtimeTicketRequested ->
-                                        RealtimeTicketRequestedRequest(
-                                            type =
-                                                RealtimeTicketRequestedRequest
-                                                    .Type
-                                                    .realtimePeriodTicketPeriodRequested,
+                                    UserTransition.SessionRead ->
+                                        SessionReadRequest(
+                                            type = SessionReadRequest.Type
+                                                .sessionPeriodRead,
                                             payload = emptyMap<String, Any>()
                                         )
                                     UserTransition.SessionEnded ->
@@ -466,56 +437,13 @@ class TransitionTransportMachine(
                                                 )
                                             )
                                         )
-                                    is CounterReadResponse ->
+                                    is SessionReadResponse ->
                                         Transition(
                                             State.Succeeded(
                                                 Result.User(
                                                     UserTransitionResult
-                                                        .CounterRead(
-                                                            CounterSnapshot(
-                                                                user =
-                                                                    actual.payload.user,
-                                                                counter =
-                                                                    actual.payload.counter,
-                                                                version =
-                                                                    actual.payload.version
-                                                            )
-                                                        )
-                                                )
-                                            )
-                                        )
-                                    is CounterIncrementedResponse ->
-                                        Transition(
-                                            State.Succeeded(
-                                                Result.User(
-                                                    UserTransitionResult
-                                                        .CounterIncremented(
-                                                            CounterSnapshot(
-                                                                user =
-                                                                    actual.payload.user,
-                                                                counter =
-                                                                    actual.payload.counter,
-                                                                version =
-                                                                    actual.payload.version
-                                                            )
-                                                        )
-                                                )
-                                            )
-                                        )
-                                    is RealtimeTicketIssuedResponse ->
-                                        Transition(
-                                            State.Succeeded(
-                                                Result.User(
-                                                    UserTransitionResult
-                                                        .RealtimeTicketIssued(
-                                                            ticket =
-                                                                actual.payload.ticket,
-                                                            userId =
-                                                                actual.payload.userId,
-                                                            expiresAt =
-                                                                actual.payload
-                                                                    .expiresAt
-                                                                    .toDouble()
+                                                        .SessionRead(
+                                                            actual.payload.user
                                                         )
                                                 )
                                             )

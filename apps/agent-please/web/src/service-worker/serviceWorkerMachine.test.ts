@@ -155,7 +155,7 @@ describe('service worker machine', () => {
     const output = await run(
       {
         type: 'fetch',
-        request: new Request('https://app.test/realtime/ticket')
+        request: new Request('https://app.test/user/anonymous/transition')
       },
       ports
     );

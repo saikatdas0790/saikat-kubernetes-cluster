@@ -118,26 +118,10 @@ public nonisolated final class LiveTransitionTransport: TransitionTransport, @un
                     payload: .init(credential: generated(credential))
                 )
             )
-        case .counterRead:
-            .counter_period_read(
-                Components.Schemas.CounterReadRequest(
-                    _type: .counter_period_read,
-                    payload: .init()
-                )
-            )
-        case let .counterIncrement(commandID):
-            .counter_period_increment(
-                Components.Schemas.CounterIncrementRequest(
-                    _type: .counter_period_increment,
-                    payload: .init(
-                        commandId: commandID.uuidString.lowercased()
-                    )
-                )
-            )
-        case .realtimeTicketRequested:
-            .realtime_period_ticket_period_requested(
-                Components.Schemas.RealtimeTicketRequestedRequest(
-                    _type: .realtime_period_ticket_period_requested,
+        case .sessionRead:
+            .session_period_read(
+                Components.Schemas.SessionReadRequest(
+                    _type: .session_period_read,
                     payload: .init()
                 )
             )
@@ -221,28 +205,8 @@ public nonisolated final class LiveTransitionTransport: TransitionTransport, @un
             .loginOptions(authenticationOptions(from: value.payload.options))
         case let .login_period_completed(value):
             .loginCompleted(user(from: value.payload.user))
-        case let .counter_period_read(value):
-            .counterRead(
-                CounterMachine.Snapshot(
-                    user: user(from: value.payload.user),
-                    counter: value.payload.counter,
-                    version: value.payload.version
-                )
-            )
-        case let .counter_period_incremented(value):
-            .counterIncremented(
-                CounterMachine.Snapshot(
-                    user: user(from: value.payload.user),
-                    counter: value.payload.counter,
-                    version: value.payload.version
-                )
-            )
-        case let .realtime_period_ticket_period_issued(value):
-            .realtimeTicket(
-                ticket: value.payload.ticket,
-                userID: value.payload.userId,
-                expiresAt: value.payload.expiresAt
-            )
+        case let .session_period_read(value):
+            .sessionRead(user(from: value.payload.user))
         case .session_period_ended:
             .sessionEnded
         case let .pairing_period_started(value):

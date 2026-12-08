@@ -2,17 +2,9 @@ openapi: 3.0.3
 info:
   title: Agent Please API
   version: 1.0.0
-  description: Transition API for Agent Please passkeys, sessions, counters, and device pairing.
+  description: Transition API for Agent Please passkeys, sessions, and device pairing.
 servers:
   - url: https://api.agentp.lease
-x-realtime:
-  websocketPath: /user/{userId}/ws
-  ticketTransition: realtime.ticket.requested
-  clientMessages:
-    - counter.read
-  serverMessages:
-    - counter.snapshot
-    - counter.updated
 paths:
   /healthz:
     get:
@@ -320,36 +312,13 @@ components:
           properties:
             credential:
               $ref: "#/components/schemas/AuthenticationCredential"
-    CounterReadRequest:
+    SessionReadRequest:
       type: object
       required: [type, payload]
       properties:
         type:
           type: string
-          enum: [counter.read]
-        payload:
-          $ref: "#/components/schemas/EmptyPayload"
-    CounterIncrementRequest:
-      type: object
-      required: [type, payload]
-      properties:
-        type:
-          type: string
-          enum: [counter.increment]
-        payload:
-          type: object
-          required: [commandId]
-          properties:
-            commandId:
-              type: string
-              format: uuid
-    RealtimeTicketRequestedRequest:
-      type: object
-      required: [type, payload]
-      properties:
-        type:
-          type: string
-          enum: [realtime.ticket.requested]
+          enum: [session.read]
         payload:
           $ref: "#/components/schemas/EmptyPayload"
     SessionEndedRequest:
@@ -438,9 +407,7 @@ components:
         - $ref: "#/components/schemas/RegistrationSubmittedRequest"
         - $ref: "#/components/schemas/LoginOptionsRequest"
         - $ref: "#/components/schemas/LoginSubmittedRequest"
-        - $ref: "#/components/schemas/CounterReadRequest"
-        - $ref: "#/components/schemas/CounterIncrementRequest"
-        - $ref: "#/components/schemas/RealtimeTicketRequestedRequest"
+        - $ref: "#/components/schemas/SessionReadRequest"
         - $ref: "#/components/schemas/SessionEndedRequest"
         - $ref: "#/components/schemas/PairingStartedRequest"
         - $ref: "#/components/schemas/PairingStatusRequest"
@@ -454,9 +421,7 @@ components:
           registration.submitted: "#/components/schemas/RegistrationSubmittedRequest"
           login.options.requested: "#/components/schemas/LoginOptionsRequest"
           login.submitted: "#/components/schemas/LoginSubmittedRequest"
-          counter.read: "#/components/schemas/CounterReadRequest"
-          counter.increment: "#/components/schemas/CounterIncrementRequest"
-          realtime.ticket.requested: "#/components/schemas/RealtimeTicketRequestedRequest"
+          session.read: "#/components/schemas/SessionReadRequest"
           session.ended: "#/components/schemas/SessionEndedRequest"
           pairing.started: "#/components/schemas/PairingStartedRequest"
           pairing.status.requested: "#/components/schemas/PairingStatusRequest"
@@ -535,57 +500,19 @@ components:
           properties:
             user:
               $ref: "#/components/schemas/PasskeyUser"
-    CounterReadResponse:
+    SessionReadResponse:
       type: object
       required: [type, payload]
       properties:
         type:
           type: string
-          enum: [counter.read]
+          enum: [session.read]
         payload:
           type: object
-          required: [user, counter, version]
+          required: [user]
           properties:
             user:
               $ref: "#/components/schemas/PasskeyUser"
-            counter:
-              type: integer
-            version:
-              type: integer
-    CounterIncrementedResponse:
-      type: object
-      required: [type, payload]
-      properties:
-        type:
-          type: string
-          enum: [counter.incremented]
-        payload:
-          type: object
-          required: [user, counter, version]
-          properties:
-            user:
-              $ref: "#/components/schemas/PasskeyUser"
-            counter:
-              type: integer
-            version:
-              type: integer
-    RealtimeTicketIssuedResponse:
-      type: object
-      required: [type, payload]
-      properties:
-        type:
-          type: string
-          enum: [realtime.ticket.issued]
-        payload:
-          type: object
-          required: [ticket, userId, expiresAt]
-          properties:
-            ticket:
-              type: string
-            userId:
-              type: string
-            expiresAt:
-              type: number
     SessionEndedResponse:
       type: object
       required: [type, payload]
@@ -672,9 +599,7 @@ components:
         - $ref: "#/components/schemas/RegistrationCompletedResponse"
         - $ref: "#/components/schemas/LoginOptionsIssuedResponse"
         - $ref: "#/components/schemas/LoginCompletedResponse"
-        - $ref: "#/components/schemas/CounterReadResponse"
-        - $ref: "#/components/schemas/CounterIncrementedResponse"
-        - $ref: "#/components/schemas/RealtimeTicketIssuedResponse"
+        - $ref: "#/components/schemas/SessionReadResponse"
         - $ref: "#/components/schemas/SessionEndedResponse"
         - $ref: "#/components/schemas/PairingStartedResponse"
         - $ref: "#/components/schemas/PairingStatusResponse"
@@ -688,9 +613,7 @@ components:
           registration.completed: "#/components/schemas/RegistrationCompletedResponse"
           login.options.issued: "#/components/schemas/LoginOptionsIssuedResponse"
           login.completed: "#/components/schemas/LoginCompletedResponse"
-          counter.read: "#/components/schemas/CounterReadResponse"
-          counter.incremented: "#/components/schemas/CounterIncrementedResponse"
-          realtime.ticket.issued: "#/components/schemas/RealtimeTicketIssuedResponse"
+          session.read: "#/components/schemas/SessionReadResponse"
           session.ended: "#/components/schemas/SessionEndedResponse"
           pairing.started: "#/components/schemas/PairingStartedResponse"
           pairing.status: "#/components/schemas/PairingStatusResponse"

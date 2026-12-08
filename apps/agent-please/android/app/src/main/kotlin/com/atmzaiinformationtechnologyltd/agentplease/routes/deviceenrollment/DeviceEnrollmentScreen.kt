@@ -1,4 +1,4 @@
-package com.atmzaiinformationtechnologyltd.agentplease.routes.counter.deviceenrollment
+package com.atmzaiinformationtechnologyltd.agentplease.routes.deviceenrollment
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement

@@ -33,27 +33,11 @@ export interface LoginCommand {
   credential: AuthenticationResponseJSON;
 }
 
-export interface CounterCommand {
-  type: 'counter.read' | 'counter.increment';
+export interface SessionReadCommand {
+  type: 'session.read';
   commandId: string;
   userId: string;
   sessionId: string;
-}
-
-export interface RealtimeTicketCommand {
-  type: 'realtime.ticket';
-  commandId: string;
-  userId: string;
-  sessionId: string;
-  currentTime: number;
-}
-
-export interface RealtimeTicketConsumeCommand {
-  type: 'realtime.ticket.consume';
-  commandId: string;
-  userId: string;
-  ticket: string;
-  currentTime: number;
 }
 
 export interface SessionRevokeCommand {
@@ -125,9 +109,7 @@ export interface PairingCompleteCommand {
 export type UserCommand =
   | RegistrationCommand
   | LoginCommand
-  | CounterCommand
-  | RealtimeTicketCommand
-  | RealtimeTicketConsumeCommand
+  | SessionReadCommand
   | SessionRevokeCommand
   | PairingStartCommand
   | PairingStatusCommand
@@ -169,56 +151,6 @@ export type LoginResult =
       sessionExpiresAt: number;
     }
   | { ok: false; error: { code: string; message: string; retryable: boolean } };
-
-export type CounterResult =
-  | {
-      ok: true;
-      kind: 'counter';
-      user: PasskeyUser;
-      counter: number;
-      version: number;
-    }
-  | { ok: false; error: { code: string; message: string; retryable: boolean } };
-
-export type RealtimeTicketResult =
-  | {
-      ok: true;
-      kind: 'realtimeTicket';
-      ticket: string;
-      userId: string;
-      expiresAt: number;
-    }
-  | { ok: false; error: { code: string; message: string; retryable: boolean } };
-
-export type RealtimeTicketConsumeResult =
-  | {
-      ok: true;
-      kind: 'realtimeTicketConsumed';
-      userId: string;
-      sessionId: string;
-    }
-  | { ok: false; error: { code: string; message: string; retryable: boolean } };
-
-export interface RealtimeAttachment {
-  userId: string;
-  sessionId: string;
-  connectedAt: number;
-}
-
-export type RealtimeServerMessage =
-  | {
-      type: 'counter.snapshot';
-      payload: { counter: number; version: number };
-    }
-  | {
-      type: 'counter.updated';
-      payload: { counter: number; version: number };
-    };
-
-export type RealtimeBroadcast = (message: RealtimeServerMessage) => void;
-
-export const realtimeUserHeader = 'x-agent-please-user-id';
-export const realtimeSessionHeader = 'x-agent-please-session-id';
 
 export type SessionResult =
   | { ok: true; kind: 'session'; user: PasskeyUser }
@@ -279,9 +211,6 @@ export type PairingRegistrationOptionsResult =
 export type UserResult =
   | RegistrationResult
   | LoginResult
-  | CounterResult
-  | RealtimeTicketResult
-  | RealtimeTicketConsumeResult
   | SessionResult
   | PairingStartResult
   | PairingStatusResult

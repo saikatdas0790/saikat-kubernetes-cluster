@@ -53,95 +53,20 @@ test('registers the service worker and serves an offline page', async ({
   await context.setOffline(false);
 });
 
-test('renders the saved local counter on a cold offline boot', async ({
+test('serves the static offline page after a cold offline boot', async ({
   context,
   page
 }) => {
   await page.goto('/');
   await page.evaluate(async () => {
-    const registration = await navigator.serviceWorker.ready;
-    if (!registration.active) throw new Error('The service worker is not active.');
-
-    const database = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open('agent-please-counter', 1);
-      request.onupgradeneeded = () => {
-        const db = request.result;
-        if (!db.objectStoreNames.contains('meta')) {
-          db.createObjectStore('meta', { keyPath: 'key' });
-        }
-        if (!db.objectStoreNames.contains('projections')) {
-          db.createObjectStore('projections', { keyPath: 'userId' });
-        }
-        if (!db.objectStoreNames.contains('pendingMutations')) {
-          const store = db.createObjectStore('pendingMutations', {
-            keyPath: 'commandId'
-          });
-          store.createIndex('byUserId', 'userId');
-        }
-        if (!db.objectStoreNames.contains('outbox')) {
-          const store = db.createObjectStore('outbox', {
-            keyPath: 'commandId'
-          });
-          store.createIndex('byUserId', 'userId');
-        }
-        if (!db.objectStoreNames.contains('observations')) {
-          db.createObjectStore('observations', { keyPath: 'userId' });
-        }
-      };
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-
-    await new Promise<void>((resolve, reject) => {
-      const transaction = database.transaction(
-        ['meta', 'projections', 'pendingMutations', 'outbox', 'observations'],
-        'readwrite'
-      );
-      transaction.objectStore('meta').put({
-        key: 'lastUserId',
-        value: 'offline-user'
-      });
-      transaction.objectStore('projections').put({
-        userId: 'offline-user',
-        user: {
-          id: 'offline-user',
-          name: 'ada@example.com',
-          displayName: 'Ada Lovelace'
-        },
-        counter: 4,
-        version: 4,
-        pendingCount: 1,
-        revision: 1
-      });
-      transaction.objectStore('pendingMutations').put({
-        commandId: 'offline-command',
-        userId: 'offline-user',
-        delta: 1,
-        createdAt: 0
-      });
-      transaction.objectStore('outbox').put({
-        commandId: 'offline-command',
-        userId: 'offline-user',
-        type: 'counter.increment',
-        payload: { commandId: 'offline-command' },
-        attempts: 0,
-        nextAttemptAt: 0,
-        createdAt: 0,
-        lastError: null
-      });
-      transaction.oncomplete = () => resolve();
-      transaction.onabort = () => reject(transaction.error);
-    });
-    database.close();
+    await navigator.serviceWorker.ready;
   });
-
   await context.setOffline(true);
   await page.reload();
 
   await expect(page).toHaveTitle('Agent Please · Offline');
-  await expect(page.locator('.counter')).toHaveText('5');
   await expect(
-    page.getByText('1 increment saved on this device and waiting to sync.')
+    page.getByRole('heading', { name: 'You’re offline' })
   ).toBeVisible();
 
   await context.setOffline(false);

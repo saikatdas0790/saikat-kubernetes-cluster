@@ -1,4 +1,4 @@
-package com.atmzaiinformationtechnologyltd.agentplease.routes.counter.deviceenrollment
+package com.atmzaiinformationtechnologyltd.agentplease.routes.deviceenrollment
 
 import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.AgentPleaseApiError
 import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.TransportActors

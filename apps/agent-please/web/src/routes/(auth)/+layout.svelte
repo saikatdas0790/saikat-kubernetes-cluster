@@ -132,7 +132,7 @@
     {:else if $snapshot.matches('authenticated')}
       <div class="success-panel">
         <p class="success-title">Welcome, {$snapshot.context.user?.displayName}</p>
-        <a class="continue-link" href="/">Continue to counter</a>
+        <a class="continue-link" href="/">Continue to Agent Please</a>
       </div>
     {:else if $snapshot.matches('choosingPath')}
       <p class="message">

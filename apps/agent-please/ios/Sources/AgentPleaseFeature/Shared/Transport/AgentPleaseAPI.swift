@@ -6,7 +6,6 @@ public typealias AuthenticationOptions = AuthMachine.AuthenticationOptions
 public typealias PasskeyRegistrationCredential = AuthMachine.RegistrationCredential
 public typealias PasskeyAuthenticationCredential = AuthMachine.AuthenticationCredential
 public typealias PairingClaim = AuthMachine.PairingClaim
-public typealias CounterSnapshot = CounterMachine.Snapshot
 public typealias StartedPairing = DeviceEnrollmentMachine.StartedPairing
 public typealias PairingStatus = DeviceEnrollmentMachine.Status
 public typealias Base64URL = AuthMachine.Base64URL
@@ -31,9 +30,7 @@ public nonisolated enum UserTransition: Sendable {
     case registrationSubmitted(AuthMachine.RegistrationCredential)
     case loginOptionsRequested
     case loginSubmitted(AuthMachine.AuthenticationCredential)
-    case counterRead
-    case counterIncrement(commandID: UUID)
-    case realtimeTicketRequested
+    case sessionRead
     case sessionEnded
     case pairingStarted
     case pairingStatus(pairingID: String)
@@ -54,9 +51,7 @@ public nonisolated enum UserTransitionResult: Sendable {
     case registrationCompleted(AuthMachine.User)
     case loginOptions(AuthMachine.AuthenticationOptions)
     case loginCompleted(AuthMachine.User)
-    case counterRead(CounterMachine.Snapshot)
-    case counterIncremented(CounterMachine.Snapshot)
-    case realtimeTicket(ticket: String, userID: String, expiresAt: Double)
+    case sessionRead(AuthMachine.User)
     case sessionEnded
     case pairingStarted(DeviceEnrollmentMachine.StartedPairing)
     case pairingStatus(DeviceEnrollmentMachine.Status)

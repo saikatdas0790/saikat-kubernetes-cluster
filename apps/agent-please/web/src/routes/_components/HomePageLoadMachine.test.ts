@@ -55,13 +55,13 @@ async function runHomePageLoad({
 }
 
 describe('home page load machine', () => {
-  test('loads the authenticated counter and forwards the session cookie', async () => {
+  test('loads the authenticated session and forwards the session cookie', async () => {
     const result = await runHomePageLoad({
       cookie: 'agent_please_session=session-value',
       response: () =>
         jsonResponse({
-          type: 'counter.read',
-          payload: { user, counter: 7, version: 7 }
+          type: 'session.read',
+          payload: { user }
         })
     });
 
@@ -69,8 +69,6 @@ describe('home page load machine', () => {
     expect(result.output).toEqual({
       authenticated: true,
       user,
-      counter: 7,
-      version: 7,
       loadErrorMessage: null,
       serverUnavailable: false
     });
@@ -87,7 +85,7 @@ describe('home page load machine', () => {
       cookie: 'agent_please_session=session-value'
     });
     expect(JSON.parse(String(result.requestInit?.body))).toEqual({
-      type: 'counter.read',
+      type: 'session.read',
       payload: {}
     });
   });
@@ -101,8 +99,6 @@ describe('home page load machine', () => {
     expect(result.output).toEqual({
       authenticated: false,
       user: null,
-      counter: null,
-      version: null,
       loadErrorMessage: null,
       serverUnavailable: false
     });
@@ -121,8 +117,6 @@ describe('home page load machine', () => {
     expect(result.output).toEqual({
       authenticated: false,
       user: null,
-      counter: null,
-      version: null,
       loadErrorMessage: 'The session has expired.',
       serverUnavailable: false
     });
@@ -137,9 +131,7 @@ describe('home page load machine', () => {
     expect(result.output).toEqual({
       authenticated: false,
       user: null,
-      counter: null,
-      version: null,
-      loadErrorMessage: 'Counter request returned HTTP 503',
+      loadErrorMessage: 'Session request returned HTTP 503',
       serverUnavailable: true
     });
   });
@@ -148,8 +140,8 @@ describe('home page load machine', () => {
     const result = await runHomePageLoad({
       response: () =>
         jsonResponse({
-          type: 'counter.read',
-          payload: { user, counter: -1, version: 0 }
+          type: 'session.read',
+          payload: { user: { ...user, id: 42 } }
         })
     });
 
@@ -157,9 +149,7 @@ describe('home page load machine', () => {
     expect(result.output).toEqual({
       authenticated: false,
       user: null,
-      counter: null,
-      version: null,
-      loadErrorMessage: 'Counter response was invalid.',
+      loadErrorMessage: 'Session response was invalid.',
       serverUnavailable: false
     });
   });
@@ -173,8 +163,6 @@ describe('home page load machine', () => {
     expect(result.output).toEqual({
       authenticated: false,
       user: null,
-      counter: null,
-      version: null,
       loadErrorMessage: 'network unavailable',
       serverUnavailable: true
     });
@@ -184,8 +172,8 @@ describe('home page load machine', () => {
     const result = await runHomePageLoad({
       response: () =>
         jsonResponse({
-          type: 'counter.read',
-          payload: { user, counter: 0, version: 0 }
+          type: 'session.read',
+          payload: { user }
         })
     });
 

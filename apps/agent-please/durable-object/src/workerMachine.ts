@@ -19,11 +19,6 @@ import type {
   UserResult,
   WorkerEnvironment
 } from './lib/types.js';
-import {
-  realtimeSessionHeader,
-  realtimeUserHeader
-} from './lib/types.js';
-
 const challengeLifetimeMilliseconds = 5 * 60 * 1000;
 const sessionLifetimeMilliseconds = 30 * 24 * 60 * 60 * 1000;
 const registrationCookieName = 'agent_please_registration';
@@ -54,12 +49,7 @@ export type TransitionRequest =
     }
   | { type: 'login.options.requested'; payload: Record<string, unknown> }
   | { type: 'login.submitted'; payload: { credential: AuthenticationResponseJSON } }
-  | { type: 'counter.read'; payload: Record<string, unknown> }
-  | {
-      type: 'counter.increment';
-      payload: { commandId: string };
-    }
-  | { type: 'realtime.ticket.requested'; payload: Record<string, unknown> }
+  | { type: 'session.read'; payload: Record<string, unknown> }
   | { type: 'session.ended'; payload: Record<string, unknown> }
   | { type: 'pairing.started'; payload: Record<string, unknown> }
   | { type: 'pairing.status.requested'; payload: { pairingId: string } }
@@ -89,7 +79,6 @@ type WorkerContext = {
   pathname: string;
   method: string;
   userId: string | null;
-  realtimeUserId: string | null;
   pairingId: string | null;
   cookieHeader: string | null;
   currentTime: number;
@@ -162,27 +151,6 @@ type VerifyLoginInput = {
   userId: string;
   challenge: LoginChallenge;
   credential: AuthenticationResponseJSON;
-};
-
-type CounterInput = {
-  environment: WorkerEnvironment;
-  userId: string;
-  sessionId: string;
-  commandId: string;
-};
-
-type RealtimeTicketInput = {
-  environment: WorkerEnvironment;
-  userId: string;
-  sessionId: string;
-  currentTime: number;
-};
-
-type UpgradeRealtimeInput = {
-  environment: WorkerEnvironment;
-  userId: string;
-  request: Request;
-  currentTime: number;
 };
 
 type SessionInput = {
@@ -364,23 +332,8 @@ export const workerMachine = setup({
           };
         }
 
-        if (candidate.type === 'counter.read') {
-          return { type: candidate.type, payload: {} };
-        }
-
         if (
-          candidate.type === 'counter.increment' &&
-          typeof payload.commandId === 'string' &&
-          userIdentifierPattern.test(payload.commandId)
-        ) {
-          return {
-            type: candidate.type,
-            payload: { commandId: payload.commandId }
-          };
-        }
-
-        if (
-          candidate.type === 'realtime.ticket.requested' ||
+          candidate.type === 'session.read' ||
           candidate.type === 'session.ended' ||
           candidate.type === 'pairing.started'
         ) {
@@ -731,112 +684,15 @@ export const workerMachine = setup({
         credential: input.credential
       });
     }),
-    readCounter: fromPromise<UserResult, CounterInput>(async ({ input }) => {
+    readSession: fromPromise<UserResult, SessionInput>(async ({ input }) => {
       const user = input.environment.USER.getByName(input.userId);
       return user.transition({
-        type: 'counter.read',
-        commandId: input.commandId,
+        type: 'session.read',
+        commandId: crypto.randomUUID(),
         userId: input.userId,
         sessionId: input.sessionId
       });
     }),
-    incrementCounter: fromPromise<UserResult, CounterInput>(async ({ input }) => {
-      const user = input.environment.USER.getByName(input.userId);
-      return user.transition({
-        type: 'counter.increment',
-        commandId: input.commandId,
-        userId: input.userId,
-        sessionId: input.sessionId
-      });
-    }),
-    requestRealtimeTicket: fromPromise<UserResult, RealtimeTicketInput>(
-      async ({ input }) => {
-        const user = input.environment.USER.getByName(input.userId);
-        return user.transition({
-          type: 'realtime.ticket',
-          commandId: `realtime-ticket:${crypto.randomUUID()}`,
-          userId: input.userId,
-          sessionId: input.sessionId,
-          currentTime: input.currentTime
-        });
-      }
-    ),
-    upgradeRealtime: fromPromise<Response, UpgradeRealtimeInput>(
-      async ({ input }) => {
-        if (input.request.headers.get('upgrade')?.toLowerCase() !== 'websocket') {
-          return Response.json(
-            {
-              type: 'realtime.failed',
-              payload: {
-                error: {
-                  code: 'upgrade_required',
-                  message: 'Use a WebSocket upgrade.',
-                  retryable: false
-                }
-              }
-            },
-            { status: 426, headers: jsonHeaders }
-          );
-        }
-        const origin = input.request.headers.get('origin');
-        if (origin !== null && origin !== input.environment.WEBAUTHN_ORIGIN) {
-          return Response.json(
-            {
-              type: 'realtime.failed',
-              payload: {
-                error: {
-                  code: 'origin_not_allowed',
-                  message: 'The realtime origin is not allowed.',
-                  retryable: false
-                }
-              }
-            },
-            { status: 403, headers: jsonHeaders }
-          );
-        }
-        const ticket = new URL(input.request.url).searchParams.get('ticket');
-        if (!ticket) {
-          return Response.json(
-            {
-              type: 'realtime.failed',
-              payload: {
-                error: {
-                  code: 'realtime_ticket_missing',
-                  message: 'A realtime ticket is required.',
-                  retryable: false
-                }
-              }
-            },
-            { status: 401, headers: jsonHeaders }
-          );
-        }
-        const user = input.environment.USER.getByName(input.userId);
-        const result = await user.transition({
-          type: 'realtime.ticket.consume',
-          commandId: `realtime-connect:${crypto.randomUUID()}`,
-          userId: input.userId,
-          ticket,
-          currentTime: input.currentTime
-        });
-        if (!result.ok || result.kind !== 'realtimeTicketConsumed') {
-          const error = result.ok
-            ? {
-                code: 'realtime_ticket_invalid',
-                message: 'The realtime ticket is invalid.',
-                retryable: false
-              }
-            : result.error;
-          return Response.json(
-            { type: 'realtime.failed', payload: { error } },
-            { status: 401, headers: jsonHeaders }
-          );
-        }
-        const headers = new Headers(input.request.headers);
-        headers.set(realtimeUserHeader, result.userId);
-        headers.set(realtimeSessionHeader, result.sessionId);
-        return user.fetch(new Request(input.request, { headers }));
-      }
-    ),
     revokeSession: fromPromise<UserResult, SessionInput>(async ({ input }) => {
       const user = input.environment.USER.getByName(input.userId);
       return user.transition({
@@ -901,7 +757,6 @@ export const workerMachine = setup({
   context: ({ input }) => {
     const pathname = new URL(input.request.url).pathname;
     const userTransition = /^\/user\/([^/]{1,200})\/transition$/.exec(pathname);
-    const realtimeUser = /^\/user\/([^/]{1,200})\/ws$/.exec(pathname);
     const pairingTransition = /^\/pairing\/([^/]{1,200})\/transition$/.exec(
       pathname
     );
@@ -911,7 +766,6 @@ export const workerMachine = setup({
       pathname,
       method: input.request.method,
       userId: userTransition?.[1] ?? null,
-      realtimeUserId: realtimeUser?.[1] ?? null,
       pairingId: pairingTransition?.[1] ?? null,
       cookieHeader: input.request.headers.get('cookie'),
       currentTime: input.currentTime,
@@ -973,27 +827,6 @@ export const workerMachine = setup({
         },
         {
           guard: ({ context }) =>
-            context.realtimeUserId !== null && context.method === 'GET',
-          target: 'upgradingRealtime'
-        },
-        {
-          guard: ({ context }) => context.realtimeUserId !== null,
-          target: 'responding',
-          actions: assign({
-            response: () =>
-              Response.json(
-                {
-                  type: 'worker.method_not_allowed',
-                  payload: {
-                    error: { code: 'method_not_allowed', message: 'Use GET.' }
-                  }
-                },
-                { status: 405, headers: { ...jsonHeaders, Allow: 'GET' } }
-              )
-          })
-        },
-        {
-          guard: ({ context }) =>
             context.pairingId !== null && context.method === 'POST',
           target: 'readingPairingTransition'
         },
@@ -1043,48 +876,6 @@ export const workerMachine = setup({
           })
         }
       ]
-    },
-    upgradingRealtime: {
-      invoke: {
-        src: 'upgradeRealtime',
-        input: ({ context }) => {
-          if (!context.realtimeUserId) {
-            throw new Error('A realtime user id is required.');
-          }
-          return {
-            environment: context.environment,
-            userId: context.realtimeUserId,
-            request: context.request,
-            currentTime: context.currentTime
-          };
-        },
-        onDone: {
-          target: 'responding',
-          actions: assign({ response: ({ event }) => event.output })
-        },
-        onError: {
-          target: 'responding',
-          actions: assign({
-            response: ({ event }) =>
-              Response.json(
-                {
-                  type: 'realtime.failed',
-                  payload: {
-                    error: {
-                      code: 'realtime_upgrade_failed',
-                      message:
-                        event.error instanceof Error
-                          ? event.error.message
-                          : 'The realtime connection could not be established.',
-                      retryable: true
-                    }
-                  }
-                },
-                { status: 500, headers: jsonHeaders }
-              )
-          })
-        }
-      }
     },
     readingTransition: {
       invoke: {
@@ -1377,9 +1168,7 @@ export const workerMachine = setup({
         },
         {
           guard: ({ context }) =>
-            (context.transition?.type === 'counter.read' ||
-              context.transition?.type === 'counter.increment' ||
-              context.transition?.type === 'realtime.ticket.requested' ||
+            (context.transition?.type === 'session.read' ||
               context.transition?.type === 'session.ended') &&
             context.userId === 'anonymous',
           target: 'restoringSessionCookie'
@@ -2777,17 +2566,8 @@ export const workerMachine = setup({
     dispatchingSession: {
       always: [
         {
-          guard: ({ context }) => context.transition?.type === 'counter.read',
-          target: 'readingCounter'
-        },
-        {
-          guard: ({ context }) => context.transition?.type === 'counter.increment',
-          target: 'incrementingCounter'
-        },
-        {
-          guard: ({ context }) =>
-            context.transition?.type === 'realtime.ticket.requested',
-          target: 'requestingRealtimeTicket'
+          guard: ({ context }) => context.transition?.type === 'session.read',
+          target: 'readingSession'
         },
         {
           guard: ({ context }) => context.transition?.type === 'session.ended',
@@ -3029,9 +2809,9 @@ export const workerMachine = setup({
         }
       }
     },
-    readingCounter: {
+    readingSession: {
       invoke: {
-        src: 'readCounter',
+        src: 'readSession',
         input: ({ context }) => {
           if (!context.sessionCookie) {
             throw new Error('A session is required.');
@@ -3039,8 +2819,7 @@ export const workerMachine = setup({
           return {
             environment: context.environment,
             userId: context.sessionCookie.userId,
-            sessionId: context.sessionCookie.sessionId,
-            commandId: crypto.randomUUID()
+            sessionId: context.sessionCookie.sessionId
           };
         },
         onDone: {
@@ -3048,15 +2827,11 @@ export const workerMachine = setup({
           actions: assign({
             response: ({ event }) => {
               const result = event.output;
-              if (result.ok && result.kind === 'counter') {
+              if (result.ok && result.kind === 'session') {
                 return Response.json(
                   {
-                    type: 'counter.read',
-                    payload: {
-                      user: result.user,
-                      counter: result.counter,
-                      version: result.version
-                    }
+                    type: 'session.read',
+                    payload: { user: result.user }
                   },
                   { headers: jsonHeaders }
                 );
@@ -3064,13 +2839,13 @@ export const workerMachine = setup({
               const error = result.ok
                 ? {
                     code: 'unexpected_result',
-                    message: 'The counter read returned an unexpected result.',
+                    message: 'The session read returned an unexpected result.',
                     retryable: false
                   }
                 : result.error;
               return Response.json(
                 {
-                  type: 'counter.failed',
+                  type: 'session.failed',
                   payload: { error }
                 },
                 {
@@ -3087,166 +2862,14 @@ export const workerMachine = setup({
             response: ({ event }) =>
               Response.json(
                 {
-                  type: 'counter.failed',
+                  type: 'session.failed',
                   payload: {
                     error: {
-                      code: 'counter_read_failed',
+                      code: 'session_read_failed',
                       message:
                         event.error instanceof Error
                           ? event.error.message
-                          : 'The counter could not be read.',
-                      retryable: true
-                    }
-                  }
-                },
-                { status: 500, headers: jsonHeaders }
-              )
-          })
-        }
-      }
-    },
-    incrementingCounter: {
-      invoke: {
-        src: 'incrementCounter',
-        input: ({ context }) => {
-          if (
-            !context.sessionCookie ||
-            context.transition?.type !== 'counter.increment'
-          ) {
-            throw new Error('A session and counter increment command are required.');
-          }
-          return {
-            environment: context.environment,
-            userId: context.sessionCookie.userId,
-            sessionId: context.sessionCookie.sessionId,
-            commandId: context.transition.payload.commandId
-          };
-        },
-        onDone: {
-          target: 'responding',
-          actions: assign({
-            response: ({ event }) => {
-              const result = event.output;
-              if (result.ok && result.kind === 'counter') {
-                return Response.json(
-                  {
-                    type: 'counter.incremented',
-                    payload: {
-                      user: result.user,
-                      counter: result.counter,
-                      version: result.version
-                    }
-                  },
-                  { headers: jsonHeaders }
-                );
-              }
-              const error = result.ok
-                ? {
-                    code: 'unexpected_result',
-                    message: 'The counter increment returned an unexpected result.',
-                    retryable: false
-                  }
-                : result.error;
-              return Response.json(
-                {
-                  type: 'counter.failed',
-                  payload: { error }
-                },
-                {
-                  status: result.ok ? 500 : result.error.retryable ? 500 : 401,
-                  headers: jsonHeaders
-                }
-              );
-            }
-          })
-        },
-        onError: {
-          target: 'responding',
-          actions: assign({
-            response: ({ event }) =>
-              Response.json(
-                {
-                  type: 'counter.failed',
-                  payload: {
-                    error: {
-                      code: 'counter_increment_failed',
-                      message:
-                        event.error instanceof Error
-                          ? event.error.message
-                          : 'The counter could not be incremented.',
-                      retryable: true
-                    }
-                  }
-                },
-                { status: 500, headers: jsonHeaders }
-              )
-          })
-        }
-      }
-    },
-    requestingRealtimeTicket: {
-      invoke: {
-        src: 'requestRealtimeTicket',
-        input: ({ context }) => {
-          if (!context.sessionCookie) {
-            throw new Error('A session is required.');
-          }
-          return {
-            environment: context.environment,
-            userId: context.sessionCookie.userId,
-            sessionId: context.sessionCookie.sessionId,
-            currentTime: context.currentTime
-          };
-        },
-        onDone: {
-          target: 'responding',
-          actions: assign({
-            response: ({ event }) => {
-              const result = event.output;
-              if (result.ok && result.kind === 'realtimeTicket') {
-                return Response.json(
-                  {
-                    type: 'realtime.ticket.issued',
-                    payload: {
-                      ticket: result.ticket,
-                      userId: result.userId,
-                      expiresAt: result.expiresAt
-                    }
-                  },
-                  { headers: jsonHeaders }
-                );
-              }
-              const error = result.ok
-                ? {
-                    code: 'unexpected_result',
-                    message: 'The realtime ticket request returned an unexpected result.',
-                    retryable: false
-                  }
-                : result.error;
-              return Response.json(
-                { type: 'realtime.failed', payload: { error } },
-                {
-                  status: result.ok ? 500 : result.error.retryable ? 500 : 401,
-                  headers: jsonHeaders
-                }
-              );
-            }
-          })
-        },
-        onError: {
-          target: 'responding',
-          actions: assign({
-            response: ({ event }) =>
-              Response.json(
-                {
-                  type: 'realtime.failed',
-                  payload: {
-                    error: {
-                      code: 'realtime_ticket_failed',
-                      message:
-                        event.error instanceof Error
-                          ? event.error.message
-                          : 'The realtime ticket could not be created.',
+                          : 'The session could not be read.',
                       retryable: true
                     }
                   }

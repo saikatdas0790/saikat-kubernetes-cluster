@@ -5,9 +5,9 @@ import type {
 import { env, exports } from 'cloudflare:workers';
 import { runInDurableObject } from 'cloudflare:test';
 import { createActor, fromPromise, waitFor } from 'xstate';
-import { describe, expect, test, vi } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import type { User } from './routes/user/user.js';
-import type { RealtimeServerMessage, UserResult } from './lib/types.js';
+import type { UserResult } from './lib/types.js';
 import {
   webAuthnOrigins,
   workerMachine,
@@ -59,83 +59,6 @@ function postTransition(userId: string, body: unknown, cookie?: string) {
     headers,
     body: JSON.stringify(body)
   });
-}
-
-async function seedRealtimeUser(
-  userId: string,
-  sessionId: string,
-  tickets: string[]
-) {
-  const stub = env.USER.getByName(userId);
-  await runInDurableObject(stub, async (instance: User, state) => {
-    await instance.transition({
-      type: 'counter.read',
-      commandId: `warmup:${crypto.randomUUID()}`,
-      userId,
-      sessionId: 'warmup'
-    });
-    const currentTime = Date.now();
-    state.storage.transactionSync(() => {
-      const { sql } = state.storage;
-      sql.exec(
-        'INSERT OR REPLACE INTO user_profile (singleton, id, webauthn_user_id, name, display_name, created_at) VALUES (1, ?, ?, ?, ?, ?)',
-        userId,
-        'webauthn-user-id',
-        'ada@example.com',
-        'Ada Lovelace',
-        currentTime
-      );
-      sql.exec(
-        'INSERT OR REPLACE INTO counters (user_id, value) VALUES (?, 0)',
-        userId
-      );
-      sql.exec(
-        'INSERT OR REPLACE INTO sessions (id, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)',
-        sessionId,
-        userId,
-        currentTime,
-        currentTime + 60_000
-      );
-      for (const ticket of tickets) {
-        sql.exec(
-          'INSERT INTO realtime_tickets (ticket, user_id, session_id, expires_at) VALUES (?, ?, ?, ?)',
-          ticket,
-          userId,
-          sessionId,
-          currentTime + 60_000
-        );
-      }
-    });
-  });
-  return stub;
-}
-
-async function connectRealtime(
-  userId: string,
-  ticket: string
-): Promise<WebSocket> {
-  const response = await exports.default.fetch(
-    `${transitionBaseUrl}/${userId}/ws?ticket=${encodeURIComponent(ticket)}`,
-    {
-      headers: {
-        Upgrade: 'websocket',
-        Origin: 'http://localhost:8787'
-      }
-    }
-  );
-  expect(response.status).toBe(101);
-  const socket = response.webSocket;
-  if (!socket) throw new Error('Expected a WebSocket in the response.');
-  socket.accept();
-  return socket;
-}
-
-function recordMessages(socket: WebSocket): RealtimeServerMessage[] {
-  const messages: RealtimeServerMessage[] = [];
-  socket.addEventListener('message', (event) => {
-    messages.push(JSON.parse(event.data as string) as RealtimeServerMessage);
-  });
-  return messages;
 }
 
 describe('worker transition endpoint', () => {
@@ -190,50 +113,9 @@ describe('worker transition endpoint', () => {
     expect(response.headers.get('set-cookie')).toContain('agent_please_login=');
   });
 
-  test('rejects counter reads without a session', async () => {
+  test('rejects session reads without a session', async () => {
     const response = await postTransition('anonymous', {
-      type: 'counter.read',
-      payload: {}
-    });
-
-    expect(response.status).toBe(401);
-    const body = await response.json<{
-      type: string;
-      payload: { error: { code: string } };
-    }>();
-    expect(body.type).toBe('session.invalid');
-    expect(body.payload.error.code).toBe('session_missing');
-  });
-
-  test('requires a command id for counter increments before session validation', async () => {
-    const invalid = await postTransition('anonymous', {
-      type: 'counter.increment',
-      payload: {}
-    });
-    expect(invalid.status).toBe(400);
-    const invalidBody = await invalid.json<{
-      type: string;
-      payload: { error: { code: string } };
-    }>();
-    expect(invalidBody.type).toBe('worker.invalid_transition');
-    expect(invalidBody.payload.error.code).toBe('invalid_transition');
-
-    const valid = await postTransition('anonymous', {
-      type: 'counter.increment',
-      payload: { commandId: crypto.randomUUID() }
-    });
-    expect(valid.status).toBe(401);
-    const validBody = await valid.json<{
-      type: string;
-      payload: { error: { code: string } };
-    }>();
-    expect(validBody.type).toBe('session.invalid');
-    expect(validBody.payload.error.code).toBe('session_missing');
-  });
-
-  test('rejects realtime ticket requests without a session', async () => {
-    const response = await postTransition('anonymous', {
-      type: 'realtime.ticket.requested',
+      type: 'session.read',
       payload: {}
     });
 
@@ -436,110 +318,4 @@ describe('worker transition endpoint', () => {
     });
   });
 
-  test('streams counter updates to every connected device', async () => {
-    const userId = crypto.randomUUID();
-    const sessionId = crypto.randomUUID();
-    const stub = await seedRealtimeUser(userId, sessionId, [
-      'first-ticket',
-      'second-ticket'
-    ]);
-
-    const first = await connectRealtime(userId, 'first-ticket');
-    const firstMessages = recordMessages(first);
-    const second = await connectRealtime(userId, 'second-ticket');
-    const secondMessages = recordMessages(second);
-
-    first.send(JSON.stringify({ type: 'counter.read' }));
-    second.send(JSON.stringify({ type: 'counter.read' }));
-    await vi.waitFor(() => {
-      expect(firstMessages).toContainEqual({
-        type: 'counter.snapshot',
-        payload: { counter: 0, version: 0 }
-      });
-      expect(secondMessages).toContainEqual({
-        type: 'counter.snapshot',
-        payload: { counter: 0, version: 0 }
-      });
-    });
-
-    const result = await stub.transition({
-      type: 'counter.increment',
-      commandId: 'counter:increment:realtime',
-      userId,
-      sessionId
-    });
-    expect(result).toMatchObject({ ok: true, kind: 'counter', counter: 1 });
-
-    await vi.waitFor(() => {
-      expect(firstMessages).toContainEqual({
-        type: 'counter.updated',
-        payload: { counter: 1, version: 1 }
-      });
-      expect(secondMessages).toContainEqual({
-        type: 'counter.updated',
-        payload: { counter: 1, version: 1 }
-      });
-    });
-
-    first.close();
-    second.close();
   });
-
-  test('rejects realtime upgrades without a valid single-use ticket', async () => {
-    const userId = crypto.randomUUID();
-    const sessionId = crypto.randomUUID();
-    await seedRealtimeUser(userId, sessionId, ['single-use-ticket']);
-
-    const missing = await exports.default.fetch(
-      `${transitionBaseUrl}/${userId}/ws`,
-      {
-        headers: {
-          Upgrade: 'websocket',
-          Origin: 'http://localhost:8787'
-        }
-      }
-    );
-    expect(missing.status).toBe(401);
-
-    const invalid = await exports.default.fetch(
-      `${transitionBaseUrl}/${userId}/ws?ticket=wrong`,
-      {
-        headers: {
-          Upgrade: 'websocket',
-          Origin: 'http://localhost:8787'
-        }
-      }
-    );
-    expect(invalid.status).toBe(401);
-
-    const wrongOrigin = await exports.default.fetch(
-      `${transitionBaseUrl}/${userId}/ws?ticket=single-use-ticket`,
-      {
-        headers: {
-          Upgrade: 'websocket',
-          Origin: 'https://evil.example'
-        }
-      }
-    );
-    expect(wrongOrigin.status).toBe(403);
-
-    const notAnUpgrade = await exports.default.fetch(
-      `${transitionBaseUrl}/${userId}/ws?ticket=single-use-ticket`
-    );
-    expect(notAnUpgrade.status).toBe(426);
-
-    const socket = await connectRealtime(userId, 'single-use-ticket');
-    socket.close();
-
-    const reused = await exports.default.fetch(
-      `${transitionBaseUrl}/${userId}/ws?ticket=single-use-ticket`,
-      {
-        headers: {
-          Upgrade: 'websocket',
-          Origin: 'http://localhost:8787'
-        }
-      }
-    );
-    expect(reused.status).toBe(401);
-  });
-});

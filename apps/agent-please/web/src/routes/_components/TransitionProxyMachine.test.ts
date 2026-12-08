@@ -54,13 +54,13 @@ describe('transition proxy machine', () => {
         cookie: 'agent_please_session=session-value',
         'x-not-forwarded': 'ignored'
       },
-      body: JSON.stringify({ type: 'counter.increment', payload: {} })
+      body: JSON.stringify({ type: 'session.read', payload: {} })
     });
     const result = await runTransitionProxy({
       request,
       actorId: 'user id',
       response: () =>
-        new Response(JSON.stringify({ type: 'counter.incremented' }), {
+        new Response(JSON.stringify({ type: 'session.read' }), {
           status: 200,
           headers: {
             'content-type': 'application/json',
@@ -89,7 +89,7 @@ describe('transition proxy machine', () => {
     expect(forwardedHeaders.get('x-not-forwarded')).toBeNull();
     expect(
       new TextDecoder().decode(result.requestInit?.body as ArrayBuffer)
-    ).toBe(JSON.stringify({ type: 'counter.increment', payload: {} }));
+    ).toBe(JSON.stringify({ type: 'session.read', payload: {} }));
     expect(output.response.status).toBe(200);
     expect(output.response.headers.get('content-type')).toBe('application/json');
     expect(output.response.headers.get('cache-control')).toBe('no-store');
@@ -98,7 +98,7 @@ describe('transition proxy machine', () => {
     );
     expect(output.response.headers.get('x-backend-header')).toBeNull();
     await expect(output.response.json()).resolves.toEqual({
-      type: 'counter.incremented'
+      type: 'session.read'
     });
   });
 

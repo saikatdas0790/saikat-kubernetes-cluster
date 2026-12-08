@@ -20,12 +20,6 @@ data class PairingClaim(
     val expiresAt: Double
 )
 
-data class CounterSnapshot(
-    val user: PasskeyUser,
-    val counter: Int,
-    val version: Int
-)
-
 data class StartedPairing(
     val code: String,
     val pairingId: String,
@@ -55,9 +49,7 @@ sealed interface UserTransition {
     data class LoginSubmitted(
         val credential: AuthenticationCredential
     ) : UserTransition
-    data object CounterRead : UserTransition
-    data class CounterIncrement(val commandId: String) : UserTransition
-    data object RealtimeTicketRequested : UserTransition
+    data object SessionRead : UserTransition
     data object SessionEnded : UserTransition
     data object PairingStarted : UserTransition
     data class PairingStatusRequested(val pairingId: String) : UserTransition
@@ -88,16 +80,8 @@ sealed interface UserTransitionResult {
     data class LoginCompleted(
         val user: PasskeyUser
     ) : UserTransitionResult
-    data class CounterRead(
-        val snapshot: CounterSnapshot
-    ) : UserTransitionResult
-    data class CounterIncremented(
-        val snapshot: CounterSnapshot
-    ) : UserTransitionResult
-    data class RealtimeTicketIssued(
-        val ticket: String,
-        val userId: String,
-        val expiresAt: Double
+    data class SessionRead(
+        val user: PasskeyUser
     ) : UserTransitionResult
     data object SessionEnded : UserTransitionResult
     data class PairingStarted(

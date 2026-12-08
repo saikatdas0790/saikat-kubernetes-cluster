@@ -18,14 +18,10 @@ import androidx.navigation.navArgument
 import com.atmzaiinformationtechnologyltd.agentplease.routes.auth.AuthMachine
 import com.atmzaiinformationtechnologyltd.agentplease.routes.auth.AuthScreen
 import com.atmzaiinformationtechnologyltd.agentplease.routes.auth.liveAuthActors
-import com.atmzaiinformationtechnologyltd.agentplease.routes.counter.CounterDatabase
-import com.atmzaiinformationtechnologyltd.agentplease.routes.counter.CounterMachine
-import com.atmzaiinformationtechnologyltd.agentplease.routes.counter.CounterProjection
-import com.atmzaiinformationtechnologyltd.agentplease.routes.counter.CounterScreen
-import com.atmzaiinformationtechnologyltd.agentplease.routes.counter.RealtimeMachine
-import com.atmzaiinformationtechnologyltd.agentplease.routes.counter.RoomCounterLocalStoreActor
-import com.atmzaiinformationtechnologyltd.agentplease.routes.counter.deviceenrollment.DeviceEnrollmentRoute
-import com.atmzaiinformationtechnologyltd.agentplease.routes.counter.liveCounterActors
+import com.atmzaiinformationtechnologyltd.agentplease.routes.deviceenrollment.DeviceEnrollmentRoute
+import com.atmzaiinformationtechnologyltd.agentplease.routes.home.HomeMachine
+import com.atmzaiinformationtechnologyltd.agentplease.routes.home.HomeScreen
+import com.atmzaiinformationtechnologyltd.agentplease.routes.home.liveHomeActors
 import com.atmzaiinformationtechnologyltd.agentplease.shared.theme.AgentPleaseTheme
 import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.PasskeyUser
 import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.SessionCookieJar
@@ -171,63 +167,40 @@ fun AgentPleaseRootScreen(
     onLinkDevice: (String) -> Unit,
     onSignedOut: () -> Unit,
     modifier: Modifier = Modifier,
-    previewCounterState: CounterMachine.State? = null,
-    previewRealtimeState: RealtimeMachine.State = RealtimeMachine.State.Idle
+    previewHomeState: HomeMachine.State? = null
 ) {
-    if (previewCounterState != null) {
-        CounterScreen(
-            state = previewCounterState,
-            realtimeState = previewRealtimeState,
+    if (previewHomeState != null) {
+        HomeScreen(
+            state = previewHomeState,
             onEvent = {},
             onLinkDevice = onLinkDevice,
             modifier = modifier
         )
     } else if (authState is AuthMachine.State.Authenticated) {
-        val context = LocalContext.current
         val scope = rememberCoroutineScope()
-        val counterStore = remember(context) {
-            RoomCounterLocalStoreActor(
-                CounterDatabase.getInstance(context.applicationContext)
-            )
-        }
-        val counterMachine = remember(
+        val homeMachine = remember(
             authState.user.id,
             transportActors,
-            counterStore
+            scope
         ) {
-            CounterMachine(
-                userId = authState.user.id,
-                actors = liveCounterActors(
-                    transport = transportActors,
-                    store = counterStore,
-                    userId = authState.user.id
-                ),
-                realtime = RealtimeMachine(
-                    transport = transportActors,
-                    scope = scope
-                ),
+            HomeMachine(
+                user = authState.user,
+                actors = liveHomeActors(transportActors),
                 scope = scope
             )
         }
-        val counterState by counterMachine.state
-            .collectAsStateWithLifecycle()
-        val realtimeState by counterMachine.realtime.state
+        val homeState by homeMachine.state
             .collectAsStateWithLifecycle()
 
-        LaunchedEffect(counterMachine) {
-            counterMachine.send(CounterMachine.Event.Appeared)
-        }
-
-        LaunchedEffect(counterState) {
-            if (counterState is CounterMachine.State.SignedOut) {
+        LaunchedEffect(homeState) {
+            if (homeState is HomeMachine.State.SignedOut) {
                 onSignedOut()
             }
         }
 
-        CounterScreen(
-            state = counterState,
-            realtimeState = realtimeState,
-            onEvent = counterMachine::send,
+        HomeScreen(
+            state = homeState,
+            onEvent = homeMachine::send,
             onLinkDevice = onLinkDevice,
             modifier = modifier
         )
@@ -248,13 +221,6 @@ private val previewUser = PasskeyUser(
     id = "preview-user",
     name = "user-preview-user",
     displayName = "Agent Please user"
-)
-
-private val previewCounterProjection = CounterProjection(
-    user = previewUser,
-    acknowledgedCounter = 42,
-    version = 42,
-    pendingIncrements = 0
 )
 
 @Preview(showBackground = true)
@@ -281,10 +247,7 @@ private fun AgentPleaseRootScreenSignedInPreview() {
             onAuthEvent = {},
             onLinkDevice = {},
             onSignedOut = {},
-            previewCounterState = CounterMachine.State.Ready(
-                previewCounterProjection
-            ),
-            previewRealtimeState = RealtimeMachine.State.Live
+            previewHomeState = HomeMachine.State.SignedIn(previewUser)
         )
     }
 }
