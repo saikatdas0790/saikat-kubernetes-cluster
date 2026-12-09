@@ -73,6 +73,7 @@ class AccountExtraSettings(TypedDict):
     network_traffic_logs_enabled: bool
     network_traffic_logs_groups: list[str]
     network_traffic_packet_counter_enabled: bool
+    user_email_mapping_enabled: NotRequired[bool]
 
 
 class UserPermissions(TypedDict):
@@ -164,6 +165,7 @@ class PeerLocalFlags(TypedDict):
     rosenpass_permissive: NotRequired[bool]
     server_ssh_allowed: NotRequired[bool]
     remote_jobs_allowed: NotRequired[bool]
+    server_vnc_allowed: NotRequired[bool]
     disable_client_routes: NotRequired[bool]
     disable_server_routes: NotRequired[bool]
     disable_dns: NotRequired[bool]
@@ -177,12 +179,14 @@ class PeerTemporaryAccessRequest(TypedDict):
     name: str
     wg_pub_key: str
     rules: list[str]
+    session_pub_key: NotRequired[str]
 
 
 class PeerTemporaryAccessResponse(TypedDict):
     name: str
     id: str
     rules: list[str]
+    target_pub_key: str
 
 
 class SetupKeyBase(TypedDict):
@@ -887,6 +891,8 @@ class EDRIntuneRequest(TypedDict):
     groups: list[str]
     last_synced_interval: int
     sync_interval: NotRequired[int]
+    stale_grace_minutes: NotRequired[int]
+    stale_grace_new_peers: NotRequired[bool]
     enabled: NotRequired[bool]
 
 
@@ -907,7 +913,10 @@ class EDRFalconRequest(TypedDict):
     cloud_id: str
     groups: list[str]
     zta_score_threshold: int
+    last_synced_interval: int
     sync_interval: NotRequired[int]
+    stale_grace_minutes: NotRequired[int]
+    stale_grace_new_peers: NotRequired[bool]
     enabled: NotRequired[bool]
 
 
@@ -1559,6 +1568,8 @@ class EDRSentinelOneRequest(TypedDict):
     groups: list[str]
     last_synced_interval: int
     sync_interval: NotRequired[int]
+    stale_grace_minutes: NotRequired[int]
+    stale_grace_new_peers: NotRequired[bool]
     enabled: NotRequired[bool]
     match_attributes: SentinelOneMatchAttributes
 
@@ -1569,6 +1580,8 @@ class EDRHuntressRequest(TypedDict):
     groups: list[str]
     last_synced_interval: int
     sync_interval: NotRequired[int]
+    stale_grace_minutes: NotRequired[int]
+    stale_grace_new_peers: NotRequired[bool]
     enabled: NotRequired[bool]
     match_attributes: HuntressMatchAttributes
 
@@ -1579,6 +1592,8 @@ class EDRFleetDMRequest(TypedDict):
     groups: list[str]
     last_synced_interval: int
     sync_interval: NotRequired[int]
+    stale_grace_minutes: NotRequired[int]
+    stale_grace_new_peers: NotRequired[bool]
     enabled: NotRequired[bool]
     match_attributes: FleetDMMatchAttributes
 
@@ -1798,6 +1813,8 @@ class EDRIntuneResponse(TypedDict):
     groups: list[Group]
     last_synced_interval: int
     sync_interval: int
+    stale_grace_minutes: int
+    stale_grace_new_peers: bool
     enabled: bool
 
 
@@ -1813,6 +1830,8 @@ class EDRSentinelOneResponse(TypedDict):
     last_synced_interval: int
     match_attributes: SentinelOneMatchAttributes
     sync_interval: int
+    stale_grace_minutes: int
+    stale_grace_new_peers: bool
     enabled: bool
 
 
@@ -1826,7 +1845,10 @@ class EDRFalconResponse(TypedDict):
     cloud_id: str
     groups: list[Group]
     zta_score_threshold: int
+    last_synced_interval: int
     sync_interval: int
+    stale_grace_minutes: int
+    stale_grace_new_peers: bool
     enabled: bool
 
 
@@ -1840,6 +1862,8 @@ class EDRHuntressResponse(TypedDict):
     groups: list[Group]
     last_synced_interval: int
     sync_interval: int
+    stale_grace_minutes: int
+    stale_grace_new_peers: bool
     enabled: bool
     match_attributes: HuntressMatchAttributes
 
@@ -1855,6 +1879,8 @@ class EDRFleetDMResponse(TypedDict):
     groups: list[Group]
     last_synced_interval: int
     sync_interval: int
+    stale_grace_minutes: int
+    stale_grace_new_peers: bool
     enabled: bool
     match_attributes: FleetDMMatchAttributes
 
