@@ -14,15 +14,23 @@ Read `../AGENTS.md` and `../../AGENTS.md` before changing the app. Read
 Follow the same route/feature-folder convention as the other clients:
 
 - `routes/home/home_machine.rs` owns the local-first home lifecycle, SQLite
-  store, transactional outbox, and pure transitions.
-- `routes/home/home_screen.rs` is the Reactor component. It renders state and
-  sends typed messages; background store operations return completion messages.
+  store, transactional outbox, and pure transitions. It is platform-independent
+  and its tests run on every host.
+- `routes/home/home_screen.rs` is the Reactor component, compiled only for
+  `target_os = "windows"`. It renders state and sends typed messages; background
+  store operations return completion messages.
 - `shared/updates/update_machine.rs` owns the user-initiated update lifecycle,
-  manifest verification, download, and installer handoff.
-- `main.rs` starts the Reactor application. `build.rs` stages the Windows App
-  Runtime for self-contained deployment.
+  manifest verification, download, and installer handoff. Portable tests also
+  run on non-Windows hosts.
+- `main.rs` starts the Reactor application on Windows. `build.rs` stages the
+  Windows App Runtime only on Windows.
 - `*.test.rs` files sit beside the code they test and are included with an
   explicit `#[path]` test module.
+
+Reactor and its runtime-staging dependency are target-specific
+`[target.'cfg(target_os = "windows")'.dependencies]`, so rust-analyzer on macOS
+or Linux analyzes only the portable modules instead of failing on Windows-only
+crate source.
 
 ## Reactor and packaging
 
@@ -55,5 +63,7 @@ From the repository root on Windows:
 - `mise run agent-please-windows-checks`
 
 Use `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, and
-`cargo test` as the validation baseline. A macOS or Linux host cannot validate
-the Reactor/WinUI target; run these tasks on Windows.
+`cargo test` as the validation baseline. These portable checks run on any host.
+The Reactor UI build and runtime staging require Windows; run
+`agent-please-windows-build` or the full checks task on Windows before merging
+UI changes.

@@ -1,8 +1,21 @@
-#![windows_subsystem = "windows"]
+#![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 
-use agent_please_windows::routes::home::home_screen::HomeScreen;
-use windows_reactor::App;
+#[cfg(target_os = "windows")]
+mod platform {
+    use agent_please_windows::routes::home::home_screen::HomeScreen;
+    use windows_reactor::App;
 
+    pub fn run() {
+        App::run_component::<HomeScreen>(()).unwrap();
+    }
+}
+
+#[cfg(target_os = "windows")]
 fn main() {
-    App::run_component::<HomeScreen>(()).unwrap();
+    platform::run();
+}
+
+#[cfg(not(target_os = "windows"))]
+fn main() {
+    eprintln!("Agent Please for Windows must be built on Windows.");
 }

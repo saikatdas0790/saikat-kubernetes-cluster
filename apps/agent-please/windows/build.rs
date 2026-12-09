@@ -1,5 +1,7 @@
+#[cfg(target_os = "windows")]
 fn main() {
-    if cfg!(target_os = "windows") {
-        windows_reactor_setup::as_self_contained();
-    }
+    windows_reactor_setup::as_self_contained();
 }
+
+#[cfg(not(target_os = "windows"))]
+fn main() {}

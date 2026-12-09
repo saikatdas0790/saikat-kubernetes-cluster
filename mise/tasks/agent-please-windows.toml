@@ -11,28 +11,21 @@ cargo build
 '''
 
 [agent-please-windows-test]
-description = "Run Agent Please Windows state machine and persistence tests"
+description = "Run Agent Please Windows portable state machine and persistence tests"
 dir = "apps/agent-please/windows"
-run = '''
-set -euo pipefail
-if [[ "${OS:-}" != "Windows_NT" ]]; then
-  echo "The Windows Reactor app must be tested on Windows."
-  exit 1
-fi
-cargo test
-'''
+run = "cargo test"
 
 [agent-please-windows-checks]
-description = "Check formatting, lints, tests, and build for Agent Please Windows"
+description = "Check Agent Please Windows portable code and build the Reactor UI on Windows"
 dir = "apps/agent-please/windows"
 run = '''
 set -euo pipefail
-if [[ "${OS:-}" != "Windows_NT" ]]; then
-  echo "The Windows Reactor app must be checked on Windows."
-  exit 1
-fi
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 cargo test
-cargo build
+if [[ "${OS:-}" = "Windows_NT" ]]; then
+  cargo build
+else
+  echo "Reactor UI build skipped on this host; run this task on Windows for full validation."
+fi
 '''
