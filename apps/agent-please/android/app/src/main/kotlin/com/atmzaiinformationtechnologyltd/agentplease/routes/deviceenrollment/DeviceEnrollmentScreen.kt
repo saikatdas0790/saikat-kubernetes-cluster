@@ -105,7 +105,8 @@ fun DeviceEnrollmentScreen(
                 DeviceEnrollmentContent(
                     state = state,
                     pairingUrl = pairingUrl,
-                    onEvent = onEvent
+                    onEvent = onEvent,
+                    onBack = onBack
                 )
             }
         }
@@ -116,7 +117,8 @@ fun DeviceEnrollmentScreen(
 private fun DeviceEnrollmentContent(
     state: DeviceEnrollmentMachine.State,
     pairingUrl: String?,
-    onEvent: (DeviceEnrollmentMachine.Event) -> Unit
+    onEvent: (DeviceEnrollmentMachine.Event) -> Unit,
+    onBack: () -> Unit
 ) {
     when (state) {
         DeviceEnrollmentMachine.State.Idle ->
@@ -201,19 +203,19 @@ private fun DeviceEnrollmentContent(
             CompletionContent(
                 title = "Device linked",
                 message = "The new device can now use this account.",
-                onEvent = onEvent
+                onBack = onBack
             )
         DeviceEnrollmentMachine.State.Cancelled ->
             CompletionContent(
                 title = "Pairing cancelled",
                 message = "The pairing code is no longer active.",
-                onEvent = onEvent
+                onBack = onBack
             )
         DeviceEnrollmentMachine.State.Expired ->
             CompletionContent(
                 title = "Pairing code expired",
                 message = "Create a new code to link a device.",
-                onEvent = onEvent
+                onBack = onBack
             )
         is DeviceEnrollmentMachine.State.Failed ->
             Column(
@@ -236,9 +238,7 @@ private fun DeviceEnrollmentContent(
                 )
                 BrandSecondaryButton(
                     text = "Dismiss",
-                    onClick = {
-                        onEvent(DeviceEnrollmentMachine.Event.Dismissed)
-                    }
+                    onClick = onBack
                 )
             }
     }
@@ -248,7 +248,7 @@ private fun DeviceEnrollmentContent(
 private fun CompletionContent(
     title: String,
     message: String,
-    onEvent: (DeviceEnrollmentMachine.Event) -> Unit
+    onBack: () -> Unit
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -265,7 +265,7 @@ private fun CompletionContent(
         )
         BrandPrimaryButton(
             text = "Done",
-            onClick = { onEvent(DeviceEnrollmentMachine.Event.Dismissed) }
+            onClick = onBack
         )
     }
 }

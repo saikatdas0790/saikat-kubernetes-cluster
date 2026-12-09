@@ -9,6 +9,7 @@
   import type { LiveConversationPorts } from '../_components/LiveConversationMachine.js';
   import AuthLayout from '../(auth)/+layout.svelte';
   import HomePage from '../+page.svelte';
+  import AppShell from '#lib/shared-components/organisms/AppShell.svelte';
   import agentPExpressions from '../../../../brand/agent-p/agent-p-expressions.svg';
   import {
     createInitialPasskeyContext,
@@ -118,6 +119,11 @@
 </script>
 
 <h1>Offline fixture previews</h1>
+
+<h2>App shell: navigation</h2>
+<AppShell user={previewUser}>
+  <p>Signed-in navigation preview content.</p>
+</AppShell>
 
 <section class="brand-previews" aria-labelledby="palette-heading">
   <h2 id="palette-heading">Agent Please palette options</h2>

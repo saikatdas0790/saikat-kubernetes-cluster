@@ -49,7 +49,7 @@
 
   $effect(() => {
     if (interactive && $snapshot.matches('authenticated')) {
-      void goto('/');
+      void goto('/', { replaceState: true });
     }
   });
 
@@ -68,8 +68,16 @@
 </svelte:head>
 
 <main class="page-shell">
-  <section
-    class="auth-card"
+  <div class="page-content">
+    <header class="auth-header">
+      <a class="brand-link" href="/">
+        <img class="brand-mark" src={brandMark} alt="" />
+        <span>Agent Please</span>
+      </a>
+      <a class="home-link" href="/">Back to home</a>
+    </header>
+    <section
+      class="auth-card"
     aria-labelledby={headingIdentifier}
     aria-busy={$snapshot.hasTag('busy')}
   >
@@ -302,6 +310,7 @@
       </p>
     {/if}
   </section>
+  </div>
 </main>
 
 {@render children?.()}
@@ -312,6 +321,45 @@
     display: grid;
     place-items: center;
     padding: 2rem 1.25rem;
+  }
+
+  .page-content {
+    width: min(100%, 34rem);
+  }
+
+  .auth-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1rem;
+  }
+
+  .brand-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    color: var(--text-color);
+    font-weight: 800;
+    text-decoration: none;
+  }
+
+  .brand-mark {
+    width: 2rem;
+    height: 2rem;
+    border-radius: 0.6rem;
+  }
+
+  .home-link {
+    color: var(--accent-color);
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .brand-link:focus-visible,
+  .home-link:focus-visible {
+    outline: 3px solid var(--focus-color);
+    outline-offset: 3px;
   }
 
   .auth-card {

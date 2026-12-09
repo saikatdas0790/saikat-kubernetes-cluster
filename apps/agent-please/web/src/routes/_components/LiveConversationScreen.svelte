@@ -195,7 +195,7 @@
   .transcript {
     display: grid;
     gap: 0.625rem;
-    max-height: 18rem;
+    max-height: min(55vh, 32rem);
     margin: 1.25rem 0 0;
     padding: 0;
     overflow-y: auto;

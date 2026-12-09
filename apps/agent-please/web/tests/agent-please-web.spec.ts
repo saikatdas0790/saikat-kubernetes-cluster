@@ -10,6 +10,28 @@ test('the home page offers passkey continuation and device linking', async ({
   await expect(page.getByRole('link', { name: 'Link this device' })).toBeVisible();
 });
 
+test('home navigation uses real URLs and browser history', async ({
+  page
+}) => {
+  await page.goto('/');
+
+  await page.getByRole('link', { name: 'Continue with passkey' }).click();
+  await expect(page).toHaveURL(/\/login$/);
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/);
+});
+
+for (const route of ['/live', '/link-device']) {
+  test(`the protected ${route} route sends signed-out visitors to sign in`, async ({
+    page
+  }) => {
+    await page.goto(route);
+
+    await expect(page).toHaveURL(/\/login$/);
+  });
+}
+
 test('the associated-domain file authorizes native passkeys', async ({
   request
 }) => {

@@ -207,7 +207,8 @@ fun LiveConversationScreen(
                     is LiveConversationMachine.State.Failed ->
                         FailedContent(
                             state = state,
-                            onEvent = onEvent
+                            onEvent = onEvent,
+                            onBack = onBack
                         )
                     is LiveConversationMachine.State.Ended ->
                         EndedContent(
@@ -350,7 +351,8 @@ private fun TranscriptList(
 @Composable
 private fun FailedContent(
     state: LiveConversationMachine.State.Failed,
-    onEvent: (LiveConversationMachine.Event) -> Unit
+    onEvent: (LiveConversationMachine.Event) -> Unit,
+    onBack: () -> Unit
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -379,11 +381,7 @@ private fun FailedContent(
         )
         BrandSecondaryButton(
             text = "Close",
-            onClick = {
-                onEvent(
-                    LiveConversationMachine.Event.Dismissed
-                )
-            }
+            onClick = onBack
         )
     }
 }

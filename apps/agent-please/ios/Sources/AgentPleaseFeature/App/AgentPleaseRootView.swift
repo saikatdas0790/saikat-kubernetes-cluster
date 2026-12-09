@@ -3,6 +3,7 @@ import SwiftUI
 public struct AgentPleaseRootView: View {
     @State private var authMachine: AuthMachine
     @State private var homeMachine: HomeMachine?
+    @State private var navigationMachine: AppNavigationMachine
 
     public init(
         authMachine: AuthMachine = AuthMachine(),
@@ -16,14 +17,66 @@ public struct AgentPleaseRootView: View {
         } else {
             _homeMachine = State(initialValue: nil)
         }
+        let initialNavigationState: AppNavigationMachine.State
+        if case .authenticated = authMachine.state {
+            initialNavigationState = .active(path: [])
+        } else {
+            initialNavigationState = .inactive
+        }
+        _navigationMachine = State(
+            initialValue: AppNavigationMachine(state: initialNavigationState)
+        )
     }
 
     public var body: some View {
         Group {
             if case .authenticated = authMachine.state {
                 if let homeMachine {
-                    HomeScreen(machine: homeMachine) {
-                        authMachine.send(.sessionCleared)
+                    NavigationStack(path: Binding(
+                        get: { navigationMachine.path },
+                        set: { navigationMachine.send(.pathChanged($0)) }
+                    )) {
+                        HomeScreen(
+                            machine: homeMachine,
+                            onStartLiveConversation: { userID in
+                                navigationMachine.send(
+                                    .liveConversationRequested(userID: userID)
+                                )
+                            },
+                            onLinkDevice: { userID in
+                                navigationMachine.send(
+                                    .deviceEnrollmentRequested(userID: userID)
+                                )
+                            },
+                            onSignedOut: {
+                                authMachine.send(.sessionCleared)
+                            }
+                        )
+                        .navigationDestination(
+                            for: AppNavigationMachine.Destination.self
+                        ) { destination in
+                            switch destination {
+                            case let .liveConversation(userID):
+                                LiveConversationScreen(
+                                    machine: LiveConversationMachine(
+                                        userID: userID
+                                    ),
+                                    startOnAppear: true,
+                                    onDismiss: {
+                                        navigationMachine.send(.backRequested)
+                                    }
+                                )
+                            case let .deviceEnrollment(userID):
+                                DeviceEnrollmentScreen(
+                                    machine: DeviceEnrollmentMachine(
+                                        userID: userID
+                                    ),
+                                    onDismiss: {
+                                        navigationMachine.send(.backRequested)
+                                    }
+                                )
+                            }
+                        }
                     }
                 } else {
                     ProgressView()
@@ -37,8 +90,10 @@ public struct AgentPleaseRootView: View {
                 if homeMachine == nil {
                     homeMachine = HomeMachine(user: user)
                 }
+                navigationMachine.send(.sessionStarted)
             } else {
                 homeMachine = nil
+                navigationMachine.send(.sessionEnded)
             }
         }
     }

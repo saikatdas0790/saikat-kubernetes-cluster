@@ -3,37 +3,38 @@ import SwiftUI
 public struct LiveConversationScreen: View {
     private let machine: LiveConversationMachine
     private let startOnAppear: Bool
+    private let onDismiss: @MainActor () -> Void
 
     @State private var draft = ""
 
     public init(
         machine: LiveConversationMachine,
-        startOnAppear: Bool = false
+        startOnAppear: Bool = false,
+        onDismiss: @escaping @MainActor () -> Void = {}
     ) {
         self.machine = machine
         self.startOnAppear = startOnAppear
+        self.onDismiss = onDismiss
     }
 
     public var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: 20) {
-                    AgentPHero(
-                        headline: "Live conversation",
-                        imageSize: 96
-                    )
+        ScrollView {
+            VStack(spacing: 20) {
+                AgentPHero(
+                    headline: "Live conversation",
+                    imageSize: 96
+                )
 
-                    statusSection
-                    transcriptSection
-                    controls
-                }
-                .frame(maxWidth: 560)
-                .padding(20)
-                .frame(maxWidth: .infinity)
+                statusSection
+                transcriptSection
+                controls
             }
-            .background { BrandTheme.pageBackground.ignoresSafeArea() }
-            .navigationTitle("Live conversation")
+            .frame(maxWidth: 560)
+            .padding(20)
+            .frame(maxWidth: .infinity)
         }
+        .background { BrandTheme.pageBackground.ignoresSafeArea() }
+        .navigationTitle("Live conversation")
         .task {
             if startOnAppear, machine.state == .idle {
                 machine.send(.startRequested)
@@ -163,6 +164,7 @@ public struct LiveConversationScreen: View {
 
                 Button("Done") {
                     machine.send(.dismissed)
+                    onDismiss()
                 }
                 .buttonStyle(BrandSecondaryButton())
 
@@ -173,7 +175,7 @@ public struct LiveConversationScreen: View {
                 .buttonStyle(BrandPrimaryButton())
 
                 Button("Done") {
-                    machine.send(.dismissed)
+                    onDismiss()
                 }
                 .buttonStyle(BrandSecondaryButton())
             }

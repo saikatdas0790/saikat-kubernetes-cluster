@@ -105,6 +105,11 @@ machine states and offline fixtures. Camera/permission lifecycle belongs to
 `QrCodeScannerMachine`; the Compose component only supplies the native preview
 surface and permission launcher.
 
+`AgentPleaseRootRoute` owns the Navigation Compose back stack. Route-level
+Done/Close actions must call the route's `onBack` (which pops the stack), not only
+send a machine event that resets the screen in place. System back and top-bar
+back must reach the same destination.
+
 ## Build and test
 
 Java 25 is declared in the root `mise.toml`. The Android SDK is discovered from

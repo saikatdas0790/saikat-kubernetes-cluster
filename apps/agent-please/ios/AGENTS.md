@@ -6,7 +6,7 @@ The iOS app is a thin shell around the local `AgentPleaseFeature` Swift package.
 
 Mirror the web app's route hierarchy and shared-component tiers:
 
-- `App/` — the root view and app composition.
+- `App/` — the root view, app composition, and `AppNavigationMachine`, which owns the signed-in `NavigationStack` path.
 - `Routes/Auth/` — the auth route, its machine, passkey actors, and QR scanner.
 - `Routes/Home/` — the signed-in home route, its sign-out machine, and screen.
 - `Routes/DeviceEnrollment/` — the device-linking route, its machine, and QR rendering.
@@ -31,7 +31,7 @@ Model every lifecycle as an explicit state machine, following the quiz app's `Qu
 
 ## UI and previews
 
-Use native SwiftUI `NavigationStack` destinations for pushed routes. Derive presentation from the owning machine and send a back event when SwiftUI pops the destination; do not keep a parallel navigation flag.
+Use the signed-in `NavigationStack` in `AgentPleaseRootView` for pushed routes; child screens must not add their own `NavigationStack`. `AppNavigationMachine` owns the path: home sends destination events, SwiftUI path changes send `.pathChanged`, and screen Done/Dismiss actions send `.backRequested`. Derive presentation from the owning machine and send a back event when SwiftUI pops the destination; do not keep a parallel navigation flag.
 
 Use the brand tokens and Agent P artwork from `apps/agent-please/brand/`. The Swift package carries generated PNG exports in `Sources/AgentPleaseFeature/Resources/Assets.xcassets`; keep the editable SVG source in `brand/`.
 

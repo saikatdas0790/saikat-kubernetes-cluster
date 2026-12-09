@@ -1,0 +1,79 @@
+import Foundation
+import Observation
+
+@MainActor
+@Observable
+public final class AppNavigationMachine {
+    public nonisolated enum Destination: Hashable, Sendable {
+        case liveConversation(userID: String)
+        case deviceEnrollment(userID: String)
+    }
+
+    public nonisolated enum State: Equatable, Sendable {
+        case inactive
+        case active(path: [Destination])
+    }
+
+    public nonisolated enum Event: Sendable {
+        case sessionStarted
+        case sessionEnded
+        case liveConversationRequested(userID: String)
+        case deviceEnrollmentRequested(userID: String)
+        case backRequested
+        case pathChanged([Destination])
+    }
+
+    public nonisolated struct Transition: Equatable, Sendable {
+        public let state: State
+
+        public init(state: State) {
+            self.state = state
+        }
+    }
+
+    public private(set) var state: State
+
+    public init(state: State = .inactive) {
+        self.state = state
+    }
+
+    public var path: [Destination] {
+        if case let .active(path) = state {
+            return path
+        }
+        return []
+    }
+
+    public func send(_ event: Event) {
+        state = Self.transition(from: state, on: event).state
+    }
+
+    public static func transition(from state: State, on event: Event) -> Transition {
+        switch (state, event) {
+        case (.inactive, .sessionStarted),
+             (.active, .sessionStarted):
+            Transition(state: .active(path: []))
+        case (.active, .sessionEnded),
+             (.inactive, .sessionEnded):
+            Transition(state: .inactive)
+        case let (.active(path), .liveConversationRequested(userID)):
+            Transition(
+                state: .active(
+                    path: path + [.liveConversation(userID: userID)]
+                )
+            )
+        case let (.active(path), .deviceEnrollmentRequested(userID)):
+            Transition(
+                state: .active(
+                    path: path + [.deviceEnrollment(userID: userID)]
+                )
+            )
+        case let (.active(path), .backRequested):
+            Transition(state: .active(path: Array(path.dropLast())))
+        case let (.active, .pathChanged(path)):
+            Transition(state: .active(path: path))
+        default:
+            Transition(state: state)
+        }
+    }
+}

@@ -2,34 +2,38 @@ import SwiftUI
 
 public struct HomeScreen: View {
     private let machine: HomeMachine
+    private let onStartLiveConversation: @MainActor (String) -> Void
+    private let onLinkDevice: @MainActor (String) -> Void
     private let onSignedOut: @MainActor () -> Void
 
     public init(
         machine: HomeMachine,
+        onStartLiveConversation: @escaping @MainActor (String) -> Void = { _ in },
+        onLinkDevice: @escaping @MainActor (String) -> Void = { _ in },
         onSignedOut: @escaping @MainActor () -> Void = {}
     ) {
         self.machine = machine
+        self.onStartLiveConversation = onStartLiveConversation
+        self.onLinkDevice = onLinkDevice
         self.onSignedOut = onSignedOut
     }
 
     public var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: 18) {
-                    AgentPHero(
-                        headline: "Agent Please",
-                        imageSize: 120
-                    )
+        ScrollView {
+            VStack(spacing: 18) {
+                AgentPHero(
+                    headline: "Agent Please",
+                    imageSize: 120
+                )
 
-                    stateContent
-                }
-                .frame(maxWidth: 480)
-                .padding(20)
-                .frame(maxWidth: .infinity)
+                stateContent
             }
-            .background { BrandTheme.pageBackground.ignoresSafeArea() }
-            .navigationTitle("Agent Please")
+            .frame(maxWidth: 480)
+            .padding(20)
+            .frame(maxWidth: .infinity)
         }
+        .background { BrandTheme.pageBackground.ignoresSafeArea() }
+        .navigationTitle("Agent Please")
         .onChange(of: machine.state) { _, state in
             if state == .signedOut {
                 onSignedOut()
@@ -71,17 +75,15 @@ public struct HomeScreen: View {
             Text("Signed in with your passkey.")
                 .foregroundStyle(BrandTheme.secondaryText)
 
-            NavigationLink {
-                LiveConversationRoute(userID: user.id)
+            Button {
+                onStartLiveConversation(user.id)
             } label: {
                 Text("Start live conversation")
             }
             .buttonStyle(BrandPrimaryButton())
 
-            NavigationLink {
-                DeviceEnrollmentScreen(
-                    machine: DeviceEnrollmentMachine(userID: user.id)
-                )
+            Button {
+                onLinkDevice(user.id)
             } label: {
                 Text("Link a device")
             }
@@ -92,23 +94,6 @@ public struct HomeScreen: View {
             }
             .buttonStyle(BrandSecondaryButton())
         }
-    }
-}
-
-private struct LiveConversationRoute: View {
-    @State private var machine: LiveConversationMachine
-
-    init(userID: String) {
-        _machine = State(
-            initialValue: LiveConversationMachine(userID: userID)
-        )
-    }
-
-    var body: some View {
-        LiveConversationScreen(
-            machine: machine,
-            startOnAppear: true
-        )
     }
 }
 

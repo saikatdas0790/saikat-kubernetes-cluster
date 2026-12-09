@@ -2,9 +2,14 @@ import SwiftUI
 
 public struct DeviceEnrollmentScreen: View {
     private let machine: DeviceEnrollmentMachine
+    private let onDismiss: @MainActor () -> Void
 
-    public init(machine: DeviceEnrollmentMachine) {
+    public init(
+        machine: DeviceEnrollmentMachine,
+        onDismiss: @escaping @MainActor () -> Void = {}
+    ) {
         self.machine = machine
+        self.onDismiss = onDismiss
     }
 
     public var body: some View {
@@ -93,6 +98,7 @@ public struct DeviceEnrollmentScreen: View {
                 .buttonStyle(BrandPrimaryButton())
                 Button("Dismiss") {
                     machine.send(.dismissed)
+                    onDismiss()
                 }
                 .buttonStyle(BrandSecondaryButton())
             }
@@ -109,6 +115,7 @@ public struct DeviceEnrollmentScreen: View {
                 .foregroundStyle(BrandTheme.secondaryText)
             Button("Done") {
                 machine.send(.dismissed)
+                onDismiss()
             }
             .buttonStyle(BrandPrimaryButton())
         }

@@ -391,3 +391,62 @@ struct DeviceEnrollmentMachineTests {
         #expect(transition.effect == .cancel(pairingID: "pairing-id"))
     }
 }
+@MainActor
+struct AppNavigationMachineTests {
+    @Test func signedOutStartsInactive() {
+        let machine = AppNavigationMachine()
+
+        #expect(machine.state == .inactive)
+        #expect(machine.path.isEmpty)
+    }
+
+    @Test func sessionStartsAtHomeAndPushesDestinations() {
+        let machine = AppNavigationMachine()
+
+        machine.send(.sessionStarted)
+        #expect(machine.state == .active(path: []))
+
+        machine.send(.liveConversationRequested(userID: "user-1"))
+        #expect(machine.path == [.liveConversation(userID: "user-1")])
+
+        machine.send(.deviceEnrollmentRequested(userID: "user-1"))
+        #expect(
+            machine.path == [
+                .liveConversation(userID: "user-1"),
+                .deviceEnrollment(userID: "user-1")
+            ]
+        )
+    }
+
+    @Test func backActionsPopTheNativeNavigationPath() {
+        let machine = AppNavigationMachine(
+            state: .active(path: [.liveConversation(userID: "user-1")])
+        )
+
+        machine.send(.backRequested)
+        #expect(machine.path.isEmpty)
+
+        machine.send(
+            .pathChanged([.deviceEnrollment(userID: "user-1")])
+        )
+        #expect(
+            machine.path == [.deviceEnrollment(userID: "user-1")]
+        )
+    }
+
+    @Test func sessionEndResetsNavigation() {
+        let machine = AppNavigationMachine(
+            state: .active(
+                path: [
+                    .liveConversation(userID: "user-1"),
+                    .deviceEnrollment(userID: "user-1")
+                ]
+            )
+        )
+
+        machine.send(.sessionEnded)
+
+        #expect(machine.state == .inactive)
+        #expect(machine.path.isEmpty)
+    }
+}
