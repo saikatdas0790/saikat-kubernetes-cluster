@@ -5,7 +5,6 @@ const applicationUrl = 'http://127.0.0.1:4180';
 
 export default defineConfig({
   testDir: './tests',
-  testIgnore: ['fullstack/**'],
   reporter: 'list',
   use: {
     baseURL: existingServerUrl ?? applicationUrl,

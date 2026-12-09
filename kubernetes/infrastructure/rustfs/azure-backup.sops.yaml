@@ -1,0 +1,24 @@
+apiVersion: v1
+kind: Secret
+metadata:
+    name: rustfs-azure-backup
+    namespace: rustfs
+type: Opaque
+stringData:
+    rustfs-reader-secret-key: ENC[AES256_GCM,data:fyXBBssYoS25NU9rm8ITPKGJOZYtPdcmtCCEwNiWo06fVNZCptTqkUESOlCuelTL,iv:077C6XUJoQ/IBritnUjxHYWGsn6KFzgvx53B/q1J1Mw=,tag:NkAQkKY+3I6UGkIsn0rXDw==,type:str]
+    azure-container-sas-url: ENC[AES256_GCM,data:j7gdqrrsDjPi8i1ZBM5O6qsu1C4u3n7H5uk9yfytXNQtND05WkCeNpPkL/1zi0YVc3Uz03A9RKotCl8VRyOHIj9xWmsE5PpPsh9Z6tcTnf7NMPzpsMBjGOo3QqYtlCagEc9g2qIhv17vsG/J8aJeNt4SV8hGMBgxCwheHemsZ649btXtfAGaC1c0MooOfcH7KQFvVPiTL8YV9YqJjNS1+A2sCtJ6BbyP,iv:lu+vXHZKDoFFi+5pjySZCC36EGVYPpAO8XXfEjxZmGk=,tag:qnPv/50FWdl8uGDWQ48SVg==,type:str]
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBtNllXS3JmTzd4Y2kvMzBG
+            ekN1N1NJc3A2bUJoRDBLdXFTeG1PTUdNbEc4CnpQUGVWRzNYaDlWQ0ZVaTRFcXRw
+            UklwTWt0MzMwb2wxak1jeHdLWGI1UHcKLS0tIGR3QWtpOTdBOUtrU3VhWUVrRHds
+            YkVpaUs0NWlYMnlBbyttaUIrb1l1WE0KHdm95UH59TioVHXdf7b686JlsISwNvXc
+            gY5SOP7pisJCEh0gK4q2eaTL5qDmHwAq96dgEWkrfzr1sMgUTUd5dQ==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1pdqae3ffmt9rxtmn2758pxjqaaxnytg6mzx3wpepuhs7de2ttfkqk3z7hl
+    encrypted_regex: ^(data|stringData)$
+    lastmodified: "2026-12-06T19:54:20Z"
+    mac: ENC[AES256_GCM,data:xdooBpeJAXkv3sBBcvtN8kYj8jNP/gBfLh3/CHPhGnce5CFdDeVh56YCFNznqeKiCJMAqnAr4OP78WrW5BeRE4qlB3z1hMxbV+LcVDqGY6aXgB+iBqmT+8kdU+Ud/Vk2AxVBIN7WjyfkfJLCrFtEKPvqL9i+sPzXVIlet8pOenc=,iv:qwsmCst5v3ZokpbTnVhEN+shNCuUtppfg4gqtf7iv9Y=,tag:Ekau5J2msYZsFqNU+/G2GA==,type:str]
+    version: 3.13.3

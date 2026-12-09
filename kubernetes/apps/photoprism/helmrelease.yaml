@@ -22,6 +22,8 @@ spec:
     persistence:
       originals:
         enabled: false
+      storage:
+        size: 50Gi
       storageClassName: longhorn
     oidc:
       PHOTOPRISM_DISABLE_OIDC: false
@@ -132,8 +134,10 @@ spec:
                             # ! The mountpoint must remain inaccessible to PhotoPrism if FUSE goes away.
                             mkdir -p -m 000 /mnt/originals/library
                             rclone lsf disk: --config /dev/null --max-depth 1 > /dev/null
+                            # ! RustFS SSE-S3 ETags are not MD5s of the rclone ciphertext.
                             exec rclone mount disk: /mnt/originals/library \
                               --config /dev/null --allow-other --uid 1000 --gid 1000 --umask 007 \
+                              --ignore-checksum \
                               --dir-cache-time 30s --poll-interval 0 \
                               --cache-dir /cache --vfs-cache-mode full --vfs-cache-max-size 5Gi \
                               --vfs-cache-min-free-space 2Gi

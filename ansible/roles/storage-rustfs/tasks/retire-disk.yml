@@ -1,0 +1,77 @@
+---
+- name: Require one explicit Azure host and an unused RustFS pool mount
+  ansible.builtin.assert:
+    that:
+      - target_host is defined and ansible_play_hosts_all == [target_host]
+      - provider | default('') == 'azure'
+      - rustfs_retired_mount_path is match('^/var/lib/rustfs/pool[1-9][0-9]*/disk-[0-9]+$')
+      - rustfs_retired_device is match('^/dev/disk/azure/data/by-lun/[0-9]+$')
+      - rustfs_retired_mount_path not in (rustfs_data_disks | map(attribute='mount_path') | list)
+      - rustfs_retired_device not in (rustfs_data_disks | map(attribute='device') | list)
+
+- name: Inspect the retired disk and every mount using it
+  ansible.builtin.command:
+    argv: [lsblk, --json, --tree, --output, "NAME,TYPE,FSTYPE,UUID,MOUNTPOINTS", "{{ rustfs_retired_device }}"]
+  register: rustfs_retired_disk_inspection
+  changed_when: false
+  check_mode: false
+
+- name: Inspect the retired mount's boot entry
+  ansible.builtin.command:
+    argv: [findmnt, --fstab, --noheadings, --output, SOURCE, --mountpoint, "{{ rustfs_retired_mount_path }}"]
+  register: rustfs_retired_boot_mount
+  changed_when: false
+  failed_when: rustfs_retired_boot_mount.rc not in [0, 1]
+  check_mode: false
+
+- name: Require the expected XFS disk with no other mounts
+  ansible.builtin.assert:
+    that:
+      - rustfs_retired_disk.type == 'disk'
+      - rustfs_retired_disk.fstype == 'xfs'
+      - rustfs_retired_disk.uuid | default('', true) | length > 0
+      - rustfs_retired_disk.children | default([]) | length == 0
+      - rustfs_retired_disk.mountpoints | reject('equalto', none) | difference([rustfs_retired_mount_path]) | length == 0
+      - rustfs_retired_boot_mount.stdout_lines in [[], ['UUID=' ~ rustfs_retired_disk.uuid]]
+  vars:
+    rustfs_retired_disk: "{{ (rustfs_retired_disk_inspection.stdout | from_json).blockdevices[0] }}"
+
+- name: Verify nothing else is mounted at the retired path
+  ansible.builtin.command:
+    argv: [findmnt, --noheadings, --output, UUID, --mountpoint, "{{ rustfs_retired_mount_path }}"]
+  register: rustfs_retired_live_mount
+  changed_when: false
+  failed_when: >-
+    rustfs_retired_live_mount.rc not in [0, 1] or
+    (rustfs_retired_live_mount.rc == 0 and rustfs_retired_live_mount.stdout | trim !=
+    (rustfs_retired_disk_inspection.stdout | from_json).blockdevices[0].uuid)
+  check_mode: false
+
+- name: Unmount the retired filesystem
+  ansible.posix.mount:
+    path: "{{ rustfs_retired_mount_path }}"
+    state: unmounted
+
+- name: Remove its boot mount entry without deleting the mount directory
+  ansible.posix.mount:
+    path: "{{ rustfs_retired_mount_path }}"
+    state: absent_from_fstab
+
+- name: Verify the retired disk has no remaining mounts
+  ansible.builtin.command:
+    argv: [lsblk, --json, --output, MOUNTPOINTS, "{{ rustfs_retired_device }}"]
+  register: rustfs_retired_mount_verification
+  changed_when: false
+  failed_when: >-
+    rustfs_retired_mount_verification.rc != 0 or
+    (rustfs_retired_mount_verification.stdout | from_json).blockdevices[0].mountpoints
+    | reject('equalto', none) | list | length != 0
+  when: not ansible_check_mode
+
+- name: Verify the retired mount is absent from the boot configuration
+  ansible.builtin.command:
+    argv: [findmnt, --fstab, --noheadings, --output, SOURCE, --mountpoint, "{{ rustfs_retired_mount_path }}"]
+  register: rustfs_retired_boot_verification
+  changed_when: false
+  failed_when: rustfs_retired_boot_verification.rc != 1 or rustfs_retired_boot_verification.stderr | length > 0
+  when: not ansible_check_mode

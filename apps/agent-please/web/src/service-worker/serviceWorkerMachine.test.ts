@@ -18,7 +18,7 @@ function createPorts(overrides: Partial<ServiceWorkerPorts> = {}) {
     claimClients: vi.fn(async () => {}),
     matchAsset: vi.fn(async () => undefined),
     fetch: vi.fn(async () => new Response('network')),
-    matchOffline: vi.fn(async () => new Response('offline')),
+    offlineResponse: vi.fn(async () => new Response('offline')),
     ...overrides
   } satisfies ServiceWorkerPorts;
 }
@@ -133,7 +133,7 @@ describe('service worker machine', () => {
       fetch: async () => {
         throw new Error('offline');
       },
-      matchOffline: async () => new Response('offline page')
+      offlineResponse: vi.fn(async () => new Response('offline page'))
     });
     const offline = await run(
       {
@@ -146,6 +146,7 @@ describe('service worker machine', () => {
     if (offline.type === 'response') {
       expect(await offline.response?.text()).toBe('offline page');
     }
+    expect(offlinePorts.offlineResponse).toHaveBeenCalledWith('/');
   });
 
   test('ignores non-asset non-navigation requests', async () => {
@@ -154,7 +155,7 @@ describe('service worker machine', () => {
     const output = await run(
       {
         type: 'fetch',
-        request: new Request('https://app.test/realtime/ticket')
+        request: new Request('https://app.test/user/anonymous/transition')
       },
       ports
     );

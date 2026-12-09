@@ -1,0 +1,16 @@
+---
+agent_please_live_credentials_directory: /tmp/agent-please-live-credentials
+agent_please_live_gcp_project_id: saikat-1-510608
+agent_please_live_gcp_service_account_id: agent-please-live
+agent_please_live_gcp_service_account_email: "{{ agent_please_live_gcp_service_account_id }}@{{ agent_please_live_gcp_project_id }}.iam.gserviceaccount.com"
+agent_please_live_aws_account_id: "966499104994"
+agent_please_live_aws_region: us-east-1
+agent_please_live_aws_model_id: amazon.nova-2-5-sonic
+agent_please_live_aws_role_name: agent-please-live-bedrock
+agent_please_live_aws_role_arn: "arn:aws:iam::{{ agent_please_live_aws_account_id }}:role/{{ agent_please_live_aws_role_name }}"
+agent_please_live_aws_user_name: agent-please-live-caller
+agent_please_live_aws_user_arn: "arn:aws:iam::{{ agent_please_live_aws_account_id }}:user/{{ agent_please_live_aws_user_name }}"
+agent_please_live_azure_resource_group: saikat-resource-group
+agent_please_live_azure_resource_name: saikat-0646-resource
+agent_please_live_azure_endpoint: https://saikat-0646-resource.cognitiveservices.azure.com
+agent_please_live_azure_deployment: gpt-live-1

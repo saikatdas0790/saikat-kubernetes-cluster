@@ -62,3 +62,86 @@ Bucket defaults do not encrypt historical objects. Migrate each workload separat
 4. Switch each consumer declaratively, verify production writes and reads, and
    retain the original bucket for rollback. Retire plaintext copies, historical
    versions, and any old snapshots only after separate retention approval.
+
+## Independent Azure Blob copies
+
+The [backup CronJob](azure-backup-cronjob.yaml) uses `rclone copy` daily at
+20:15 UTC, without overlapping runs. It reads the in-cluster S3 service and
+copies current objects to `rustfs-backups/<source-bucket>/<object-key>`, with
+Loki last. A bucket failure is reported without skipping the other buckets.
+Source deletions are not mirrored. Empty buckets, source version history,
+delete markers, and RustFS IAM/configuration are not captured by this copy.
+RustFS SSE-S3 ETags are not plaintext MD5s. Do not forward them as Azure MD5s
+or use them for rclone's post-copy check; verify bytes by downloading instead.
+
+Follow the active Job's per-object logs and periodic transfer stats:
+
+```sh
+mise exec kubectl -- kubectl -n rustfs get cronjob rustfs-azure-backup -w
+mise exec kubectl -- kubectl -n rustfs logs -f job/<active-job-name>
+```
+
+To find the active Job name, use `kubectl get cronjob rustfs-azure-backup -n
+rustfs -o jsonpath='{.status.active[*].name}'`. A run that is still active at
+the next schedule prevents a new run from starting at that time.
+
+The [Azure destination playbook](../../../ansible/playbooks/operations/storage/configure-rustfs-azure-backup.yml)
+allows only the Central India VM subnet over a
+[regional Storage service endpoint](https://learn.microsoft.com/en-us/azure/storage/common/storage-network-security)
+and enables Blob versioning and soft delete. Keep the CronJob on that subnet.
+Use a container-scoped HTTPS SAS with `rcwl` permissions (no deletes); rotate
+it in the SOPS Secret before its expiry on 2027-12-01. Preserve the reader key
+when rotating only the SAS.
+
+A completed copy is not a recovery test. Before pool repair, quiesce writers
+for a final pass, validate the non-Loki inventory and bytes with
+[`rclone check --one-way --download`](https://rclone.org/commands/rclone_check/),
+and test restores into isolated storage. Recover from a trusted runner on the
+allowed subnet even if RustFS or Kubernetes is offline.
+
+## Pool expansion and retirement
+
+The chart's `pools.list` is append-only: removing pool 0 would reindex pool 1 and
+rename its StatefulSet/PVCs. Keep each additional pool in its own HelmRelease
+so its StatefulSet and PVC names remain stable even when runtime pool IDs change.
+All releases share credentials and the SSE master key. Set `nameOverride` to the pool's own name
+so the chart's required pod anti-affinity is scoped to that pool; leaving it at
+`rustfs` blocks the new pool from nodes that already run the old pool. Do not
+disable anti-affinity: the PV node affinities already pin each pod, and the
+scoped rule keeps a pool's own replicas on distinct nodes.
+
+Pool 2 is five 3000 GiB PremiumV2_LRS disks, one per Azure VM, mounted at
+`/var/lib/rustfs/pool2/disk-0` and provisioned at 6000 IOPS / 750 MB/s. Nodes
+1-3 use LUN 2 and nodes 4-5 use LUN 1. Every release sets
+`RUSTFS_STORAGE_CLASS_STANDARD=EC:1`: 4-5-drive pools otherwise default to EC:2.
+This is a single-node-failure budget per pool and does not protect against a
+second failure during rebuild. The setting affects new writes only; existing
+objects retain their original parity until they are rewritten.
+
+All pools must carry the same `RUSTFS_VOLUMES`. When adding a pool, first
+declare its PVs and suspended HelmRelease with the complete topology, then roll
+the existing releases onto that topology, and only then unsuspend the new pool.
+This mirrors the supported expansion order without leaving a separate one-pool
+cluster that would later need a topology change.
+
+Before retiring a pool, run its
+[native decommission](https://docs.rustfs.com/en/operations/scaling/storage-pool-decommission)
+until it reports `complete: true` with zero failed objects and bytes. Only then
+remove the retired pool from every remaining release's launch arguments. Verify
+write readiness on every survivor before pruning the retired release and its
+volumes. Unmount the retired filesystems before detaching their drives.
+
+A retiring pool rejects new writes with `SlowDown`; S3 clients must retry onto a
+remaining pool. Start only after all pools, workloads, and workerd are healthy,
+with no rollout in progress. Workerd's 4-second lease-renewal budget can expire
+when data movement makes retries slow, causing its pods to leave the cluster.
+The default scanner speed is `default`; `slow` reduces metadata pressure but
+did not eliminate workerd lease failures. Decommission defaults to 4 bucket and
+8 entry workers; this migration uses 8 bucket and 4 entry workers. On the same
+workload, 64 workers logged 144 entry deferrals in 8 minutes and averaged
+1.34 MiB/s over 90 seconds; 4 workers logged 11 deferrals and averaged
+15.43 MiB/s. Re-test after changing concurrency or the storage layout.
+Watch workerd restarts and RustFS latency throughout, and avoid rolling either
+RustFS release until the operation finishes. Canceling preserves completed moves
+but requires `rc admin decommission clear` before a retry can write to the source
+again.

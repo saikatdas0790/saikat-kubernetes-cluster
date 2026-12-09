@@ -8,8 +8,9 @@ Mirror the web app's route hierarchy and shared-component tiers:
 
 - `App/` — the root view and app composition.
 - `Routes/Auth/` — the auth route, its machine, passkey actors, and QR scanner.
-- `Routes/Counter/` — the counter route and its machine.
-- `Routes/Counter/DeviceEnrollment/` — the nested device-linking route, its machine, and QR rendering.
+- `Routes/Home/` — the signed-in home route, its sign-out machine, and screen.
+- `Routes/DeviceEnrollment/` — the device-linking route, its machine, and QR rendering.
+- `Routes/Live/` — `LiveConversationMachine.swift` (state, actor factories, nested audio/WebRTC resource state machines, and platform resource bridges) and `LiveConversationScreen.swift`. Transport and audio resources are held in machine context; there are no manager actors or helper files.
 - `Shared/Theme/` and `Shared/Transport/` — brand tokens and the generated-client transport.
 - `SharedComponents/Atoms/`, `SharedComponents/Molecules/`, `SharedComponents/Organisms/` — reusable UI, promoted only after a second consumer exists. Route-specific UI stays in its route folder.
 
@@ -21,7 +22,9 @@ Model every lifecycle as an explicit state machine, following the quiz app's `Qu
 - `send(_:)` is the only entry point. It calls a pure static `transition(from:on:)`, stores the returned state, and runs the returned effect.
 - State-specific payloads live in the state cases. Do not add boolean flags for mutually exclusive modes; add a state case instead.
 - Nest payload types inside the machine that owns them, as `QuizListMachine.QuizMachine.Quiz` does. Do not create a shared `Models` grab-bag.
-- Define effect implementations as an `Actors` struct of async closures on the machine, mirroring XState's `setup({ actors })`. Live actor factories sit beside the machine in `Machine+LiveActors.swift`.
+- Define effect implementations as an `Actors` struct of async closures on the machine, mirroring XState's `setup({ actors })`. Live actor factories are colocated in `LiveConversationMachine.swift`; they are stateless effect executors and must not own connection lifecycle state.
+- Do not spread protocol mapping, fallback policy, or formatting across free/static helper functions. `LiveConversationMachine.transition` owns protocol parsing and fallback decisions; use nested or parallel machines for independent transport/audio lifecycles, and leave resource classes as I/O actors only.
+- Treat a cluster of mutable resource fields as a state-machine smell. `AudioEngineResource` has parallel engine/capture/playback/interruption states; `WebRTCDelegate` has explicit offer/connection/data-channel states. Both use pure transitions and effect executors. Resource classes may hold platform handles, but they must not be parallel state holders with `isConfigured`, continuation, and task flags kept in sync by methods.
 - Keep HTTP serialization in the generic `TransitionTransport`. Actor implementations validate the response and decide the next event; the transport must not decide which response an operation expects.
 - Views are thin adapters: they render `machine.state` and call `machine.send(_:)`. Camera/UIKit lifecycle code belongs in a scanner machine, not in view-controller flags.
 - Follow [Apple's AVCam isolation pattern](https://developer.apple.com/documentation/avfoundation/avcam-building-a-camera-app): the scanner machine decides when to start or stop, and its invoked actor only performs capture-session configuration and I/O off the main thread. Do not infer lifecycle state from session properties. Attach the preview layer and publish UI state on the main actor.
@@ -40,15 +43,11 @@ Every screen file includes `#Preview` coverage for its meaningful states. Previe
 
 Passkeys use AuthenticationServices with relying party `agentp.lease`. The app target carries `webcredentials:agentp.lease` in `agent-please-ios.entitlements`, and the web app serves the matching `/.well-known/apple-app-site-association` document. Keep the app identifier in that document aligned with `PRODUCT_BUNDLE_IDENTIFIER` and `DEVELOPMENT_TEAM`.
 
-The API contract lives at `apps/agent-please/durable-object/openapi.yaml`. The package symlinks it into the target and generates the Swift client with Swift OpenAPI Generator at build time. Do not hand-write parallel API DTOs.
+For UIKit, provide AuthenticationServices with the key window of a foreground-active scene as the [presentation anchor](https://developer.apple.com/documentation/authenticationservices/asauthorizationcontrollerpresentationcontextproviding/presentationanchor(for:)). If none exists, return a presentation error rather than creating an unattached window.
 
-The contract includes `realtime.ticket.requested` for the backend's hibernatable WebSocket endpoint, and `UserTransition`/`UserTransitionResult` expose it. The native client opens the socket for live counter updates; increments and reads still use the transition API.
+The API contract lives at `apps/agent-please/durable-object/openapi.yaml`. The package symlinks it into the target and generates the Swift client with Swift OpenAPI Generator at build time. Do not hand-write parallel API DTOs. `TransitionTransportMachine` builds generated request inputs in its initial transition and maps generated outputs to terminal states carrying the result or error. The effect runner only calls the generated client and feeds its completion back to the machine. Each call has its own request state; no shared transport actor tracks requests in parallel.
 
-## Realtime counter
-
-`Routes/Counter/Realtime/RealtimeMachine.swift` owns the WebSocket lifecycle (`idle`, `connecting`, `live`, `retrying`, `stopped`). It requests a single-use ticket through the `realtime.ticket.requested` transition, opens `wss://api.agentp.lease/user/<uuid>/ws?ticket=...` with `URLSessionWebSocketTask`, and publishes `counter.snapshot`/`counter.updated` values to `CounterMachine`.
-
-`RealtimeConnection.swift` parses socket messages and keeps the URLSession task behind the machine's `Connection` value. `CounterMachine` starts realtime after the initial counter load, applies realtime counters to ready/failed snapshots, and stops the socket on sign-out. The UI shows Live/Connecting/Reconnecting beside the counter.
+`HomeMachine` owns the signed-in home state and sign-out lifecycle. It calls `session.ended` through `TransitionTransport`; the root view clears `AuthMachine` after the home machine reaches `signedOut`.
 
 ## Build and test
 

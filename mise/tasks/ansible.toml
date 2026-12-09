@@ -36,6 +36,17 @@ exec ./.venv/bin/ansible-lint --project-dir . ansible/playbooks/operations/ ansi
 description = "Install the declared Ansible collections without changing infrastructure credentials"
 run = "./.venv/bin/ansible-galaxy collection install -r ansible/requirements.yml -p ansible/collections"
 
+[agent-please-live-credentials]
+description = "Provision Agent Please live-provider cloud credentials"
+depends = ["ansible-collections-install"]
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+export GCP_ACCESS_TOKEN="$(gcloud auth print-access-token)"
+eval "$(aws configure export-credentials --format env)"
+./.venv/bin/ansible-playbook ansible/playbooks/operations/agent-please/provision-live-credentials.yml
+'''
+
 [azure-ansible-setup]
 description = "Install the Azure collection's version-matched SDK requirements in an isolated Python environment"
 depends = ["python-setup", "ansible-collections-install"]

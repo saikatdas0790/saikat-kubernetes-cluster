@@ -58,6 +58,23 @@ struct AuthMachineTests {
         displayName: "Agent Please user"
     )
 
+    #if os(iOS)
+    @Test func passkeyAuthenticationWithoutAnAppWindowFailsBeforePresenting() async {
+        let options = AuthMachine.AuthenticationOptions(
+            challenge: "Y2hhbGxlbmdl",
+            relyingPartyIdentifier: "agentp.lease",
+            allowedCredentialIDs: []
+        )
+
+        await #expect {
+            _ = try await LivePasskeyClient().authenticate(options: options)
+        } throws: { error in
+            guard case PasskeyClientError.presentationUnavailable = error else { return false }
+            return true
+        }
+    }
+    #endif
+
     @Test func continueRequestsLoginOptions() {
         let transition = AuthMachine.transition(
             from: .idle,
@@ -252,74 +269,39 @@ struct AuthMachineTests {
 }
 
 @MainActor
-struct CounterMachineTests {
-    private let snapshot = CounterMachine.Snapshot(
-        user: AuthMachine.User(
-            id: "user-id",
-            name: "user-user-id",
-            displayName: "Agent Please user"
-        ),
-        counter: 42
+struct HomeMachineTests {
+    private let user = AuthMachine.User(
+        id: "user-id",
+        name: "user-user-id",
+        displayName: "Agent Please user"
     )
 
-    @Test func incrementMovesThroughTheBusyState() {
-        let incrementing = CounterMachine.transition(
-            from: .ready(snapshot),
-            on: .incrementRequested
-        )
-        #expect(incrementing.state == .incrementing(snapshot))
-        #expect(incrementing.effect == .incrementCounter)
-
-        let updated = CounterMachine.Snapshot(
-            user: snapshot.user,
-            counter: 43
-        )
-        let ready = CounterMachine.transition(
-            from: incrementing.state,
-            on: .incrementCompleted(updated)
-        )
-        #expect(ready.state == .ready(updated))
-        #expect(ready.effect == nil)
-    }
-
     @Test func signOutEndsAtSignedOut() {
-        let signingOut = CounterMachine.transition(
-            from: .ready(snapshot),
+        let signingOut = HomeMachine.transition(
+            from: .signedIn(user),
             on: .signOutRequested
         )
-        #expect(signingOut.state == .signingOut(snapshot))
+        #expect(signingOut.state == .signingOut(user))
         #expect(signingOut.effect == .endSession)
 
-        let signedOut = CounterMachine.transition(
+        let signedOut = HomeMachine.transition(
             from: signingOut.state,
             on: .signOutCompleted
         )
         #expect(signedOut.state == .signedOut)
-        #expect(signedOut.effect == .stopRealtime)
+        #expect(signedOut.effect == nil)
     }
 
-    @Test func counterLoadedStartsRealtime() {
-        let transition = CounterMachine.transition(
-            from: .loading,
-            on: .counterLoaded(snapshot)
-        )
-
-        #expect(transition.state == .ready(snapshot))
-        #expect(transition.effect == .startRealtime)
-    }
-
-    @Test func realtimeCounterUpdatesTheReadySnapshot() {
-        let transition = CounterMachine.transition(
-            from: .ready(snapshot),
-            on: .realtimeCounterReceived(43)
+    @Test func signOutFailureKeepsTheUserSignedIn() {
+        let transition = HomeMachine.transition(
+            from: .signingOut(user),
+            on: .signOutFailed("The network is unavailable.")
         )
 
         #expect(
-            transition.state == .ready(
-                CounterMachine.Snapshot(
-                    user: snapshot.user,
-                    counter: 43
-                )
+            transition.state == .failed(
+                user,
+                "The network is unavailable."
             )
         )
         #expect(transition.effect == nil)
@@ -384,7 +366,7 @@ struct DeviceEnrollmentMachineTests {
         )
 
         #expect(transition.state == .showing(pairing))
-        #expect(transition.effect == .poll(pairingID: "pairing-id"))
+        #expect(transition.effect == .poll(pairingID: "pairing-id", delay: nil))
     }
 
     @Test func pendingStatusPollsAgainAfterADelay() {
@@ -395,7 +377,7 @@ struct DeviceEnrollmentMachineTests {
 
         #expect(transition.state == .showing(pairing))
         #expect(
-            transition.effect == .pollAfterDelay(pairingID: "pairing-id")
+            transition.effect == .poll(pairingID: "pairing-id", delay: .seconds(2))
         )
     }
 

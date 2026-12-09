@@ -2,17 +2,9 @@ openapi: 3.0.3
 info:
   title: Agent Please API
   version: 1.0.0
-  description: Transition API for Agent Please passkeys, sessions, counters, and device pairing.
+  description: API for Agent Please passkeys, sessions, device pairing, and live conversations.
 servers:
   - url: https://api.agentp.lease
-x-realtime:
-  websocketPath: /user/{userId}/ws
-  ticketTransition: realtime.ticket.requested
-  clientMessages:
-    - counter.read
-  serverMessages:
-    - counter.snapshot
-    - counter.updated
 paths:
   /healthz:
     get:
@@ -92,6 +84,116 @@ components:
     EmptyPayload:
       type: object
       additionalProperties: false
+    LiveProvider:
+      type: string
+      enum: [vertex-gemini, amazon-nova-sonic, azure-gpt-live]
+    LiveSessionRequest:
+      type: object
+      properties:
+        sdpOffer:
+          type: string
+        excludedProviders:
+          type: array
+          items:
+            $ref: "#/components/schemas/LiveProvider"
+    LiveAwsCredentials:
+      type: object
+      required: [accessKeyId, secretAccessKey, sessionToken, expiresAt]
+      properties:
+        accessKeyId:
+          type: string
+        secretAccessKey:
+          type: string
+        sessionToken:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+    LiveRelayWebSocketTransport:
+      type: object
+      required: [type, url]
+      properties:
+        type:
+          type: string
+          enum: [relay.websocket]
+        url:
+          type: string
+    LiveAwsWebSocketTransport:
+      type: object
+      required: [type, region, modelId, credentials]
+      properties:
+        type:
+          type: string
+          enum: [aws.websocket]
+        region:
+          type: string
+        modelId:
+          type: string
+        systemInstructions:
+          type: string
+        credentials:
+          $ref: "#/components/schemas/LiveAwsCredentials"
+    LiveWebRtcTransport:
+      type: object
+      required: [type, sdpAnswer]
+      properties:
+        type:
+          type: string
+          enum: [webrtc]
+        sdpAnswer:
+          type: string
+    LiveTransport:
+      oneOf:
+        - $ref: "#/components/schemas/LiveRelayWebSocketTransport"
+        - $ref: "#/components/schemas/LiveAwsWebSocketTransport"
+        - $ref: "#/components/schemas/LiveWebRtcTransport"
+      discriminator:
+        propertyName: type
+        mapping:
+          relay.websocket: "#/components/schemas/LiveRelayWebSocketTransport"
+          aws.websocket: "#/components/schemas/LiveAwsWebSocketTransport"
+          webrtc: "#/components/schemas/LiveWebRtcTransport"
+    LiveSessionResponse:
+      type: object
+      required: [sessionId, provider, transport]
+      properties:
+        sessionId:
+          type: string
+        provider:
+          $ref: "#/components/schemas/LiveProvider"
+        transport:
+          $ref: "#/components/schemas/LiveTransport"
+    LiveSessionRequestedRequest:
+      type: object
+      required: [type, payload]
+      properties:
+        type:
+          type: string
+          enum: [live.session.requested]
+        payload:
+          $ref: "#/components/schemas/LiveSessionRequest"
+    LiveSessionCreatedResponse:
+      type: object
+      required: [type, payload]
+      properties:
+        type:
+          type: string
+          enum: [live.session.created]
+        payload:
+          $ref: "#/components/schemas/LiveSessionResponse"
+    LiveSessionFailedResponse:
+      type: object
+      required: [type, payload]
+      properties:
+        type:
+          type: string
+          enum: [live.session.failed]
+        payload:
+          type: object
+          required: [error]
+          properties:
+            error:
+              $ref: "#/components/schemas/ErrorDetail"
     PasskeyUser:
       type: object
       required: [id, name, displayName]
@@ -320,31 +422,13 @@ components:
           properties:
             credential:
               $ref: "#/components/schemas/AuthenticationCredential"
-    CounterReadRequest:
+    SessionReadRequest:
       type: object
       required: [type, payload]
       properties:
         type:
           type: string
-          enum: [counter.read]
-        payload:
-          $ref: "#/components/schemas/EmptyPayload"
-    CounterIncrementRequest:
-      type: object
-      required: [type, payload]
-      properties:
-        type:
-          type: string
-          enum: [counter.increment]
-        payload:
-          $ref: "#/components/schemas/EmptyPayload"
-    RealtimeTicketRequestedRequest:
-      type: object
-      required: [type, payload]
-      properties:
-        type:
-          type: string
-          enum: [realtime.ticket.requested]
+          enum: [session.read]
         payload:
           $ref: "#/components/schemas/EmptyPayload"
     SessionEndedRequest:
@@ -433,10 +517,9 @@ components:
         - $ref: "#/components/schemas/RegistrationSubmittedRequest"
         - $ref: "#/components/schemas/LoginOptionsRequest"
         - $ref: "#/components/schemas/LoginSubmittedRequest"
-        - $ref: "#/components/schemas/CounterReadRequest"
-        - $ref: "#/components/schemas/CounterIncrementRequest"
-        - $ref: "#/components/schemas/RealtimeTicketRequestedRequest"
+        - $ref: "#/components/schemas/SessionReadRequest"
         - $ref: "#/components/schemas/SessionEndedRequest"
+        - $ref: "#/components/schemas/LiveSessionRequestedRequest"
         - $ref: "#/components/schemas/PairingStartedRequest"
         - $ref: "#/components/schemas/PairingStatusRequest"
         - $ref: "#/components/schemas/PairingCancelledRequest"
@@ -449,10 +532,9 @@ components:
           registration.submitted: "#/components/schemas/RegistrationSubmittedRequest"
           login.options.requested: "#/components/schemas/LoginOptionsRequest"
           login.submitted: "#/components/schemas/LoginSubmittedRequest"
-          counter.read: "#/components/schemas/CounterReadRequest"
-          counter.increment: "#/components/schemas/CounterIncrementRequest"
-          realtime.ticket.requested: "#/components/schemas/RealtimeTicketRequestedRequest"
+          session.read: "#/components/schemas/SessionReadRequest"
           session.ended: "#/components/schemas/SessionEndedRequest"
+          live.session.requested: "#/components/schemas/LiveSessionRequestedRequest"
           pairing.started: "#/components/schemas/PairingStartedRequest"
           pairing.status.requested: "#/components/schemas/PairingStatusRequest"
           pairing.cancelled: "#/components/schemas/PairingCancelledRequest"
@@ -530,53 +612,19 @@ components:
           properties:
             user:
               $ref: "#/components/schemas/PasskeyUser"
-    CounterReadResponse:
+    SessionReadResponse:
       type: object
       required: [type, payload]
       properties:
         type:
           type: string
-          enum: [counter.read]
+          enum: [session.read]
         payload:
           type: object
-          required: [user, counter]
+          required: [user]
           properties:
             user:
               $ref: "#/components/schemas/PasskeyUser"
-            counter:
-              type: integer
-    CounterIncrementedResponse:
-      type: object
-      required: [type, payload]
-      properties:
-        type:
-          type: string
-          enum: [counter.incremented]
-        payload:
-          type: object
-          required: [user, counter]
-          properties:
-            user:
-              $ref: "#/components/schemas/PasskeyUser"
-            counter:
-              type: integer
-    RealtimeTicketIssuedResponse:
-      type: object
-      required: [type, payload]
-      properties:
-        type:
-          type: string
-          enum: [realtime.ticket.issued]
-        payload:
-          type: object
-          required: [ticket, userId, expiresAt]
-          properties:
-            ticket:
-              type: string
-            userId:
-              type: string
-            expiresAt:
-              type: number
     SessionEndedResponse:
       type: object
       required: [type, payload]
@@ -663,10 +711,10 @@ components:
         - $ref: "#/components/schemas/RegistrationCompletedResponse"
         - $ref: "#/components/schemas/LoginOptionsIssuedResponse"
         - $ref: "#/components/schemas/LoginCompletedResponse"
-        - $ref: "#/components/schemas/CounterReadResponse"
-        - $ref: "#/components/schemas/CounterIncrementedResponse"
-        - $ref: "#/components/schemas/RealtimeTicketIssuedResponse"
+        - $ref: "#/components/schemas/SessionReadResponse"
         - $ref: "#/components/schemas/SessionEndedResponse"
+        - $ref: "#/components/schemas/LiveSessionCreatedResponse"
+        - $ref: "#/components/schemas/LiveSessionFailedResponse"
         - $ref: "#/components/schemas/PairingStartedResponse"
         - $ref: "#/components/schemas/PairingStatusResponse"
         - $ref: "#/components/schemas/PairingCancelledResponse"
@@ -679,10 +727,10 @@ components:
           registration.completed: "#/components/schemas/RegistrationCompletedResponse"
           login.options.issued: "#/components/schemas/LoginOptionsIssuedResponse"
           login.completed: "#/components/schemas/LoginCompletedResponse"
-          counter.read: "#/components/schemas/CounterReadResponse"
-          counter.incremented: "#/components/schemas/CounterIncrementedResponse"
-          realtime.ticket.issued: "#/components/schemas/RealtimeTicketIssuedResponse"
+          session.read: "#/components/schemas/SessionReadResponse"
           session.ended: "#/components/schemas/SessionEndedResponse"
+          live.session.created: "#/components/schemas/LiveSessionCreatedResponse"
+          live.session.failed: "#/components/schemas/LiveSessionFailedResponse"
           pairing.started: "#/components/schemas/PairingStartedResponse"
           pairing.status: "#/components/schemas/PairingStatusResponse"
           pairing.cancelled: "#/components/schemas/PairingCancelledResponse"

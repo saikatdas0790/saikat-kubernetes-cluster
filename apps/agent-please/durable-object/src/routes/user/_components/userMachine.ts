@@ -1,35 +1,252 @@
 import {
   verifyAuthenticationResponse,
-  verifyRegistrationResponse
+  verifyRegistrationResponse,
+  type AuthenticationResponseJSON,
+  type RegistrationResponseJSON
 } from '@simplewebauthn/server';
 import { isoBase64URL } from '@simplewebauthn/server/helpers';
 import { assign, createActor, emit, fromPromise, setup, waitFor } from 'xstate';
 import { pairingCodeMachine } from '../../pairing/_components/pairingCodeMachine.js';
-import type { Pairing } from '../../pairing/pairing.js';
 import type {
-  CounterCommand,
-  LoginCommand,
-  PairingCancelCommand,
-  PairingClaimCommand,
-  PairingCompleteCommand,
-  PairingRegistrationOptionsCommand,
-  PairingStartCommand,
-  PairingStatus,
-  PairingStatusCommand,
-  PasskeyUser,
-  RealtimeBroadcast,
-  RealtimeTicketCommand,
-  RealtimeTicketConsumeCommand,
-  RealtimeTicketConsumeResult,
-  RealtimeTicketResult,
-  RegistrationCommand,
-  RegistrationResult,
-  SessionResult,
-  UserCommand,
-  UserResult,
-  VerifiedLogin,
-  VerifiedRegistration
-} from '../../../lib/types.js';
+  PairingClaimResult,
+  PairingStatus
+} from '../../pairing/_components/pairingMachine.js';
+import type { Pairing } from '../../pairing/pairing.js';
+import type { WorkerEnvironment } from '../../../lib/types.js';
+import {
+  LiveProviderError,
+  type LiveProvider,
+  type LiveTransport
+} from './live/protocolMachine.js';
+import { createLiveProviderSession } from './live/providerSelectionMachine.js';
+import { attachVertexRelay } from './live/vertexMachine.js';
+
+export interface PasskeyUser {
+  id: string;
+  name: string;
+  displayName: string;
+}
+
+export interface RegistrationCommand {
+  type: 'registration.verify';
+  commandId: string;
+  userId: string;
+  userName: string;
+  displayName: string;
+  challenge: string;
+  expectedOrigin: string | string[];
+  expectedRpId: string;
+  credential: RegistrationResponseJSON;
+}
+
+export interface LoginCommand {
+  type: 'login.verify';
+  commandId: string;
+  userId: string;
+  challenge: string;
+  expectedOrigin: string | string[];
+  expectedRpId: string;
+  credential: AuthenticationResponseJSON;
+}
+
+export interface SessionReadCommand {
+  type: 'session.read';
+  commandId: string;
+  userId: string;
+  sessionId: string;
+}
+
+export interface LiveSessionRequestedCommand {
+  type: 'live.session.requested';
+  commandId: string;
+  userId: string;
+  sessionId: string;
+  sdpOffer?: string;
+  excludedProviders?: LiveProvider[];
+}
+
+export interface LiveTicketConsumeCommand {
+  type: 'live.ticket.consume';
+  commandId: string;
+  userId: string;
+  ticket: string;
+}
+
+export interface SessionRevokeCommand {
+  type: 'session.revoke';
+  commandId: string;
+  userId: string;
+  sessionId: string;
+}
+
+export interface PairingStartCommand {
+  type: 'pairing.start';
+  commandId: string;
+  userId: string;
+  sessionId: string;
+  currentTime: number;
+}
+
+export interface PairingStatusCommand {
+  type: 'pairing.status';
+  commandId: string;
+  userId: string;
+  sessionId: string;
+  pairingId: string;
+  currentTime: number;
+}
+
+export interface PairingCancelCommand {
+  type: 'pairing.cancel';
+  commandId: string;
+  userId: string;
+  sessionId: string;
+  pairingId: string;
+  currentTime: number;
+}
+
+export interface PairingClaimCommand {
+  type: 'pairing.claim';
+  commandId: string;
+  userId: string;
+  pairingId: string;
+  codeHash: string;
+  currentTime: number;
+}
+
+export interface PairingRegistrationOptionsCommand {
+  type: 'pairing.registration.options';
+  commandId: string;
+  userId: string;
+  pairingId: string;
+  claimId: string;
+  claimSecret: string;
+  currentTime: number;
+}
+
+export interface PairingCompleteCommand {
+  type: 'pairing.complete';
+  commandId: string;
+  userId: string;
+  pairingId: string;
+  claimId: string;
+  claimSecret: string;
+  challenge: string;
+  expectedOrigin: string | string[];
+  expectedRpId: string;
+  credential: RegistrationResponseJSON;
+  currentTime: number;
+}
+
+export type UserCommand =
+  | RegistrationCommand
+  | LoginCommand
+  | SessionReadCommand
+  | LiveSessionRequestedCommand
+  | LiveTicketConsumeCommand
+  | SessionRevokeCommand
+  | PairingStartCommand
+  | PairingStatusCommand
+  | PairingCancelCommand
+  | PairingClaimCommand
+  | PairingRegistrationOptionsCommand
+  | PairingCompleteCommand;
+
+export interface VerifiedRegistration {
+  credentialId: string;
+  publicKey: Uint8Array;
+  counter: number;
+  transports: string[];
+  deviceType: string;
+  backedUp: boolean;
+}
+
+export interface VerifiedLogin {
+  credentialId: string;
+  newCounter: number;
+}
+
+export type RegistrationResult =
+  | {
+      ok: true;
+      kind: 'registration';
+      user: PasskeyUser;
+      sessionId: string;
+      sessionExpiresAt: number;
+    }
+  | { ok: false; error: { code: string; message: string; retryable: boolean } };
+
+export type LoginResult =
+  | {
+      ok: true;
+      kind: 'login';
+      user: PasskeyUser;
+      sessionId: string;
+      sessionExpiresAt: number;
+    }
+  | { ok: false; error: { code: string; message: string; retryable: boolean } };
+
+export type SessionResult =
+  | { ok: true; kind: 'session'; user: PasskeyUser }
+  | { ok: false; error: { code: string; message: string; retryable: boolean } };
+
+export type LiveSessionResult =
+  | {
+      ok: true;
+      kind: 'liveSession';
+      sessionId: string;
+      provider: LiveProvider;
+      transport: LiveTransport;
+    }
+  | { ok: false; error: { code: string; message: string; retryable: boolean } };
+
+export type LiveTicketConsumeResult =
+  | { ok: true; kind: 'liveTicket'; provider: LiveProvider }
+  | { ok: false; error: { code: string; message: string; retryable: boolean } };
+
+export type PairingStartResult =
+  | {
+      ok: true;
+      kind: 'pairingStarted';
+      pairingId: string;
+      code: string;
+      expiresAt: number;
+    }
+  | { ok: false; error: { code: string; message: string; retryable: boolean } };
+
+export type PairingStatusResult =
+  | {
+      ok: true;
+      kind: 'pairingStatus';
+      status: PairingStatus;
+      expiresAt: number;
+    }
+  | { ok: false; error: { code: string; message: string; retryable: boolean } };
+
+export type PairingCancelResult =
+  | { ok: true; kind: 'pairingCancelled'; status: PairingStatus }
+  | { ok: false; error: { code: string; message: string; retryable: boolean } };
+
+export type PairingRegistrationOptionsResult =
+  | {
+      ok: true;
+      kind: 'pairingOptions';
+      user: PasskeyUser;
+      credentials: { id: string; transports: string[] }[];
+    }
+  | { ok: false; error: { code: string; message: string; retryable: boolean } };
+
+export type UserResult =
+  | RegistrationResult
+  | LoginResult
+  | SessionResult
+  | LiveSessionResult
+  | LiveTicketConsumeResult
+  | PairingStartResult
+  | PairingStatusResult
+  | PairingCancelResult
+  | PairingClaimResult
+  | PairingRegistrationOptionsResult;
 
 type PairingRow = {
   id: string;
@@ -48,36 +265,11 @@ type PairingRow = {
 
 const pairingLifetimeMilliseconds = 5 * 60 * 1000;
 const sessionLifetimeMilliseconds = 30 * 24 * 60 * 60 * 1000;
-const realtimeTicketLifetimeMilliseconds = 60 * 1000;
-const textEncoder = new TextEncoder();
-
-async function sha256(value: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', textEncoder.encode(value));
-  const bytes = new Uint8Array(digest);
-  let binary = '';
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
-}
-
-function randomSecret(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(32));
-  let binary = '';
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
-}
-
-function pairingError(
-  code: string,
-  message: string,
-  retryable = false
-): Extract<UserResult, { ok: false }> {
-  return { ok: false, error: { code, message, retryable } };
-}
 
 type UserContext = {
   storage: DurableObjectStorage;
+  environment: WorkerEnvironment;
   pairing: DurableObjectNamespace<Pairing>;
-  broadcast: RealtimeBroadcast;
   activeCommand: UserCommand | null;
   queuedCommands: UserCommand[];
   verification: VerifiedRegistration | null;
@@ -121,24 +313,20 @@ type PersistLoginInput = {
   verification: VerifiedLogin;
 };
 
-type CounterInput = {
-  storage: DurableObjectStorage;
-  command: CounterCommand;
-};
-
-type RealtimeTicketInput = {
-  storage: DurableObjectStorage;
-  command: RealtimeTicketCommand;
-};
-
-type RealtimeTicketConsumeInput = {
-  storage: DurableObjectStorage;
-  command: RealtimeTicketConsumeCommand;
-};
-
 type SessionInput = {
   storage: DurableObjectStorage;
-  command: Extract<UserCommand, { type: 'session.revoke' }>;
+  command: SessionReadCommand | Extract<UserCommand, { type: 'session.revoke' }>;
+};
+
+type LiveSessionInput = {
+  storage: DurableObjectStorage;
+  environment: WorkerEnvironment;
+  command: LiveSessionRequestedCommand;
+};
+
+type LiveTicketConsumeInput = {
+  storage: DurableObjectStorage;
+  command: LiveTicketConsumeCommand;
 };
 
 type PairingStartInput = {
@@ -186,19 +374,11 @@ export const userMachine = setup({
     emitted: {} as UserEmittedEvent,
     input: {} as {
       storage: DurableObjectStorage;
+      environment: WorkerEnvironment;
       pairing: DurableObjectNamespace<Pairing>;
-      broadcast?: RealtimeBroadcast;
     }
   },
   actions: {
-    broadcastCounter: ({ context }, params: { result: UserResult }) => {
-      if (params.result.ok && params.result.kind === 'counter') {
-        context.broadcast({
-          type: 'counter.updated',
-          payload: { counter: params.result.counter }
-        });
-      }
-    },
     activateCommand: assign({
       activeCommand: ({ event }) => event as UserCommand,
       verification: () => null,
@@ -247,10 +427,7 @@ export const userMachine = setup({
             ) STRICT
           `);
           sql.exec(`
-            CREATE TABLE IF NOT EXISTS counters (
-              user_id TEXT PRIMARY KEY REFERENCES user_profile(id) ON DELETE CASCADE,
-              value INTEGER NOT NULL CHECK (value BETWEEN 0 AND 9007199254740991)
-            ) STRICT
+            DROP TABLE IF EXISTS counters
           `);
           sql.exec(`
             CREATE TABLE IF NOT EXISTS processed_commands (
@@ -269,10 +446,22 @@ export const userMachine = setup({
             ) STRICT
           `);
           sql.exec(`
-            CREATE TABLE IF NOT EXISTS realtime_tickets (
+            DROP TABLE IF EXISTS realtime_tickets
+          `);
+          sql.exec(`
+            DELETE FROM processed_commands
+            WHERE command_type IN (
+              'counter.read',
+              'counter.increment',
+              'realtime.ticket',
+              'realtime.ticket.consume'
+            )
+          `);
+          sql.exec(`
+            CREATE TABLE IF NOT EXISTS live_tickets (
               ticket TEXT PRIMARY KEY,
               user_id TEXT NOT NULL REFERENCES user_profile(id) ON DELETE CASCADE,
-              session_id TEXT NOT NULL,
+              provider TEXT NOT NULL,
               expires_at INTEGER NOT NULL
             ) STRICT
           `);
@@ -376,7 +565,6 @@ export const userMachine = setup({
             input.verification.backedUp ? 1 : 0,
             createdAt
           );
-          sql.exec('INSERT INTO counters (user_id, value) VALUES (?, 0)', user.id);
           const sessionId = crypto.randomUUID();
           const sessionExpiresAt = createdAt + sessionLifetimeMilliseconds;
           sql.exec(
@@ -518,7 +706,7 @@ export const userMachine = setup({
         return result;
       })
     ),
-    readCounter: fromPromise<UserResult, CounterInput>(async ({ input }) =>
+    readSession: fromPromise<SessionResult, SessionInput>(async ({ input }) =>
       input.storage.transactionSync(() => {
         const { sql } = input.storage;
         const session = sql
@@ -546,122 +734,6 @@ export const userMachine = setup({
             'SELECT id, name, display_name FROM user_profile WHERE id = ?',
             input.command.userId
           )
-          .toArray()[0];
-        const counterRow = sql
-          .exec<{ value: number }>(
-            'SELECT value FROM counters WHERE user_id = ?',
-            input.command.userId
-          )
-          .toArray()[0];
-        if (!userRow || !counterRow) {
-          return {
-            ok: false,
-            error: {
-              code: 'counter_not_found',
-              message: 'The counter is not available for this user.',
-              retryable: false
-            }
-          };
-        }
-        return {
-          ok: true,
-          kind: 'counter',
-          user: {
-            id: userRow.id,
-            name: userRow.name,
-            displayName: userRow.display_name
-          },
-          counter: counterRow.value
-        };
-      })
-    ),
-    incrementCounter: fromPromise<UserResult, CounterInput>(async ({ input }) =>
-      input.storage.transactionSync(() => {
-        const { sql } = input.storage;
-        const session = sql
-          .exec<{ user_id: string; expires_at: number }>(
-            'SELECT user_id, expires_at FROM sessions WHERE id = ?',
-            input.command.sessionId
-          )
-          .toArray()[0];
-        if (
-          !session ||
-          session.user_id !== input.command.userId ||
-          session.expires_at <= Date.now()
-        ) {
-          return {
-            ok: false,
-            error: {
-              code: 'session_invalid',
-              message: 'The session is invalid or has expired.',
-              retryable: false
-            }
-          };
-        }
-        const userRow = sql
-          .exec<{ id: string; name: string; display_name: string }>(
-            'SELECT id, name, display_name FROM user_profile WHERE id = ?',
-            input.command.userId
-          )
-          .toArray()[0];
-        const counterRow = sql
-          .exec<{ value: number }>(
-            'UPDATE counters SET value = value + 1 WHERE user_id = ? RETURNING value',
-            input.command.userId
-          )
-          .toArray()[0];
-        if (!userRow || !counterRow) {
-          return {
-            ok: false,
-            error: {
-              code: 'counter_not_found',
-              message: 'The counter is not available for this user.',
-              retryable: false
-            }
-          };
-        }
-        return {
-          ok: true,
-          kind: 'counter',
-          user: {
-            id: userRow.id,
-            name: userRow.name,
-            displayName: userRow.display_name
-          },
-          counter: counterRow.value
-        };
-      })
-    ),
-    createRealtimeTicket: fromPromise<
-      RealtimeTicketResult,
-      RealtimeTicketInput
-    >(async ({ input }) =>
-      input.storage.transactionSync(() => {
-        const { sql } = input.storage;
-        const session = sql
-          .exec<{
-            user_id: string;
-            expires_at: number;
-          }>('SELECT user_id, expires_at FROM sessions WHERE id = ?', input.command.sessionId)
-          .toArray()[0];
-        if (
-          !session ||
-          session.user_id !== input.command.userId ||
-          session.expires_at <= input.command.currentTime
-        ) {
-          return {
-            ok: false,
-            error: {
-              code: 'session_invalid',
-              message: 'The session is invalid or has expired.',
-              retryable: false
-            }
-          };
-        }
-        const userRow = sql
-          .exec<{
-            id: string;
-          }>('SELECT id FROM user_profile WHERE id = ?', input.command.userId)
           .toArray()[0];
         if (!userRow) {
           return {
@@ -673,79 +745,29 @@ export const userMachine = setup({
             }
           };
         }
-        sql.exec(
-          'DELETE FROM realtime_tickets WHERE expires_at <= ?',
-          input.command.currentTime
-        );
-        const ticket = randomSecret();
-        const expiresAt =
-          input.command.currentTime + realtimeTicketLifetimeMilliseconds;
-        sql.exec(
-          'INSERT INTO realtime_tickets (ticket, user_id, session_id, expires_at) VALUES (?, ?, ?, ?)',
-          ticket,
-          input.command.userId,
-          input.command.sessionId,
-          expiresAt
-        );
         return {
           ok: true,
-          kind: 'realtimeTicket',
-          ticket,
-          userId: input.command.userId,
-          expiresAt
+          kind: 'session',
+          user: {
+            id: userRow.id,
+            name: userRow.name,
+            displayName: userRow.display_name
+          }
         };
       })
     ),
-    consumeRealtimeTicket: fromPromise<
-      RealtimeTicketConsumeResult,
-      RealtimeTicketConsumeInput
-    >(async ({ input }) =>
-      input.storage.transactionSync(() => {
-        const { sql } = input.storage;
-        const ticketRow = sql
-          .exec<{
-            user_id: string;
-            session_id: string;
-            expires_at: number;
-          }>(
-            'SELECT user_id, session_id, expires_at FROM realtime_tickets WHERE ticket = ?',
-            input.command.ticket
+    requestLiveSession: fromPromise<LiveSessionResult, LiveSessionInput>(
+      async ({ input }) => {
+        const session = input.storage.sql
+          .exec<{ user_id: string; expires_at: number }>(
+            'SELECT user_id, expires_at FROM sessions WHERE id = ?',
+            input.command.sessionId
           )
-          .toArray()[0];
-        if (!ticketRow || ticketRow.user_id !== input.command.userId) {
-          return {
-            ok: false,
-            error: {
-              code: 'realtime_ticket_invalid',
-              message: 'The realtime ticket is invalid.',
-              retryable: false
-            }
-          };
-        }
-        sql.exec(
-          'DELETE FROM realtime_tickets WHERE ticket = ?',
-          input.command.ticket
-        );
-        if (ticketRow.expires_at <= input.command.currentTime) {
-          return {
-            ok: false,
-            error: {
-              code: 'realtime_ticket_expired',
-              message: 'The realtime ticket has expired.',
-              retryable: true
-            }
-          };
-        }
-        const session = sql
-          .exec<{
-            user_id: string;
-            expires_at: number;
-          }>('SELECT user_id, expires_at FROM sessions WHERE id = ?', ticketRow.session_id)
           .toArray()[0];
         if (
           !session ||
           session.user_id !== input.command.userId ||
-          session.expires_at <= input.command.currentTime
+          session.expires_at <= Date.now()
         ) {
           return {
             ok: false,
@@ -756,12 +778,87 @@ export const userMachine = setup({
             }
           };
         }
+        const userRow = input.storage.sql
+          .exec<{ id: string; name: string; display_name: string }>(
+            'SELECT id, name, display_name FROM user_profile WHERE id = ?',
+            input.command.userId
+          )
+          .toArray()[0];
+        if (!userRow) {
+          return {
+            ok: false,
+            error: {
+              code: 'user_not_found',
+              message: 'The user is not registered.',
+              retryable: false
+            }
+          };
+        }
+        const user: PasskeyUser = {
+          id: userRow.id,
+          name: userRow.name,
+          displayName: userRow.display_name
+        };
+        const result = await createLiveProviderSession(input.environment, user, {
+          sdpOffer: input.command.sdpOffer,
+          excludedProviders: input.command.excludedProviders ?? []
+        });
+        if (result.relayTicket) {
+          input.storage.sql.exec(
+            'DELETE FROM live_tickets WHERE expires_at <= ?',
+            Date.now()
+          );
+          input.storage.sql.exec(
+            'INSERT OR REPLACE INTO live_tickets (ticket, user_id, provider, expires_at) VALUES (?, ?, ?, ?)',
+            result.relayTicket,
+            user.id,
+            result.provider,
+            Date.now() + 60_000
+          );
+        }
         return {
           ok: true,
-          kind: 'realtimeTicketConsumed',
-          userId: ticketRow.user_id,
-          sessionId: ticketRow.session_id
+          kind: 'liveSession',
+          sessionId: crypto.randomUUID(),
+          provider: result.provider,
+          transport: result.transport
         };
+      }
+    ),
+    consumeLiveTicket: fromPromise<
+      LiveTicketConsumeResult,
+      LiveTicketConsumeInput
+    >(async ({ input }) =>
+      input.storage.transactionSync(() => {
+        const ticket = input.storage.sql
+          .exec<{
+            user_id: string;
+            provider: LiveProvider;
+            expires_at: number;
+          }>(
+            'SELECT user_id, provider, expires_at FROM live_tickets WHERE ticket = ?',
+            input.command.ticket
+          )
+          .toArray()[0];
+        if (
+          !ticket ||
+          ticket.user_id !== input.command.userId ||
+          ticket.expires_at <= Date.now()
+        ) {
+          return {
+            ok: false,
+            error: {
+              code: 'live_ticket_invalid',
+              message: 'The live ticket is invalid or has expired.',
+              retryable: false
+            }
+          };
+        }
+        input.storage.sql.exec(
+          'DELETE FROM live_tickets WHERE ticket = ?',
+          input.command.ticket
+        );
+        return { ok: true, kind: 'liveTicket', provider: ticket.provider };
       })
     ),
     revokeSession: fromPromise<SessionResult, SessionInput>(async ({ input }) =>
@@ -812,10 +909,14 @@ export const userMachine = setup({
         session.user_id !== input.command.userId ||
         session.expires_at <= input.command.currentTime
       ) {
-        return pairingError(
-          'session_invalid',
-          'The session is invalid or has expired.'
-        );
+        return {
+          ok: false,
+          error: {
+            code: 'session_invalid',
+            message: 'The session is invalid or has expired.',
+            retryable: false
+          }
+        };
       }
       const user = sql
         .exec<{ id: string }>(
@@ -824,7 +925,14 @@ export const userMachine = setup({
         )
         .toArray()[0];
       if (!user) {
-        return pairingError('user_not_found', 'The user is not registered.');
+        return {
+          ok: false,
+          error: {
+            code: 'user_not_found',
+            message: 'The user is not registered.',
+            retryable: false
+          }
+        };
       }
 
       const codeActor = createActor(pairingCodeMachine, {
@@ -837,11 +945,14 @@ export const userMachine = setup({
       const codeResult = codeSnapshot.output;
       codeActor.stop();
       if (!codeResult) {
-        return pairingError(
-          'pairing_code_failed',
-          'The pairing code could not be generated.',
-          true
-        );
+        return {
+          ok: false,
+          error: {
+            code: 'pairing_code_failed',
+            message: 'The pairing code could not be generated.',
+            retryable: true
+          }
+        };
       }
       const code = codeResult.code;
       const pairingId = codeResult.pairingId;
@@ -874,11 +985,14 @@ export const userMachine = setup({
           `UPDATE device_pairings SET status = 'failed' WHERE id = ?`,
           pairingId
         );
-        return pairingError(
-          'pairing_publish_failed',
-          'The pairing code could not be published.',
-          true
-        );
+        return {
+          ok: false,
+          error: {
+            code: 'pairing_publish_failed',
+            message: 'The pairing code could not be published.',
+            retryable: true
+          }
+        };
       }
       return {
         ok: true,
@@ -902,10 +1016,14 @@ export const userMachine = setup({
           session.user_id !== input.command.userId ||
           session.expires_at <= input.command.currentTime
         ) {
-          return pairingError(
-            'session_invalid',
-            'The session is invalid or has expired.'
-          );
+          return {
+            ok: false,
+            error: {
+              code: 'session_invalid',
+              message: 'The session is invalid or has expired.',
+              retryable: false
+            }
+          };
         }
         const pairing = sql
           .exec<PairingRow>(
@@ -915,7 +1033,14 @@ export const userMachine = setup({
           )
           .toArray()[0];
         if (!pairing) {
-          return pairingError('pairing_not_found', 'The pairing code was not found.');
+          return {
+            ok: false,
+            error: {
+              code: 'pairing_not_found',
+              message: 'The pairing code was not found.',
+              retryable: false
+            }
+          };
         }
         const status =
           (pairing.status === 'pending' || pairing.status === 'claimed') &&
@@ -943,10 +1068,14 @@ export const userMachine = setup({
         session.user_id !== input.command.userId ||
         session.expires_at <= input.command.currentTime
       ) {
-        return pairingError(
-          'session_invalid',
-          'The session is invalid or has expired.'
-        );
+        return {
+          ok: false,
+          error: {
+            code: 'session_invalid',
+            message: 'The session is invalid or has expired.',
+            retryable: false
+          }
+        };
       }
       const pairing = sql
         .exec<PairingRow>(
@@ -956,7 +1085,14 @@ export const userMachine = setup({
         )
         .toArray()[0];
       if (!pairing) {
-        return pairingError('pairing_not_found', 'The pairing code was not found.');
+        return {
+          ok: false,
+          error: {
+            code: 'pairing_not_found',
+            message: 'The pairing code was not found.',
+            retryable: false
+          }
+        };
       }
       if (pairing.status === 'pending' || pairing.status === 'claimed') {
         sql.exec(
@@ -990,20 +1126,58 @@ export const userMachine = setup({
         )
         .toArray()[0];
       if (!pairing || pairing.code_hash !== input.command.codeHash) {
-        return pairingError('pairing_not_found', 'The pairing code is not valid.');
+        return {
+          ok: false,
+          error: {
+            code: 'pairing_not_found',
+            message: 'The pairing code is not valid.',
+            retryable: false
+          }
+        };
       }
       if (pairing.status !== 'pending') {
-        return pairingError(
-          'pairing_unavailable',
-          'This pairing code is no longer available.'
-        );
+        return {
+          ok: false,
+          error: {
+            code: 'pairing_unavailable',
+            message: 'This pairing code is no longer available.',
+            retryable: false
+          }
+        };
       }
       if (pairing.expires_at <= input.command.currentTime) {
-        return pairingError('pairing_expired', 'This pairing code has expired.');
+        return {
+          ok: false,
+          error: {
+            code: 'pairing_expired',
+            message: 'This pairing code has expired.',
+            retryable: false
+          }
+        };
       }
       const claimId = crypto.randomUUID();
-      const claimSecret = randomSecret();
-      const claimSecretHash = await sha256(claimSecret);
+      const claimSecretBytes = crypto.getRandomValues(new Uint8Array(32));
+      let claimSecretBinary = '';
+      for (const byte of claimSecretBytes) {
+        claimSecretBinary += String.fromCharCode(byte);
+      }
+      const claimSecret = btoa(claimSecretBinary)
+        .replaceAll('+', '-')
+        .replaceAll('/', '_')
+        .replace(/=+$/, '');
+      const claimSecretDigest = await crypto.subtle.digest(
+        'SHA-256',
+        new TextEncoder().encode(claimSecret)
+      );
+      const claimSecretDigestBytes = new Uint8Array(claimSecretDigest);
+      let claimSecretDigestBinary = '';
+      for (const byte of claimSecretDigestBytes) {
+        claimSecretDigestBinary += String.fromCharCode(byte);
+      }
+      const claimSecretHash = btoa(claimSecretDigestBinary)
+        .replaceAll('+', '-')
+        .replaceAll('/', '_')
+        .replace(/=+$/, '');
       sql.exec(
         `UPDATE device_pairings
          SET status = 'claimed', claimed_at = ?, claim_id = ?, claim_secret_hash = ?
@@ -1035,20 +1209,44 @@ export const userMachine = setup({
           input.command.userId
         )
         .toArray()[0];
+      const claimSecretDigest = await crypto.subtle.digest(
+        'SHA-256',
+        new TextEncoder().encode(input.command.claimSecret)
+      );
+      const claimSecretDigestBytes = new Uint8Array(claimSecretDigest);
+      let claimSecretDigestBinary = '';
+      for (const byte of claimSecretDigestBytes) {
+        claimSecretDigestBinary += String.fromCharCode(byte);
+      }
+      const claimSecretHash = btoa(claimSecretDigestBinary)
+        .replaceAll('+', '-')
+        .replaceAll('/', '_')
+        .replace(/=+$/, '');
       if (
         !pairing ||
         pairing.status !== 'claimed' ||
         pairing.claim_id !== input.command.claimId ||
         !pairing.claim_secret_hash ||
-        pairing.claim_secret_hash !== (await sha256(input.command.claimSecret))
+        pairing.claim_secret_hash !== claimSecretHash
       ) {
-        return pairingError(
-          'pairing_claim_invalid',
-          'The device link is invalid. Start again from the other device.'
-        );
+        return {
+          ok: false,
+          error: {
+            code: 'pairing_claim_invalid',
+            message: 'The device link is invalid. Start again from the other device.',
+            retryable: false
+          }
+        };
       }
       if (pairing.expires_at <= input.command.currentTime) {
-        return pairingError('pairing_expired', 'This pairing code has expired.');
+        return {
+          ok: false,
+          error: {
+            code: 'pairing_expired',
+            message: 'This pairing code has expired.',
+            retryable: false
+          }
+        };
       }
       const userRow = sql
         .exec<{ id: string; name: string; display_name: string }>(
@@ -1057,7 +1255,14 @@ export const userMachine = setup({
         )
         .toArray()[0];
       if (!userRow) {
-        return pairingError('user_not_found', 'The user is not registered.');
+        return {
+          ok: false,
+          error: {
+            code: 'user_not_found',
+            message: 'The user is not registered.',
+            retryable: false
+          }
+        };
       }
       const credentials = sql
         .exec<{ id: string; transports: string } >(
@@ -1107,7 +1312,19 @@ export const userMachine = setup({
     }),
     persistPairingRegistration: fromPromise<UserResult, PersistPairingInput>(
       async ({ input }) => {
-        const claimSecretHash = await sha256(input.command.claimSecret);
+        const claimSecretDigest = await crypto.subtle.digest(
+          'SHA-256',
+          new TextEncoder().encode(input.command.claimSecret)
+        );
+        const claimSecretDigestBytes = new Uint8Array(claimSecretDigest);
+        let claimSecretDigestBinary = '';
+        for (const byte of claimSecretDigestBytes) {
+          claimSecretDigestBinary += String.fromCharCode(byte);
+        }
+        const claimSecretHash = btoa(claimSecretDigestBinary)
+          .replaceAll('+', '-')
+          .replaceAll('/', '_')
+          .replace(/=+$/, '');
         const result = input.storage.transactionSync((): UserResult => {
           const { sql } = input.storage;
           const existingCommand = sql
@@ -1133,10 +1350,14 @@ export const userMachine = setup({
             pairing.claim_secret_hash !== claimSecretHash ||
             pairing.expires_at <= input.command.currentTime
           ) {
-            return pairingError(
-              'pairing_claim_invalid',
-              'The device link is invalid or has expired.'
-            );
+            return {
+              ok: false,
+              error: {
+                code: 'pairing_claim_invalid',
+                message: 'The device link is invalid or has expired.',
+                retryable: false
+              }
+            };
           }
           const userRow = sql
             .exec<{ id: string; name: string; display_name: string }>(
@@ -1145,7 +1366,14 @@ export const userMachine = setup({
             )
             .toArray()[0];
           if (!userRow) {
-            return pairingError('user_not_found', 'The user is not registered.');
+            return {
+              ok: false,
+              error: {
+                code: 'user_not_found',
+                message: 'The user is not registered.',
+                retryable: false
+              }
+            };
           }
           const existingCredential = sql
             .exec<{ id: string }>(
@@ -1154,10 +1382,14 @@ export const userMachine = setup({
             )
             .toArray()[0];
           if (existingCredential) {
-            return pairingError(
-              'credential_already_registered',
-              'This passkey is already registered.'
-            );
+            return {
+              ok: false,
+              error: {
+                code: 'credential_already_registered',
+                message: 'This passkey is already registered.',
+                retryable: false
+              }
+            };
           }
           const user: PasskeyUser = {
             id: userRow.id,
@@ -1231,8 +1463,8 @@ export const userMachine = setup({
   initial: 'initializing',
   context: ({ input }) => ({
     storage: input.storage,
+    environment: input.environment,
     pairing: input.pairing,
-    broadcast: input.broadcast ?? (() => {}),
     activeCommand: null,
     queuedCommands: [],
     verification: null,
@@ -1278,26 +1510,20 @@ export const userMachine = setup({
           actions: 'dequeueCommand'
         },
         {
-          guard: ({ context }) => context.queuedCommands[0]?.type === 'counter.read',
-          target: 'readingCounter',
+          guard: ({ context }) => context.queuedCommands[0]?.type === 'session.read',
+          target: 'readingSession',
           actions: 'dequeueCommand'
         },
         {
           guard: ({ context }) =>
-            context.queuedCommands[0]?.type === 'counter.increment',
-          target: 'incrementingCounter',
+            context.queuedCommands[0]?.type === 'live.session.requested',
+          target: 'requestingLiveSession',
           actions: 'dequeueCommand'
         },
         {
           guard: ({ context }) =>
-            context.queuedCommands[0]?.type === 'realtime.ticket',
-          target: 'requestingRealtimeTicket',
-          actions: 'dequeueCommand'
-        },
-        {
-          guard: ({ context }) =>
-            context.queuedCommands[0]?.type === 'realtime.ticket.consume',
-          target: 'consumingRealtimeTicket',
+            context.queuedCommands[0]?.type === 'live.ticket.consume',
+          target: 'consumingLiveTicket',
           actions: 'dequeueCommand'
         },
         {
@@ -1352,20 +1578,16 @@ export const userMachine = setup({
           target: 'verifyingLogin',
           actions: 'activateCommand'
         },
-        'counter.read': {
-          target: 'readingCounter',
+        'session.read': {
+          target: 'readingSession',
           actions: 'activateCommand'
         },
-        'counter.increment': {
-          target: 'incrementingCounter',
+        'live.session.requested': {
+          target: 'requestingLiveSession',
           actions: 'activateCommand'
         },
-        'realtime.ticket': {
-          target: 'requestingRealtimeTicket',
-          actions: 'activateCommand'
-        },
-        'realtime.ticket.consume': {
-          target: 'consumingRealtimeTicket',
+        'live.ticket.consume': {
+          target: 'consumingLiveTicket',
           actions: 'activateCommand'
         },
         'session.revoke': {
@@ -1562,15 +1784,15 @@ export const userMachine = setup({
         }
       }
     },
-    readingCounter: {
+    readingSession: {
       on: {
         '*': { actions: 'queueCommand' }
       },
       invoke: {
-        src: 'readCounter',
+        src: 'readSession',
         input: ({ context }) => {
-          if (context.activeCommand?.type !== 'counter.read') {
-            throw new Error('A counter read command is required.');
+          if (context.activeCommand?.type !== 'session.read') {
+            throw new Error('A session read command is required.');
           }
           return { storage: context.storage, command: context.activeCommand };
         },
@@ -1591,11 +1813,11 @@ export const userMachine = setup({
             result: ({ event }) => ({
               ok: false,
               error: {
-                code: 'counter_read_failed',
+                code: 'session_read_failed',
                 message:
                   event.error instanceof Error
                     ? event.error.message
-                    : 'The counter could not be read.',
+                    : 'The session could not be read.',
                 retryable: true
               }
             })
@@ -1603,29 +1825,27 @@ export const userMachine = setup({
         }
       }
     },
-    incrementingCounter: {
+    requestingLiveSession: {
       on: {
         '*': { actions: 'queueCommand' }
       },
       invoke: {
-        src: 'incrementCounter',
+        src: 'requestLiveSession',
         input: ({ context }) => {
-          if (context.activeCommand?.type !== 'counter.increment') {
-            throw new Error('A counter increment command is required.');
+          if (context.activeCommand?.type !== 'live.session.requested') {
+            throw new Error('A live session command is required.');
           }
-          return { storage: context.storage, command: context.activeCommand };
+          return {
+            storage: context.storage,
+            environment: context.environment,
+            command: context.activeCommand
+          };
         },
         onDone: [
           {
             guard: ({ event }) => event.output.ok,
             target: 'completed',
-            actions: [
-              assign({ result: ({ event }) => event.output }),
-              {
-                type: 'broadcastCounter',
-                params: ({ event }) => ({ result: event.output })
-              }
-            ]
+            actions: assign({ result: ({ event }) => event.output })
           },
           {
             target: 'failed',
@@ -1638,11 +1858,11 @@ export const userMachine = setup({
             result: ({ event }) => ({
               ok: false,
               error: {
-                code: 'counter_increment_failed',
+                code: 'live_session_failed',
                 message:
                   event.error instanceof Error
                     ? event.error.message
-                    : 'The counter could not be incremented.',
+                    : 'The live session could not be created.',
                 retryable: true
               }
             })
@@ -1650,17 +1870,20 @@ export const userMachine = setup({
         }
       }
     },
-    requestingRealtimeTicket: {
+    consumingLiveTicket: {
       on: {
         '*': { actions: 'queueCommand' }
       },
       invoke: {
-        src: 'createRealtimeTicket',
+        src: 'consumeLiveTicket',
         input: ({ context }) => {
-          if (context.activeCommand?.type !== 'realtime.ticket') {
-            throw new Error('A realtime ticket command is required.');
+          if (context.activeCommand?.type !== 'live.ticket.consume') {
+            throw new Error('A live ticket command is required.');
           }
-          return { storage: context.storage, command: context.activeCommand };
+          return {
+            storage: context.storage,
+            command: context.activeCommand
+          };
         },
         onDone: [
           {
@@ -1679,52 +1902,11 @@ export const userMachine = setup({
             result: ({ event }) => ({
               ok: false,
               error: {
-                code: 'realtime_ticket_failed',
+                code: 'live_ticket_consume_failed',
                 message:
                   event.error instanceof Error
                     ? event.error.message
-                    : 'The realtime ticket could not be created.',
-                retryable: true
-              }
-            })
-          })
-        }
-      }
-    },
-    consumingRealtimeTicket: {
-      on: {
-        '*': { actions: 'queueCommand' }
-      },
-      invoke: {
-        src: 'consumeRealtimeTicket',
-        input: ({ context }) => {
-          if (context.activeCommand?.type !== 'realtime.ticket.consume') {
-            throw new Error('A realtime ticket consume command is required.');
-          }
-          return { storage: context.storage, command: context.activeCommand };
-        },
-        onDone: [
-          {
-            guard: ({ event }) => event.output.ok,
-            target: 'completed',
-            actions: assign({ result: ({ event }) => event.output })
-          },
-          {
-            target: 'failed',
-            actions: assign({ result: ({ event }) => event.output })
-          }
-        ],
-        onError: {
-          target: 'failed',
-          actions: assign({
-            result: ({ event }) => ({
-              ok: false,
-              error: {
-                code: 'realtime_ticket_consume_failed',
-                message:
-                  event.error instanceof Error
-                    ? event.error.message
-                    : 'The realtime ticket could not be consumed.',
+                    : 'The live ticket could not be consumed.',
                 retryable: true
               }
             })
@@ -1804,13 +1986,17 @@ export const userMachine = setup({
           target: 'failed',
           actions: assign({
             result: ({ event }) =>
-              pairingError(
-                'pairing_start_failed',
-                event.error instanceof Error
-                  ? event.error.message
-                  : 'The pairing code could not be created.',
-                true
-              )
+              ({
+                ok: false,
+                error: {
+                  code: 'pairing_start_failed',
+                  message:
+                    event.error instanceof Error
+                      ? event.error.message
+                      : 'The pairing code could not be created.',
+                  retryable: true
+                }
+              })
           })
         }
       }
@@ -1842,13 +2028,17 @@ export const userMachine = setup({
           target: 'failed',
           actions: assign({
             result: ({ event }) =>
-              pairingError(
-                'pairing_status_failed',
-                event.error instanceof Error
-                  ? event.error.message
-                  : 'The pairing status could not be read.',
-                true
-              )
+              ({
+                ok: false,
+                error: {
+                  code: 'pairing_status_failed',
+                  message:
+                    event.error instanceof Error
+                      ? event.error.message
+                      : 'The pairing status could not be read.',
+                  retryable: true
+                }
+              })
           })
         }
       }
@@ -1884,13 +2074,17 @@ export const userMachine = setup({
           target: 'failed',
           actions: assign({
             result: ({ event }) =>
-              pairingError(
-                'pairing_cancel_failed',
-                event.error instanceof Error
-                  ? event.error.message
-                  : 'The pairing could not be cancelled.',
-                true
-              )
+              ({
+                ok: false,
+                error: {
+                  code: 'pairing_cancel_failed',
+                  message:
+                    event.error instanceof Error
+                      ? event.error.message
+                      : 'The pairing could not be cancelled.',
+                  retryable: true
+                }
+              })
           })
         }
       }
@@ -1922,13 +2116,17 @@ export const userMachine = setup({
           target: 'failed',
           actions: assign({
             result: ({ event }) =>
-              pairingError(
-                'pairing_claim_failed',
-                event.error instanceof Error
-                  ? event.error.message
-                  : 'The device could not be linked.',
-                true
-              )
+              ({
+                ok: false,
+                error: {
+                  code: 'pairing_claim_failed',
+                  message:
+                    event.error instanceof Error
+                      ? event.error.message
+                      : 'The device could not be linked.',
+                  retryable: true
+                }
+              })
           })
         }
       }
@@ -1960,13 +2158,17 @@ export const userMachine = setup({
           target: 'failed',
           actions: assign({
             result: ({ event }) =>
-              pairingError(
-                'pairing_options_failed',
-                event.error instanceof Error
-                  ? event.error.message
-                  : 'The passkey options could not be created.',
-                true
-              )
+              ({
+                ok: false,
+                error: {
+                  code: 'pairing_options_failed',
+                  message:
+                    event.error instanceof Error
+                      ? event.error.message
+                      : 'The passkey options could not be created.',
+                  retryable: true
+                }
+              })
           })
         }
       }
@@ -1991,12 +2193,17 @@ export const userMachine = setup({
           target: 'failed',
           actions: assign({
             result: ({ event }) =>
-              pairingError(
-                'pairing_verification_failed',
-                event.error instanceof Error
-                  ? event.error.message
-                  : 'The passkey could not be verified.'
-              )
+              ({
+                ok: false,
+                error: {
+                  code: 'pairing_verification_failed',
+                  message:
+                    event.error instanceof Error
+                      ? event.error.message
+                      : 'The passkey could not be verified.',
+                  retryable: false
+                }
+              })
           })
         }
       }
@@ -2036,13 +2243,17 @@ export const userMachine = setup({
           target: 'failed',
           actions: assign({
             result: ({ event }) =>
-              pairingError(
-                'pairing_persistence_failed',
-                event.error instanceof Error
-                  ? event.error.message
-                  : 'The passkey could not be saved.',
-                true
-              )
+              ({
+                ok: false,
+                error: {
+                  code: 'pairing_persistence_failed',
+                  message:
+                    event.error instanceof Error
+                      ? event.error.message
+                      : 'The passkey could not be saved.',
+                  retryable: true
+                }
+              })
           })
         }
       }
@@ -2079,5 +2290,286 @@ export const userMachine = setup({
       ],
       always: { target: 'dispatching' }
     }
+  }
+});
+
+type UserFetchContext = {
+  request: Request;
+  storage: DurableObjectStorage;
+  environment: WorkerEnvironment;
+  userId: string | null;
+  user: PasskeyUser | null;
+  clientSocket: WebSocket | null;
+  serverSocket: WebSocket | null;
+  response: Response | null;
+};
+
+const relayAttachment = fromPromise<
+  void,
+  {
+    environment: WorkerEnvironment;
+    serverSocket: WebSocket;
+    user: PasskeyUser;
+  }
+>(async ({ input }) => {
+  try {
+    await attachVertexRelay(
+      input.environment,
+      input.serverSocket,
+      input.user
+    );
+  } catch (error) {
+    const liveError = error instanceof LiveProviderError ? error : null;
+    try {
+      input.serverSocket.send(
+        JSON.stringify({
+          type: 'error',
+          error: {
+            code: liveError?.code ?? 'live_relay_failed',
+            message:
+              error instanceof Error
+                ? error.message
+                : 'The live relay could not be established.',
+            retryable: liveError?.retryable ?? true
+          }
+        })
+      );
+    } catch {
+      // * The client socket may already be closed.
+    }
+    try {
+      input.serverSocket.close(
+        1011,
+        'The live relay could not be established.'
+      );
+    } catch {
+      // * The client socket may already be closed.
+    }
+  }
+});
+
+export const userFetchMachine = setup({
+  types: {
+    context: {} as UserFetchContext,
+    input: {} as {
+      request: Request;
+      storage: DurableObjectStorage;
+      environment: WorkerEnvironment;
+    },
+    output: {} as Response
+  },
+  actors: {
+    findUser: fromPromise<
+      PasskeyUser | null,
+      { storage: DurableObjectStorage; userId: string }
+    >(async ({ input }) => {
+      const userRow = input.storage.sql
+        .exec<{ id: string; name: string; display_name: string }>(
+          'SELECT id, name, display_name FROM user_profile WHERE id = ?',
+          input.userId
+        )
+        .toArray()[0];
+      if (!userRow) return null;
+      return {
+        id: userRow.id,
+        name: userRow.name,
+        displayName: userRow.display_name
+      };
+    }),
+    openWebSocketPair: fromPromise<
+      { clientSocket: WebSocket; serverSocket: WebSocket },
+      Record<string, never>
+    >(async () => {
+      const webSocketPair = new WebSocketPair();
+      const [clientSocket, serverSocket] = Object.values(
+        webSocketPair
+      ) as [WebSocket, WebSocket];
+      serverSocket.accept();
+      return { clientSocket, serverSocket };
+    })
+  }
+}).createMachine({
+  id: 'userFetch',
+  context: ({ input }) => ({
+    request: input.request,
+    storage: input.storage,
+    environment: input.environment,
+    userId:
+      /^\/user\/([^/]{1,200})\/ws$/.exec(
+        new URL(input.request.url).pathname
+      )?.[1] ?? null,
+    user: null,
+    clientSocket: null,
+    serverSocket: null,
+    response: null
+  }),
+  initial: 'validating',
+  output: ({ context }) =>
+    context.response ??
+    Response.json(
+      {
+        error: {
+          code: 'live_relay_failed',
+          message: 'The live relay could not be established.'
+        }
+      },
+      { status: 500, headers: { 'Cache-Control': 'no-store' } }
+    ),
+  states: {
+    validating: {
+      always: [
+        {
+          guard: ({ context }) => !context.userId,
+          target: 'failed',
+          actions: assign({
+            response: () =>
+              Response.json(
+                { error: { code: 'not_found', message: 'Not found.' } },
+                { status: 404, headers: { 'Cache-Control': 'no-store' } }
+              )
+          })
+        },
+        {
+          guard: ({ context }) =>
+            context.request.headers.get('upgrade')?.toLowerCase() !==
+            'websocket',
+          target: 'failed',
+          actions: assign({
+            response: () =>
+              Response.json(
+                {
+                  error: {
+                    code: 'websocket_required',
+                    message: 'A WebSocket upgrade is required.'
+                  }
+                },
+                { status: 426, headers: { 'Cache-Control': 'no-store' } }
+              )
+          })
+        },
+        {
+          guard: ({ context }) =>
+            context.request.headers.get(
+              'x-agent-please-live-provider'
+            ) !== 'vertex-gemini',
+          target: 'failed',
+          actions: assign({
+            response: () =>
+              Response.json(
+                {
+                  error: {
+                    code: 'live_relay_unsupported',
+                    message: 'This provider does not use a relay WebSocket.'
+                  }
+                },
+                { status: 400, headers: { 'Cache-Control': 'no-store' } }
+              )
+          })
+        },
+        { target: 'lookingUpUser' }
+      ]
+    },
+    lookingUpUser: {
+      invoke: {
+        src: 'findUser',
+        input: ({ context }) => ({
+          storage: context.storage,
+          userId: context.userId as string
+        }),
+        onDone: [
+          {
+            guard: ({ event }) => event.output === null,
+            target: 'failed',
+            actions: assign({
+              response: () =>
+                Response.json(
+                  {
+                    error: {
+                      code: 'user_not_found',
+                      message: 'The user is not registered.'
+                    }
+                  },
+                  { status: 401, headers: { 'Cache-Control': 'no-store' } }
+                )
+            })
+          },
+          {
+            target: 'openingSocket',
+            actions: assign({
+              user: ({ event }) => event.output
+            })
+          }
+        ],
+        onError: {
+          target: 'failed',
+          actions: assign({
+            response: () =>
+              Response.json(
+                {
+                  error: {
+                    code: 'live_relay_failed',
+                    message: 'The live relay could not be established.'
+                  }
+                },
+                { status: 500, headers: { 'Cache-Control': 'no-store' } }
+              )
+          })
+        }
+      }
+    },
+    openingSocket: {
+      invoke: {
+        src: 'openWebSocketPair',
+        input: {},
+        onDone: {
+          target: 'startingRelay',
+          actions: assign({
+            clientSocket: ({ event }) => event.output.clientSocket,
+            serverSocket: ({ event }) => event.output.serverSocket
+          })
+        },
+        onError: {
+          target: 'failed',
+          actions: assign({
+            response: () =>
+              Response.json(
+                {
+                  error: {
+                    code: 'live_relay_failed',
+                    message: 'The live relay could not be established.'
+                  }
+                },
+                { status: 500, headers: { 'Cache-Control': 'no-store' } }
+              )
+          })
+        }
+      }
+    },
+    startingRelay: {
+      entry: [
+        ({ context }) => {
+          const relayActor = createActor(relayAttachment, {
+            input: {
+              environment: context.environment,
+              serverSocket: context.serverSocket as WebSocket,
+              user: context.user as PasskeyUser
+            }
+          }).start();
+          relayActor.subscribe({
+            complete: () => relayActor.stop()
+          });
+        },
+        assign({
+          response: ({ context }) =>
+            new Response(null, {
+              status: 101,
+              webSocket: context.clientSocket as WebSocket
+            })
+        })
+      ],
+      always: 'responding'
+    },
+    responding: { type: 'final' },
+    failed: { type: 'final' }
   }
 });

@@ -1,0 +1,80 @@
+import { createActor, waitFor } from 'xstate';
+import { describe, expect, test } from 'vitest';
+import {
+  pairingTransitionRequestMachine,
+  transitionRequestMachine
+} from './transitionRequestMachine.js';
+
+function request(body: unknown): Request {
+  return new Request('https://agentp.lease/user/anonymous/transition', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: typeof body === 'string' ? body : JSON.stringify(body)
+  });
+}
+
+async function parseTransition(body: unknown) {
+  const actor = createActor(transitionRequestMachine, {
+    input: { request: request(body) }
+  }).start();
+  const snapshot = await waitFor(actor, (current) => current.status === 'done');
+  actor.stop();
+  return snapshot.output;
+}
+
+async function parsePairingTransition(body: unknown) {
+  const actor = createActor(pairingTransitionRequestMachine, {
+    input: { request: request(body) }
+  }).start();
+  const snapshot = await waitFor(actor, (current) => current.status === 'done');
+  actor.stop();
+  return snapshot.output;
+}
+
+describe('transition request machine', () => {
+  test('parses a live session request with an SDP offer and exclusions', async () => {
+    await expect(
+      parseTransition({
+        type: 'live.session.requested',
+        payload: {
+          sdpOffer: 'v=0',
+          excludedProviders: ['amazon-nova-sonic']
+        }
+      })
+    ).resolves.toEqual({
+      type: 'live.session.requested',
+      payload: {
+        sdpOffer: 'v=0',
+        excludedProviders: ['amazon-nova-sonic']
+      }
+    });
+  });
+
+  test('rejects an unknown live provider exclusion', async () => {
+    await expect(
+      parseTransition({
+        type: 'live.session.requested',
+        payload: { excludedProviders: ['unknown-provider'] }
+      })
+    ).resolves.toBeNull();
+  });
+
+  test('rejects malformed JSON and unknown transition types', async () => {
+    await expect(parseTransition('{')).resolves.toBeNull();
+    await expect(
+      parseTransition({ type: 'unknown', payload: {} })
+    ).resolves.toBeNull();
+  });
+
+  test('parses and normalizes a pairing claim', async () => {
+    await expect(
+      parsePairingTransition({
+        type: 'pairing.claim',
+        payload: { code: '  amber-river-1234  ' }
+      })
+    ).resolves.toEqual({
+      type: 'pairing.claim',
+      payload: { code: 'amber-river-1234' }
+    });
+  });
+});

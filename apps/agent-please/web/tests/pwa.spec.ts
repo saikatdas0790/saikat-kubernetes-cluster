@@ -52,3 +52,22 @@ test('registers the service worker and serves an offline page', async ({
 
   await context.setOffline(false);
 });
+
+test('serves the static offline page after a cold offline boot', async ({
+  context,
+  page
+}) => {
+  await page.goto('/');
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  await context.setOffline(true);
+  await page.reload();
+
+  await expect(page).toHaveTitle('Agent Please · Offline');
+  await expect(
+    page.getByRole('heading', { name: 'You’re offline' })
+  ).toBeVisible();
+
+  await context.setOffline(false);
+});

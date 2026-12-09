@@ -10,19 +10,54 @@ import { isoBase64URL } from '@simplewebauthn/server/helpers';
 import { assign, fromPromise, setup } from 'xstate';
 import { pairingCodeMachine } from './routes/pairing/_components/pairingCodeMachine.js';
 import type {
-  LoginChallenge,
-  PairingRegistrationChallenge,
-  PairingResult,
+  PairingResult
+} from './routes/pairing/_components/pairingMachine.js';
+import type {
   PasskeyUser,
-  RegistrationChallenge,
-  SessionCookie,
-  UserResult,
-  WorkerEnvironment
-} from './lib/types.js';
+  UserResult
+} from './routes/user/_components/userMachine.js';
+import type { WorkerEnvironment } from './lib/types.js';
 import {
-  realtimeSessionHeader,
-  realtimeUserHeader
-} from './lib/types.js';
+  pairingTransitionRequestMachine,
+  transitionRequestMachine,
+  type PairingTransitionRequest,
+  type TransitionRequest
+} from './transitionRequestMachine.js';
+
+export type {
+  PairingTransitionRequest,
+  TransitionRequest
+} from './transitionRequestMachine.js';
+
+export interface RegistrationChallenge {
+  ceremonyId: string;
+  userId: string;
+  userName: string;
+  displayName: string;
+  challenge: string;
+  expiresAt: number;
+}
+
+export interface PairingRegistrationChallenge {
+  ceremonyId: string;
+  userId: string;
+  pairingId: string;
+  claimId: string;
+  challenge: string;
+  expiresAt: number;
+}
+
+export interface LoginChallenge {
+  ceremonyId: string;
+  challenge: string;
+  expiresAt: number;
+}
+
+export interface SessionCookie {
+  sessionId: string;
+  userId: string;
+  expiresAt: number;
+}
 
 const challengeLifetimeMilliseconds = 5 * 60 * 1000;
 const sessionLifetimeMilliseconds = 30 * 24 * 60 * 60 * 1000;
@@ -43,50 +78,13 @@ const jsonHeaders = {
 const userIdentifierPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-export type TransitionRequest =
-  | {
-      type: 'registration.options.requested';
-      payload: { name?: string; displayName?: string };
-    }
-  | {
-      type: 'registration.submitted';
-      payload: { credential: RegistrationResponseJSON };
-    }
-  | { type: 'login.options.requested'; payload: Record<string, unknown> }
-  | { type: 'login.submitted'; payload: { credential: AuthenticationResponseJSON } }
-  | { type: 'counter.read'; payload: Record<string, unknown> }
-  | { type: 'counter.increment'; payload: Record<string, unknown> }
-  | { type: 'realtime.ticket.requested'; payload: Record<string, unknown> }
-  | { type: 'session.ended'; payload: Record<string, unknown> }
-  | { type: 'pairing.started'; payload: Record<string, unknown> }
-  | { type: 'pairing.status.requested'; payload: { pairingId: string } }
-  | { type: 'pairing.cancelled'; payload: { pairingId: string } }
-  | {
-      type: 'pairing.registration.options.requested';
-      payload: { pairingId: string; claimId: string; claimSecret: string };
-    }
-  | {
-      type: 'pairing.registration.submitted';
-      payload: {
-        credential: RegistrationResponseJSON;
-        pairingId: string;
-        claimId: string;
-        claimSecret: string;
-      };
-    };
-
-export type PairingTransitionRequest = {
-  type: 'pairing.claim';
-  payload: { code: string };
-};
-
 type WorkerContext = {
   request: Request;
   environment: WorkerEnvironment;
   pathname: string;
   method: string;
   userId: string | null;
-  realtimeUserId: string | null;
+  liveSocketUserId: string | null;
   pairingId: string | null;
   cookieHeader: string | null;
   currentTime: number;
@@ -109,16 +107,18 @@ type WorkerContext = {
 
 type WorkerEvent = { type: 'worker.started' };
 
-type ReadTransitionInput = {
-  request: Request;
-};
-
 type SealCookieInput = {
   environment: WorkerEnvironment;
   name: string;
   context: string;
   value: unknown;
   maxAgeSeconds: number;
+};
+
+type OpenLiveSocketInput = {
+  environment: WorkerEnvironment;
+  userId: string;
+  request: Request;
 };
 
 type OpenCookieInput = {
@@ -161,30 +161,15 @@ type VerifyLoginInput = {
   credential: AuthenticationResponseJSON;
 };
 
-type CounterInput = {
-  environment: WorkerEnvironment;
-  userId: string;
-  sessionId: string;
-};
-
-type RealtimeTicketInput = {
-  environment: WorkerEnvironment;
-  userId: string;
-  sessionId: string;
-  currentTime: number;
-};
-
-type UpgradeRealtimeInput = {
-  environment: WorkerEnvironment;
-  userId: string;
-  request: Request;
-  currentTime: number;
-};
-
 type SessionInput = {
   environment: WorkerEnvironment;
   userId: string;
   sessionId: string;
+};
+
+type LiveSessionInput = SessionInput & {
+  sdpOffer?: string;
+  excludedProviders?: ('vertex-gemini' | 'amazon-nova-sonic' | 'azure-gpt-live')[];
 };
 
 type PairingStartInput = {
@@ -246,10 +231,6 @@ type VerifyPairingRegistrationInput = {
   currentTime: number;
 };
 
-function cookieIsSecure(environment: WorkerEnvironment): boolean {
-  return new URL(environment.WEBAUTHN_ORIGIN).protocol === 'https:';
-}
-
 export const workerMachine = setup({
   types: {
     context: {} as WorkerContext,
@@ -263,193 +244,8 @@ export const workerMachine = setup({
   },
   actors: {
     pairingCode: pairingCodeMachine,
-    readTransition: fromPromise<TransitionRequest | null, ReadTransitionInput>(
-      async ({ input }) => {
-        let body: unknown;
-        try {
-          body = await input.request.json();
-        } catch {
-          return null;
-        }
-        if (typeof body !== 'object' || body === null || Array.isArray(body)) return null;
-        const candidate = body as { type?: unknown; payload?: unknown };
-        if (typeof candidate.payload !== 'object' || candidate.payload === null) {
-          return null;
-        }
-        const payload = candidate.payload as Record<string, unknown>;
-
-        if (candidate.type === 'registration.options.requested') {
-          const name =
-            typeof payload.name === 'string' && payload.name.trim().length > 0
-              ? payload.name.trim()
-              : undefined;
-          const displayName =
-            typeof payload.displayName === 'string' &&
-            payload.displayName.trim().length > 0
-              ? payload.displayName.trim()
-              : undefined;
-          if (
-            (name !== undefined && name.length > 200) ||
-            (displayName !== undefined && displayName.length > 200)
-          ) {
-            return null;
-          }
-          return {
-            type: 'registration.options.requested',
-            payload: { name, displayName }
-          };
-        }
-
-        if (candidate.type === 'registration.submitted') {
-          const credential = payload.credential as
-            | Partial<RegistrationResponseJSON>
-            | undefined;
-          if (
-            !credential ||
-            typeof credential.id !== 'string' ||
-            typeof credential.rawId !== 'string' ||
-            credential.type !== 'public-key' ||
-            typeof credential.response !== 'object' ||
-            credential.response === null ||
-            typeof credential.response.clientDataJSON !== 'string' ||
-            typeof credential.response.attestationObject !== 'string'
-          ) {
-            return null;
-          }
-          return {
-            type: 'registration.submitted',
-            payload: { credential: credential as RegistrationResponseJSON }
-          };
-        }
-
-        if (candidate.type === 'login.options.requested') {
-          return { type: 'login.options.requested', payload: {} };
-        }
-
-        if (candidate.type === 'login.submitted') {
-          const credential = payload.credential as
-            | Partial<AuthenticationResponseJSON>
-            | undefined;
-          if (
-            !credential ||
-            typeof credential.id !== 'string' ||
-            typeof credential.rawId !== 'string' ||
-            credential.type !== 'public-key' ||
-            typeof credential.response !== 'object' ||
-            credential.response === null ||
-            typeof credential.response.clientDataJSON !== 'string' ||
-            typeof credential.response.authenticatorData !== 'string' ||
-            typeof credential.response.signature !== 'string'
-          ) {
-            return null;
-          }
-          return {
-            type: 'login.submitted',
-            payload: { credential: credential as AuthenticationResponseJSON }
-          };
-        }
-
-        if (
-          candidate.type === 'counter.read' ||
-          candidate.type === 'counter.increment' ||
-          candidate.type === 'realtime.ticket.requested' ||
-          candidate.type === 'session.ended' ||
-          candidate.type === 'pairing.started'
-        ) {
-          return { type: candidate.type, payload: {} };
-        }
-
-        if (
-          (candidate.type === 'pairing.status.requested' ||
-            candidate.type === 'pairing.cancelled') &&
-          typeof payload.pairingId === 'string' &&
-          payload.pairingId.length > 0 &&
-          payload.pairingId.length <= 200
-        ) {
-          return {
-            type: candidate.type,
-            payload: { pairingId: payload.pairingId }
-          };
-        }
-
-        if (
-          candidate.type === 'pairing.registration.options.requested' &&
-          typeof payload.pairingId === 'string' &&
-          typeof payload.claimId === 'string' &&
-          typeof payload.claimSecret === 'string'
-        ) {
-          return {
-            type: 'pairing.registration.options.requested',
-            payload: {
-              pairingId: payload.pairingId,
-              claimId: payload.claimId,
-              claimSecret: payload.claimSecret
-            }
-          };
-        }
-
-        if (candidate.type === 'pairing.registration.submitted') {
-          const credential = payload.credential as
-            | Partial<RegistrationResponseJSON>
-            | undefined;
-          if (
-            !credential ||
-            typeof credential.id !== 'string' ||
-            typeof credential.rawId !== 'string' ||
-            credential.type !== 'public-key' ||
-            typeof credential.response !== 'object' ||
-            credential.response === null ||
-            typeof credential.response.clientDataJSON !== 'string' ||
-            typeof credential.response.attestationObject !== 'string' ||
-            typeof payload.pairingId !== 'string' ||
-            typeof payload.claimId !== 'string' ||
-            typeof payload.claimSecret !== 'string'
-          ) {
-            return null;
-          }
-          return {
-            type: 'pairing.registration.submitted',
-            payload: {
-              credential: credential as RegistrationResponseJSON,
-              pairingId: payload.pairingId,
-              claimId: payload.claimId,
-              claimSecret: payload.claimSecret
-            }
-          };
-        }
-
-        return null;
-      }
-    ),
-    readPairingTransition: fromPromise<
-      PairingTransitionRequest | null,
-      ReadTransitionInput
-    >(async ({ input }) => {
-      let body: unknown;
-      try {
-        body = await input.request.json();
-      } catch {
-        return null;
-      }
-      if (typeof body !== 'object' || body === null || Array.isArray(body)) return null;
-      const candidate = body as { type?: unknown; payload?: unknown };
-      if (typeof candidate.payload !== 'object' || candidate.payload === null) {
-        return null;
-      }
-      const payload = candidate.payload as Record<string, unknown>;
-      if (
-        candidate.type !== 'pairing.claim' ||
-        typeof payload.code !== 'string' ||
-        payload.code.trim().length === 0 ||
-        payload.code.length > 500
-      ) {
-        return null;
-      }
-      return {
-        type: 'pairing.claim',
-        payload: { code: payload.code.trim() }
-      };
-    }),
+    readTransition: transitionRequestMachine,
+    readPairingTransition: pairingTransitionRequestMachine,
     sealCookie: fromPromise<string, SealCookieInput>(async ({ input }) => {
       if (input.environment.CHALLENGE_COOKIE_SECRET.length < 32) {
         throw new Error('CHALLENGE_COOKIE_SECRET must contain at least 32 characters.');
@@ -476,7 +272,10 @@ export const workerMachine = setup({
         textEncoder.encode(JSON.stringify(input.value))
       );
       const sealedValue = `${isoBase64URL.fromBuffer(initializationVector)}.${isoBase64URL.fromBuffer(new Uint8Array(ciphertext))}`;
-      const secureAttribute = cookieIsSecure(input.environment) ? '; Secure' : '';
+      const secureAttribute =
+        new URL(input.environment.WEBAUTHN_ORIGIN).protocol === 'https:'
+          ? '; Secure'
+          : '';
       return `${input.name}=${sealedValue}; Path=/; HttpOnly${secureAttribute}; SameSite=Lax; Max-Age=${input.maxAgeSeconds}`;
     }),
     openCookie: fromPromise<OpenCookieResult, OpenCookieInput>(async ({ input }) => {
@@ -658,7 +457,13 @@ export const workerMachine = setup({
           userName: input.challenge.userName,
           displayName: input.challenge.displayName,
           challenge: input.challenge.challenge,
-          expectedOrigin: input.environment.WEBAUTHN_ORIGIN,
+          expectedOrigin: [
+            input.environment.WEBAUTHN_ORIGIN,
+            ...(input.environment.WEBAUTHN_ANDROID_ORIGINS ?? '')
+              .split(',')
+              .map((origin) => origin.trim())
+              .filter((origin) => origin.length > 0)
+          ],
           expectedRpId: input.environment.WEBAUTHN_RP_ID,
           credential: input.credential
         });
@@ -677,7 +482,13 @@ export const workerMachine = setup({
         claimId: input.challenge.claimId,
         claimSecret: input.claimSecret,
         challenge: input.challenge.challenge,
-        expectedOrigin: input.environment.WEBAUTHN_ORIGIN,
+        expectedOrigin: [
+          input.environment.WEBAUTHN_ORIGIN,
+          ...(input.environment.WEBAUTHN_ANDROID_ORIGINS ?? '')
+            .split(',')
+            .map((origin) => origin.trim())
+            .filter((origin) => origin.length > 0)
+        ],
         expectedRpId: input.environment.WEBAUTHN_RP_ID,
         credential: input.credential,
         currentTime: input.currentTime
@@ -698,83 +509,28 @@ export const workerMachine = setup({
         commandId: `login:${input.challenge.ceremonyId}`,
         userId: input.userId,
         challenge: input.challenge.challenge,
-        expectedOrigin: input.environment.WEBAUTHN_ORIGIN,
+        expectedOrigin: [
+          input.environment.WEBAUTHN_ORIGIN,
+          ...(input.environment.WEBAUTHN_ANDROID_ORIGINS ?? '')
+            .split(',')
+            .map((origin) => origin.trim())
+            .filter((origin) => origin.length > 0)
+        ],
         expectedRpId: input.environment.WEBAUTHN_RP_ID,
         credential: input.credential
       });
     }),
-    readCounter: fromPromise<UserResult, CounterInput>(async ({ input }) => {
-      const user = input.environment.USER.getByName(input.userId);
-      return user.transition({
-        type: 'counter.read',
-        commandId: crypto.randomUUID(),
-        userId: input.userId,
-        sessionId: input.sessionId
-      });
-    }),
-    incrementCounter: fromPromise<UserResult, CounterInput>(async ({ input }) => {
-      const user = input.environment.USER.getByName(input.userId);
-      return user.transition({
-        type: 'counter.increment',
-        commandId: crypto.randomUUID(),
-        userId: input.userId,
-        sessionId: input.sessionId
-      });
-    }),
-    requestRealtimeTicket: fromPromise<UserResult, RealtimeTicketInput>(
+    openLiveSocket: fromPromise<Response, OpenLiveSocketInput>(
       async ({ input }) => {
-        const user = input.environment.USER.getByName(input.userId);
-        return user.transition({
-          type: 'realtime.ticket',
-          commandId: `realtime-ticket:${crypto.randomUUID()}`,
-          userId: input.userId,
-          sessionId: input.sessionId,
-          currentTime: input.currentTime
-        });
-      }
-    ),
-    upgradeRealtime: fromPromise<Response, UpgradeRealtimeInput>(
-      async ({ input }) => {
-        if (input.request.headers.get('upgrade')?.toLowerCase() !== 'websocket') {
-          return Response.json(
-            {
-              type: 'realtime.failed',
-              payload: {
-                error: {
-                  code: 'upgrade_required',
-                  message: 'Use a WebSocket upgrade.',
-                  retryable: false
-                }
-              }
-            },
-            { status: 426, headers: jsonHeaders }
-          );
-        }
-        const origin = input.request.headers.get('origin');
-        if (origin !== null && origin !== input.environment.WEBAUTHN_ORIGIN) {
-          return Response.json(
-            {
-              type: 'realtime.failed',
-              payload: {
-                error: {
-                  code: 'origin_not_allowed',
-                  message: 'The realtime origin is not allowed.',
-                  retryable: false
-                }
-              }
-            },
-            { status: 403, headers: jsonHeaders }
-          );
-        }
         const ticket = new URL(input.request.url).searchParams.get('ticket');
         if (!ticket) {
           return Response.json(
             {
-              type: 'realtime.failed',
+              type: 'live.ticket.failed',
               payload: {
                 error: {
-                  code: 'realtime_ticket_missing',
-                  message: 'A realtime ticket is required.',
+                  code: 'live_ticket_missing',
+                  message: 'A live ticket is required.',
                   retryable: false
                 }
               }
@@ -784,29 +540,66 @@ export const workerMachine = setup({
         }
         const user = input.environment.USER.getByName(input.userId);
         const result = await user.transition({
-          type: 'realtime.ticket.consume',
-          commandId: `realtime-connect:${crypto.randomUUID()}`,
+          type: 'live.ticket.consume',
+          commandId: crypto.randomUUID(),
           userId: input.userId,
-          ticket,
-          currentTime: input.currentTime
+          ticket
         });
-        if (!result.ok || result.kind !== 'realtimeTicketConsumed') {
+        if (!result.ok || result.kind !== 'liveTicket') {
           const error = result.ok
             ? {
-                code: 'realtime_ticket_invalid',
-                message: 'The realtime ticket is invalid.',
+                code: 'unexpected_result',
+                message: 'The live ticket returned an unexpected result.',
                 retryable: false
               }
             : result.error;
           return Response.json(
-            { type: 'realtime.failed', payload: { error } },
+            { type: 'live.ticket.failed', payload: { error } },
             { status: 401, headers: jsonHeaders }
           );
         }
+        if (result.provider !== 'vertex-gemini') {
+          return Response.json(
+            {
+              type: 'live.ticket.failed',
+              payload: {
+                error: {
+                  code: 'live_relay_unsupported',
+                  message: 'This provider does not use a relay WebSocket.',
+                  retryable: false
+                }
+              }
+            },
+            { status: 400, headers: jsonHeaders }
+          );
+        }
         const headers = new Headers(input.request.headers);
-        headers.set(realtimeUserHeader, result.userId);
-        headers.set(realtimeSessionHeader, result.sessionId);
+        headers.set('x-agent-please-live-provider', result.provider);
         return user.fetch(new Request(input.request, { headers }));
+      }
+    ),
+    readSession: fromPromise<UserResult, SessionInput>(async ({ input }) => {
+      const user = input.environment.USER.getByName(input.userId);
+      return user.transition({
+        type: 'session.read',
+        commandId: crypto.randomUUID(),
+        userId: input.userId,
+        sessionId: input.sessionId
+      });
+    }),
+    requestLiveSession: fromPromise<UserResult, LiveSessionInput>(
+      async ({ input }) => {
+        const user = input.environment.USER.getByName(input.userId);
+        return user.transition({
+          type: 'live.session.requested',
+          commandId: crypto.randomUUID(),
+          userId: input.userId,
+          sessionId: input.sessionId,
+          ...(input.sdpOffer ? { sdpOffer: input.sdpOffer } : {}),
+          ...(input.excludedProviders
+            ? { excludedProviders: input.excludedProviders }
+            : {})
+        });
       }
     ),
     revokeSession: fromPromise<UserResult, SessionInput>(async ({ input }) => {
@@ -873,7 +666,7 @@ export const workerMachine = setup({
   context: ({ input }) => {
     const pathname = new URL(input.request.url).pathname;
     const userTransition = /^\/user\/([^/]{1,200})\/transition$/.exec(pathname);
-    const realtimeUser = /^\/user\/([^/]{1,200})\/ws$/.exec(pathname);
+    const liveSocket = /^\/user\/([^/]{1,200})\/ws$/.exec(pathname);
     const pairingTransition = /^\/pairing\/([^/]{1,200})\/transition$/.exec(
       pathname
     );
@@ -883,7 +676,7 @@ export const workerMachine = setup({
       pathname,
       method: input.request.method,
       userId: userTransition?.[1] ?? null,
-      realtimeUserId: realtimeUser?.[1] ?? null,
+      liveSocketUserId: liveSocket?.[1] ?? null,
       pairingId: pairingTransition?.[1] ?? null,
       cookieHeader: input.request.headers.get('cookie'),
       currentTime: input.currentTime,
@@ -945,20 +738,18 @@ export const workerMachine = setup({
         },
         {
           guard: ({ context }) =>
-            context.realtimeUserId !== null && context.method === 'GET',
-          target: 'upgradingRealtime'
+            context.liveSocketUserId !== null && context.method === 'GET',
+          target: 'openingLiveSocket'
         },
         {
-          guard: ({ context }) => context.realtimeUserId !== null,
+          guard: ({ context }) => context.liveSocketUserId !== null,
           target: 'responding',
           actions: assign({
             response: () =>
               Response.json(
                 {
                   type: 'worker.method_not_allowed',
-                  payload: {
-                    error: { code: 'method_not_allowed', message: 'Use GET.' }
-                  }
+                  payload: { error: { code: 'method_not_allowed', message: 'Use GET.' } }
                 },
                 { status: 405, headers: { ...jsonHeaders, Allow: 'GET' } }
               )
@@ -1016,18 +807,17 @@ export const workerMachine = setup({
         }
       ]
     },
-    upgradingRealtime: {
+    openingLiveSocket: {
       invoke: {
-        src: 'upgradeRealtime',
+        src: 'openLiveSocket',
         input: ({ context }) => {
-          if (!context.realtimeUserId) {
-            throw new Error('A realtime user id is required.');
+          if (!context.liveSocketUserId) {
+            throw new Error('A user id is required for the live socket.');
           }
           return {
             environment: context.environment,
-            userId: context.realtimeUserId,
-            request: context.request,
-            currentTime: context.currentTime
+            userId: context.liveSocketUserId,
+            request: context.request
           };
         },
         onDone: {
@@ -1040,14 +830,14 @@ export const workerMachine = setup({
             response: ({ event }) =>
               Response.json(
                 {
-                  type: 'realtime.failed',
+                  type: 'live.ticket.failed',
                   payload: {
                     error: {
-                      code: 'realtime_upgrade_failed',
+                      code: 'live_socket_failed',
                       message:
                         event.error instanceof Error
                           ? event.error.message
-                          : 'The realtime connection could not be established.',
+                          : 'The live socket could not be opened.',
                       retryable: true
                     }
                   }
@@ -1349,11 +1139,12 @@ export const workerMachine = setup({
         },
         {
           guard: ({ context }) =>
-            (context.transition?.type === 'counter.read' ||
-              context.transition?.type === 'counter.increment' ||
-              context.transition?.type === 'realtime.ticket.requested' ||
+            (context.transition?.type === 'session.read' ||
+              context.transition?.type === 'live.session.requested' ||
               context.transition?.type === 'session.ended') &&
-            context.userId === 'anonymous',
+            context.userId !== null &&
+            (context.userId === 'anonymous' ||
+              userIdentifierPattern.test(context.userId)),
           target: 'restoringSessionCookie'
         },
         {
@@ -2749,17 +2540,13 @@ export const workerMachine = setup({
     dispatchingSession: {
       always: [
         {
-          guard: ({ context }) => context.transition?.type === 'counter.read',
-          target: 'readingCounter'
-        },
-        {
-          guard: ({ context }) => context.transition?.type === 'counter.increment',
-          target: 'incrementingCounter'
+          guard: ({ context }) => context.transition?.type === 'session.read',
+          target: 'readingSession'
         },
         {
           guard: ({ context }) =>
-            context.transition?.type === 'realtime.ticket.requested',
-          target: 'requestingRealtimeTicket'
+            context.transition?.type === 'live.session.requested',
+          target: 'requestingLiveSession'
         },
         {
           guard: ({ context }) => context.transition?.type === 'session.ended',
@@ -3001,9 +2788,9 @@ export const workerMachine = setup({
         }
       }
     },
-    readingCounter: {
+    readingSession: {
       invoke: {
-        src: 'readCounter',
+        src: 'readSession',
         input: ({ context }) => {
           if (!context.sessionCookie) {
             throw new Error('A session is required.');
@@ -3019,11 +2806,11 @@ export const workerMachine = setup({
           actions: assign({
             response: ({ event }) => {
               const result = event.output;
-              if (result.ok && result.kind === 'counter') {
+              if (result.ok && result.kind === 'session') {
                 return Response.json(
                   {
-                    type: 'counter.read',
-                    payload: { user: result.user, counter: result.counter }
+                    type: 'session.read',
+                    payload: { user: result.user }
                   },
                   { headers: jsonHeaders }
                 );
@@ -3031,13 +2818,13 @@ export const workerMachine = setup({
               const error = result.ok
                 ? {
                     code: 'unexpected_result',
-                    message: 'The counter read returned an unexpected result.',
+                    message: 'The session read returned an unexpected result.',
                     retryable: false
                   }
                 : result.error;
               return Response.json(
                 {
-                  type: 'counter.failed',
+                  type: 'session.failed',
                   payload: { error }
                 },
                 {
@@ -3054,14 +2841,14 @@ export const workerMachine = setup({
             response: ({ event }) =>
               Response.json(
                 {
-                  type: 'counter.failed',
+                  type: 'session.failed',
                   payload: {
                     error: {
-                      code: 'counter_read_failed',
+                      code: 'session_read_failed',
                       message:
                         event.error instanceof Error
                           ? event.error.message
-                          : 'The counter could not be read.',
+                          : 'The session could not be read.',
                       retryable: true
                     }
                   }
@@ -3072,89 +2859,22 @@ export const workerMachine = setup({
         }
       }
     },
-    incrementingCounter: {
+    requestingLiveSession: {
       invoke: {
-        src: 'incrementCounter',
+        src: 'requestLiveSession',
         input: ({ context }) => {
-          if (!context.sessionCookie) {
-            throw new Error('A session is required.');
-          }
-          return {
-            environment: context.environment,
-            userId: context.sessionCookie.userId,
-            sessionId: context.sessionCookie.sessionId
-          };
-        },
-        onDone: {
-          target: 'responding',
-          actions: assign({
-            response: ({ event }) => {
-              const result = event.output;
-              if (result.ok && result.kind === 'counter') {
-                return Response.json(
-                  {
-                    type: 'counter.incremented',
-                    payload: { user: result.user, counter: result.counter }
-                  },
-                  { headers: jsonHeaders }
-                );
-              }
-              const error = result.ok
-                ? {
-                    code: 'unexpected_result',
-                    message: 'The counter increment returned an unexpected result.',
-                    retryable: false
-                  }
-                : result.error;
-              return Response.json(
-                {
-                  type: 'counter.failed',
-                  payload: { error }
-                },
-                {
-                  status: result.ok ? 500 : result.error.retryable ? 500 : 401,
-                  headers: jsonHeaders
-                }
-              );
-            }
-          })
-        },
-        onError: {
-          target: 'responding',
-          actions: assign({
-            response: ({ event }) =>
-              Response.json(
-                {
-                  type: 'counter.failed',
-                  payload: {
-                    error: {
-                      code: 'counter_increment_failed',
-                      message:
-                        event.error instanceof Error
-                          ? event.error.message
-                          : 'The counter could not be incremented.',
-                      retryable: true
-                    }
-                  }
-                },
-                { status: 500, headers: jsonHeaders }
-              )
-          })
-        }
-      }
-    },
-    requestingRealtimeTicket: {
-      invoke: {
-        src: 'requestRealtimeTicket',
-        input: ({ context }) => {
-          if (!context.sessionCookie) {
-            throw new Error('A session is required.');
+          if (
+            !context.sessionCookie ||
+            context.transition?.type !== 'live.session.requested'
+          ) {
+            throw new Error('A session and live session request are required.');
           }
           return {
             environment: context.environment,
             userId: context.sessionCookie.userId,
             sessionId: context.sessionCookie.sessionId,
-            currentTime: context.currentTime
+            sdpOffer: context.transition.payload.sdpOffer,
+            excludedProviders: context.transition.payload.excludedProviders
           };
         },
         onDone: {
@@ -3162,14 +2882,14 @@ export const workerMachine = setup({
           actions: assign({
             response: ({ event }) => {
               const result = event.output;
-              if (result.ok && result.kind === 'realtimeTicket') {
+              if (result.ok && result.kind === 'liveSession') {
                 return Response.json(
                   {
-                    type: 'realtime.ticket.issued',
+                    type: 'live.session.created',
                     payload: {
-                      ticket: result.ticket,
-                      userId: result.userId,
-                      expiresAt: result.expiresAt
+                      sessionId: result.sessionId,
+                      provider: result.provider,
+                      transport: result.transport
                     }
                   },
                   { headers: jsonHeaders }
@@ -3178,14 +2898,18 @@ export const workerMachine = setup({
               const error = result.ok
                 ? {
                     code: 'unexpected_result',
-                    message: 'The realtime ticket request returned an unexpected result.',
+                    message:
+                      'The live session request returned an unexpected result.',
                     retryable: false
                   }
                 : result.error;
               return Response.json(
-                { type: 'realtime.failed', payload: { error } },
                 {
-                  status: result.ok ? 500 : result.error.retryable ? 500 : 401,
+                  type: 'live.session.failed',
+                  payload: { error }
+                },
+                {
+                  status: result.ok ? 500 : result.error.retryable ? 503 : 400,
                   headers: jsonHeaders
                 }
               );
@@ -3198,14 +2922,14 @@ export const workerMachine = setup({
             response: ({ event }) =>
               Response.json(
                 {
-                  type: 'realtime.failed',
+                  type: 'live.session.failed',
                   payload: {
                     error: {
-                      code: 'realtime_ticket_failed',
+                      code: 'live_session_failed',
                       message:
                         event.error instanceof Error
                           ? event.error.message
-                          : 'The realtime ticket could not be created.',
+                          : 'The live session could not be created.',
                       retryable: true
                     }
                   }
@@ -3233,9 +2957,11 @@ export const workerMachine = setup({
           target: 'responding',
           actions: assign({
             response: ({ context }) => {
-              const secureAttribute = cookieIsSecure(context.environment)
-                ? '; Secure'
-                : '';
+              const secureAttribute =
+                new URL(context.environment.WEBAUTHN_ORIGIN).protocol ===
+                'https:'
+                  ? '; Secure'
+                  : '';
               return Response.json(
                 {
                   type: 'session.ended',

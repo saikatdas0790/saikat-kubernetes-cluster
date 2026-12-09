@@ -1,0 +1,12 @@
+---
+- name: Unmount one retired RustFS disk before cloud detachment
+  hosts: "{{ target_host | default('localhost') }}"
+  gather_facts: false
+  become: true
+  any_errors_fatal: true
+  serial: 1
+  tasks:
+    - name: Retire the declared disk without erasing it
+      ansible.builtin.import_role:
+        name: storage-rustfs
+        tasks_from: retire-disk.yml

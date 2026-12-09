@@ -2,6 +2,14 @@
 
 Backend for Agent Please. A stateless Worker routes transitions to per-user Durable Objects. The production deployment is declared in `kubernetes/apps/agent-please-durable-object/` and exposed at `api.agentp.lease`.
 
+`WEBAUTHN_ANDROID_ORIGINS` is a comma-separated list of Android WebAuthn
+origins (`android:apk-key-hash:<sha256>`). Each WebAuthn verification actor in
+`workerMachine.ts` combines it with `WEBAUTHN_ORIGIN` for its `expectedOrigin`
+check; the web origin remains the first entry so cookie security and origin
+checks are unchanged. Production configures it in the SOPS-encrypted `wrangler.json`; the
+web app's `/.well-known/assetlinks.json` must carry the matching signing
+certificate fingerprint.
+
 `openapi.yaml` is the hand-maintained contract for native clients. Cloudflare Workers and Durable Objects have no native OpenAPI generation; the official Chanfana library only covers Hono/itty-router endpoints, not Durable Object RPC. Revisit generation if native support or a suitable router migration lands.
 
 ## Generated binding types
@@ -12,17 +20,18 @@ Backend for Agent Please. A stateless Worker routes transitions to per-user Dura
 
 ## Source layout
 
-`src/worker.ts` is the Worker entry point and exports the `User` and `Pairing` Durable Object classes. `src/workerMachine.ts` and `src/worker.test.ts` stay beside it because they own the top-level HTTP router.
+`src/worker.ts` is the Worker entry point and exports the `User` and `Pairing` Durable Object classes. `src/workerMachine.ts` and `src/worker.test.ts` stay beside it because they own the top-level HTTP router. `src/transitionRequestMachine.ts` parses untrusted transition bodies as `read JSON → validate envelope → route by type → validate payload`, with terminal valid/invalid states; do not replace it with a chain of conditionals in `workerMachine`.
 
-Durable Objects are organized by their route, with their state machines colocated in a `_components/` folder, mirroring the web app:
+Durable Objects are organized by their route, with their state machines colocated in a `_components/` folder, mirroring the web app. Consumers import directly from the machine files; do not add barrel/re-export modules:
 
-- `src/routes/user/user.ts` — the per-user Durable Object.
-- `src/routes/user/_components/userMachine.ts` — registration, login, sessions, counters, pairing, and tickets.
-- `src/routes/user/_components/realtimeMachine.ts` — hibernatable WebSocket protocol decisions.
+- `src/routes/user/user.ts` — the thin per-user Durable Object entry point; it starts actors and returns their output.
+- `src/routes/user/_components/userMachine.ts` — registration, login, sessions, pairing, and live-provider session/ticket lifecycle. It also exports `userFetchMachine`, which owns relay WebSocket request validation, user lookup, socket-pair creation, and relay startup.
+- `src/routes/user/_components/live/` — provider selection and adapters for Vertex Live, Amazon Nova Sonic, and Azure GPT Live. `providerSelectionMachine.ts` owns configured-provider resolution, session creation, and fallback; adapters only perform provider I/O. Vertex uses a relay WebSocket because it is server-to-server authenticated; AWS and Azure use direct client transports with backend-vended credentials/session setup. `protocolMachine.ts` owns `protocolMachine`: shared byte/text encoding, Vertex PCM16 audio conversion, and normalized client-message parsing. Callers use its pure `protocolTransition`; do not split these into separate encoding/audio helper modules. `vertexMachine.ts` owns Vertex authentication, relay session creation, relay lifecycle, and Vertex protocol mapping. Configuration resolution and protocol mapping are actions inside the machine; service-account signing/token exchange, socket creation, and relay event subscription are actors. Exported functions are thin machine entry points, not helper layers. `awsMachine.ts` owns AWS SigV4 signing, AssumeRole session creation, request construction, and STS XML parsing; its actors and pure transition logic stay in that file. `azureMachine.ts` owns Azure session creation and sideband lifecycle; its HTTP and WebSocket effects are actors in that file. Provider configuration is colocated with its consumer: provider order and resolution in `providerSelectionMachine.ts`, and Vertex/AWS/Azure defaults in their respective machine files.
+- Keep shared provider error construction on the live protocol's `LiveProviderError` type. Keep lifecycle-specific retry decisions beside the state that drives them, not in an error helper module.
 - `src/routes/pairing/pairing.ts` — the per-code rendezvous Durable Object.
 - `src/routes/pairing/_components/pairingMachine.ts` — the rendezvous lifecycle.
 - `src/routes/pairing/_components/pairingCodeMachine.ts` — word-code generation and hashing.
-- `src/lib/types.ts` — shared type-only declarations.
+- `src/lib/types.ts` — only the shared `WorkerEnvironment` alias. Command, result, challenge, and transport types are colocated with the state machine that owns them: `workerMachine.ts`, `userMachine.ts`, `pairingMachine.ts`, and `live/protocolMachine.ts`.
 
 ## Transition API
 
@@ -35,7 +44,7 @@ Content-Type: application/json
 { "type": "<transition.type>", "payload": { ... } }
 ```
 
-The browser generates the UUID for a new registration and uses the same UUID for both registration transitions. The Worker extracts the UUID from the path and routes to `USER.getByName(uuid)`. Login options and session-scoped counter commands use the `anonymous` path because the user is identified by the passkey assertion or session cookie. Pairing claims use `POST /pairing/<pairing-id>/transition`; the pairing id is a hash of the normalized word code. A future agent API can use the same shape under a different machine name.
+The browser generates the UUID for a new registration and uses the same UUID for both registration transitions. The Worker extracts the UUID from the path and routes to `USER.getByName(uuid)`. Login options and session-scoped commands use the `anonymous` path because the user is identified by the passkey assertion or session cookie. Pairing claims use `POST /pairing/<pairing-id>/transition`; the pairing id is a hash of the normalized word code. A future agent API can use the same shape under a different machine name.
 
 Current transitions:
 
@@ -43,10 +52,10 @@ Current transitions:
 - `registration.submitted` with `{ credential }` returns `registration.completed` with the user and a session cookie, or `registration.failed`.
 - `login.options.requested` returns `login.options.issued` with WebAuthn request options and a login challenge cookie.
 - `login.submitted` with `{ credential }` returns `login.completed` with the user and a session cookie, or `login.failed`. The assertion's `userHandle` must identify the UUID in the path.
-- `counter.read` returns `counter.read` with the user and current value. It requires a valid session cookie.
-- `counter.increment` returns `counter.incremented` with the user and new value. It requires a valid session cookie.
-- `realtime.ticket.requested` returns `realtime.ticket.issued` with a single-use ticket, the user id, and an expiry. It requires a valid session cookie. The ticket authenticates the WebSocket upgrade at `GET /user/<uuid>/ws?ticket=<ticket>`.
+- `session.read` returns `session.read` with the authenticated user. It requires a valid session cookie.
 - `session.ended` revokes the session and clears the session cookie.
+- `live.session.requested` with `{ sdpOffer?, excludedProviders? }` returns `live.session.created` with the selected provider and transport, or `live.session.failed`. It requires a valid session cookie. Provider order is `vertex-gemini`, `amazon-nova-sonic`, `azure-gpt-live` unless `LIVE_PROVIDER_ORDER` overrides it. The User DO persists a single-use relay ticket for Vertex sessions. The AWS transport includes `systemInstructions`; clients must send the Nova Sonic `SYSTEM` content block before any user audio or text.
+- `GET /user/<uuid>/ws?ticket=<ticket>` upgrades the Vertex relay. The Worker consumes the ticket through the same User DO before forwarding the WebSocket; the DO attaches the provider relay. The ticket is the only credential on this route.
 - `pairing.started` creates a short-lived pairing grant and returns the word code. It requires a valid session cookie.
 - `pairing.status.requested` with `{ pairingId }` returns the pairing status for the authenticated user.
 - `pairing.cancelled` with `{ pairingId }` cancels an outstanding pairing.
@@ -56,21 +65,13 @@ Current transitions:
 
 Responses use `{ type, payload }` envelopes. HTTP status codes still describe transport and server failures. The Worker never exposes raw Durable Object IDs. Cookies are `HttpOnly`, `SameSite=Lax`, and `Secure` when `WEBAUTHN_ORIGIN` is HTTPS.
 
-## Realtime counter
-
-`GET /user/<uuid>/ws?ticket=<ticket>` upgrades to a hibernatable WebSocket. The Worker validates the `Origin` when one is present, consumes the single-use ticket through the user actor, and forwards the upgrade to the User Durable Object with the authenticated identity in internal headers. Tickets live in `realtime_tickets` for 60 seconds and are deleted on use.
-
-`routes/user/user.ts` is a thin runtime adapter: it creates the socket pair through `realtimeMachine` ports, calls `ctx.acceptWebSocket`, persists the identity with `serializeAttachment`, and forwards `webSocketMessage`/`webSocketClose`/`webSocketError` events to `realtimeMachine`. Protocol decisions are states and guards in `realtimeMachine`, not imperative branches in the Durable Object class.
-
-The runtime owns connection state. Do not keep an in-memory registry of sockets: hibernation discards it, while `ctx.getWebSockets()` still returns connected clients. Broadcast uses `getWebSockets()` so devices that connected before a hibernation cycle keep receiving updates. Each connection's identity is restored from `deserializeAttachment()` when the Durable Object wakes.
-
-On connect the socket receives `{ "type": "counter.snapshot", "payload": { "counter": <n> } }`. Every successful `counter.increment` broadcasts `{ "type": "counter.updated", "payload": { "counter": <n> } }` to all of the user's sockets. Clients may send `{ "type": "counter.read" }` to request a fresh snapshot. The WebSocket is a notification channel; increments still go through the authenticated transition API.
-
 ## State machines
 
 `worker.ts` only starts `workerMachine` and returns its response. `workerMachine` owns HTTP routing, transition validation, WebAuthn option creation, challenge-cookie encryption and expiry, and the call to the user actor.
 
-`routes/user/user.ts` starts `userMachine`, exposes the generic `transition(command)` RPC adapter, and adapts the Hibernation WebSocket runtime handlers to `realtimeMachine`. `userMachine` owns storage initialization, WebAuthn verification, relational persistence, idempotency, and command completion. `realtimeMachine` owns realtime protocol decisions as states and guards. The Durable Object is the per-user actor; XState is the explicit transition layer. Do not add registration-specific methods or protocol branches to `user.ts`.
+All non-UI logic belongs to an owning state machine: state/context for data, pure transition logic for computation, and actors for side effects. Do not create standalone helper modules for pure transformations. Use XState's `initialTransition`/`transition` when a machine's computation is pure and needs no actor lifecycle.
+
+`routes/user/user.ts` starts `userMachine` and exposes the generic `transition(command)` RPC adapter. `userMachine` owns storage initialization, WebAuthn verification, relational persistence, idempotency, and command completion. The Durable Object is the per-user actor; XState is the explicit transition layer. Do not add registration-specific methods to `user.ts`.
 
 `routes/pairing/pairing.ts` is the per-code rendezvous actor. It owns only ephemeral claim state and forwards claims to the user actor. The user actor remains the source of truth for pairing grants and passkeys. `pairingCodeMachine.ts` owns word-code generation and hashing; `pairingMachine.ts` owns the rendezvous lifecycle. Do not reintroduce standalone helper modules for these operations.
 
@@ -83,14 +84,12 @@ Cloudflare's [Durable Objects rules](https://developers.cloudflare.com/durable-o
 SQLite is the source of truth. Tables are relational:
 
 - `user_profile` holds the single user for this Durable Object.
-- `passkeys` holds credential IDs, public keys, counters, transports, device type, and backup state.
-- `counters` holds the per-user counter, initialized to zero during registration.
+- `passkeys` holds credential IDs, public keys, WebAuthn signature counters, transports, device type, and backup state.
 - `sessions` holds server-side login sessions with expiry timestamps.
-- `realtime_tickets` holds single-use WebSocket admission tickets bound to a user and session.
 - `device_pairings` holds short-lived device-enrollment grants, claim hashes, status, and the linked credential id.
 - `processed_commands` stores command IDs and their small result payloads for idempotency.
 
-Registration writes the profile, passkey, counter, session, and processed command in one `transactionSync()` transaction. Login updates the passkey counter, inserts a session, and records the processed command in one transaction. Device enrollment inserts the additional passkey, creates a session, consumes the pairing grant, and records the processed command in one transaction. Counter reads and increments validate the session and execute their SQL in transactions. A successful increment broadcasts the new value to the user's realtime sockets through `realtimeMachine`; reads do not broadcast. A retried command returns the stored result instead of inserting duplicate rows. Do not serialize an ever-growing XState snapshot into SQLite.
+Registration writes the profile, passkey, session, and processed command in one `transactionSync()` transaction. Login updates the passkey signature counter, inserts a session, and records the processed command in one transaction. Device enrollment inserts the additional passkey, creates a session, consumes the pairing grant, and records the processed command in one transaction. Session reads validate the session and execute their SQL in a transaction. Do not serialize an ever-growing XState snapshot into SQLite.
 
 The registration challenge lives in the encrypted cookie between the two HTTP requests. The Worker is stateless. The cookie contains the user id, WebAuthn challenge, display data, and expiry. The Worker machine checks the cookie's user id against the path and enforces expiry before invoking the user actor.
 
@@ -98,14 +97,16 @@ The registration challenge lives in the encrypted cookie between the two HTTP re
 
 Use XState v5 stable. The app uses `@simplewebauthn/server`, `xstate`, and the Cloudflare Workers Vitest integration.
 
-From the repository root, `mise run agent-please-durable-object-dev` starts the `agent-please-durable-object` daemon with `wrangler dev` on `http://localhost:8787` and supplies `CHALLENGE_COOKIE_SECRET` from the root age-encrypted `AGENT_PLEASE_CHALLENGE_COOKIE_SECRET` value. It sets `WEBAUTHN_ORIGIN=http://localhost:5173` and `WEBAUTHN_RP_ID=localhost` for the Vite dev server. Manage it with `mise daemons ls`, `mise daemons logs agent-please-durable-object`, `mise daemons restart`, and `mise daemons stop`. Do not create a per-app secret file or launch it with an ad-hoc background shell command. Direct `npm run dev` requires `CHALLENGE_COOKIE_SECRET` in the environment.
+From the repository root, `mise run agent-please-durable-object-dev` starts the `agent-please-durable-object` daemon with `wrangler dev` on `http://localhost:8787`. It passes the WebAuthn configuration, the `LIVE_*`/`VERTEX_*` declarations from root `mise.toml`, and the age-encrypted provider credentials into the Worker. `LIVE_RELAY_BASE_URL` points at `ws://localhost:8787` locally and defaults to `wss://api.agentp.lease` in production. Manage the daemon with `mise daemons ls`, `mise daemons logs agent-please-durable-object`, `mise daemons restart`, and `mise daemons stop`. Do not create a per-app secret file or launch it with an ad-hoc background shell command. Direct `npm run dev` requires `CHALLENGE_COOKIE_SECRET` in the environment.
+
+`mise run agent-please-live-credentials` provisions the cloud-side identities through the `agent_please_live` Ansible role: a Vertex service account, an AWS caller user/role pair, and a read of the existing Azure API key. It writes transient credentials to `/tmp/agent-please-live-credentials`; encrypt them into root `mise.toml` and the production `wrangler.sops.yaml`, then delete that directory. The role temporarily overrides the project's service-account-key policy and restores the inherited policy in an `always` block.
 
 From this directory:
 
 - `npm run generate-types` regenerates `worker-configuration.d.ts` from `wrangler.jsonc`.
 - `npm run check` regenerates binding types and type-checks the Worker, machines, and tests.
-- `npm test` runs the workerd unit and integration tests, including `realtimeMachine` transitions and two-socket counter fan-out.
-- `npm run test:browser` starts `wrangler dev` with a test-only secret and runs the Chromium virtual-authenticator registration, login, counter, realtime WebSocket fan-out, and logout test.
+- `npm test` runs the workerd unit and integration tests.
+- `npm run test:browser` starts `wrangler dev` with a test-only secret and runs the Chromium virtual-authenticator registration, login, session, and logout test.
 - `npm run build` bundles the Worker into `kubernetes/apps/agent-please-durable-object/dist/worker.js`.
 
 From the repository root:

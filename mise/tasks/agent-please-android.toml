@@ -1,0 +1,53 @@
+[agent-please-android-build]
+description = "Build the Agent Please Android debug APK"
+dir = "apps/agent-please/android"
+run = '''
+set -euo pipefail
+if [[ -z "${ANDROID_HOME:-}" ]]; then
+  if [[ -d "$HOME/Library/Android/sdk" ]]; then
+    export ANDROID_HOME="$HOME/Library/Android/sdk"
+  elif [[ -d "$HOME/Android/Sdk" ]]; then
+    export ANDROID_HOME="$HOME/Android/Sdk"
+  else
+    echo "Android SDK not found; install Android Studio or set ANDROID_HOME."
+    exit 1
+  fi
+fi
+./gradlew :app:assembleDebug
+'''
+
+[agent-please-android-test]
+description = "Run Agent Please Android state machine and transport tests"
+dir = "apps/agent-please/android"
+run = '''
+set -euo pipefail
+if [[ -z "${ANDROID_HOME:-}" ]]; then
+  if [[ -d "$HOME/Library/Android/sdk" ]]; then
+    export ANDROID_HOME="$HOME/Library/Android/sdk"
+  elif [[ -d "$HOME/Android/Sdk" ]]; then
+    export ANDROID_HOME="$HOME/Android/Sdk"
+  else
+    echo "Android SDK not found; install Android Studio or set ANDROID_HOME."
+    exit 1
+  fi
+fi
+./gradlew :app:testDebugUnitTest
+'''
+
+[agent-please-android-checks]
+description = "Build and test the Agent Please Android app"
+dir = "apps/agent-please/android"
+run = '''
+set -euo pipefail
+if [[ -z "${ANDROID_HOME:-}" ]]; then
+  if [[ -d "$HOME/Library/Android/sdk" ]]; then
+    export ANDROID_HOME="$HOME/Library/Android/sdk"
+  elif [[ -d "$HOME/Android/Sdk" ]]; then
+    export ANDROID_HOME="$HOME/Android/Sdk"
+  else
+    echo "Android SDK not found; install Android Studio or set ANDROID_HOME."
+    exit 1
+  fi
+fi
+./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+'''

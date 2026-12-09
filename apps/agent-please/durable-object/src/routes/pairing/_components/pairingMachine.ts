@@ -1,9 +1,65 @@
 import { assign, emit, fromPromise, setup } from 'xstate';
-import type {
-  PairingCommand,
-  PairingResult,
-  WorkerEnvironment
-} from '../../../lib/types.js';
+import type { WorkerEnvironment } from '../../../lib/types.js';
+
+export type PairingStatus =
+  | 'pending'
+  | 'claimed'
+  | 'consumed'
+  | 'cancelled'
+  | 'expired'
+  | 'failed';
+
+export type PairingClaimResult =
+  | {
+      ok: true;
+      kind: 'pairingClaim';
+      userId: string;
+      pairingId: string;
+      claimId: string;
+      claimSecret: string;
+      expiresAt: number;
+    }
+  | { ok: false; error: { code: string; message: string; retryable: boolean } };
+
+export type PairingCommand =
+  | {
+      type: 'pairing.publish';
+      commandId: string;
+      pairingId: string;
+      codeHash: string;
+      userId: string;
+      sessionId: string;
+      createdAt: number;
+      expiresAt: number;
+    }
+  | {
+      type: 'pairing.claim';
+      commandId: string;
+      pairingId: string;
+      codeHash: string;
+      currentTime: number;
+    }
+  | {
+      type: 'pairing.cancel';
+      commandId: string;
+      userId: string;
+      pairingId: string;
+      currentTime: number;
+    }
+  | {
+      type: 'pairing.consume';
+      commandId: string;
+      userId: string;
+      pairingId: string;
+      currentTime: number;
+    };
+
+export type PairingResult =
+  | { ok: true; kind: 'published' }
+  | { ok: true; kind: 'cancelled' }
+  | { ok: true; kind: 'consumed' }
+  | PairingClaimResult
+  | { ok: false; error: { code: string; message: string; retryable: boolean } };
 
 const maximumPairingAttempts = 5;
 
@@ -33,14 +89,6 @@ type PairingRow = {
   claimed_at: number | null;
   consumed_at: number | null;
 };
-
-function errorResult(
-  code: string,
-  message: string,
-  retryable = false
-): Extract<PairingResult, { ok: false }> {
-  return { ok: false, error: { code, message, retryable } };
-}
 
 export const pairingMachine = setup({
   types: {
@@ -101,10 +149,14 @@ export const pairingMachine = setup({
 
       if (command.type === 'pairing.publish') {
         if (row && row.code_hash !== command.codeHash) {
-          return errorResult(
-            'pairing_conflict',
-            'This pairing code is already in use.'
-          );
+          return {
+            ok: false,
+            error: {
+              code: 'pairing_conflict',
+              message: 'This pairing code is already in use.',
+              retryable: false
+            }
+          };
         }
         storage.transactionSync(() => {
           storage.sql.exec(
@@ -133,7 +185,14 @@ export const pairingMachine = setup({
       }
 
       if (!row) {
-        return errorResult('pairing_not_found', 'This pairing code is not valid.');
+        return {
+          ok: false,
+          error: {
+            code: 'pairing_not_found',
+            message: 'This pairing code is not valid.',
+            retryable: false
+          }
+        };
       }
 
       if (command.type === 'pairing.claim') {
@@ -144,22 +203,44 @@ export const pairingMachine = setup({
             row.code_hash.charCodeAt(index) ^ command.codeHash.charCodeAt(index);
         }
         if (codeDifference !== 0) {
-          return errorResult('pairing_not_found', 'This pairing code is not valid.');
+          return {
+            ok: false,
+            error: {
+              code: 'pairing_not_found',
+              message: 'This pairing code is not valid.',
+              retryable: false
+            }
+          };
         }
         if (row.status !== 'pending') {
-          return errorResult(
-            'pairing_unavailable',
-            'This pairing code is no longer available.'
-          );
+          return {
+            ok: false,
+            error: {
+              code: 'pairing_unavailable',
+              message: 'This pairing code is no longer available.',
+              retryable: false
+            }
+          };
         }
         if (row.expires_at <= command.currentTime) {
-          return errorResult('pairing_expired', 'This pairing code has expired.');
+          return {
+            ok: false,
+            error: {
+              code: 'pairing_expired',
+              message: 'This pairing code has expired.',
+              retryable: false
+            }
+          };
         }
         if (row.attempts >= maximumPairingAttempts) {
-          return errorResult(
-            'pairing_attempts_exhausted',
-            'This pairing code has had too many attempts.'
-          );
+          return {
+            ok: false,
+            error: {
+              code: 'pairing_attempts_exhausted',
+              message: 'This pairing code has had too many attempts.',
+              retryable: false
+            }
+          };
         }
         storage.transactionSync(() => {
           storage.sql.exec(
@@ -176,7 +257,14 @@ export const pairingMachine = setup({
         });
         if (!claim.ok || claim.kind !== 'pairingClaim') {
           return claim.ok
-            ? errorResult('pairing_claim_failed', 'The device could not be linked.')
+            ? {
+                ok: false,
+                error: {
+                  code: 'pairing_claim_failed',
+                  message: 'The device could not be linked.',
+                  retryable: false
+                }
+              }
             : claim;
         }
         storage.transactionSync(() => {
@@ -191,7 +279,14 @@ export const pairingMachine = setup({
       }
 
       if (row.user_id !== command.userId) {
-        return errorResult('pairing_not_found', 'This pairing code is not valid.');
+        return {
+          ok: false,
+          error: {
+            code: 'pairing_not_found',
+            message: 'This pairing code is not valid.',
+            retryable: false
+          }
+        };
       }
 
       if (command.type === 'pairing.cancel') {
@@ -219,7 +314,14 @@ export const pairingMachine = setup({
         return { ok: true, kind: 'consumed' };
       }
 
-      return errorResult('pairing_invalid_command', 'The pairing command is invalid.');
+      return {
+        ok: false,
+        error: {
+          code: 'pairing_invalid_command',
+          message: 'The pairing command is invalid.',
+          retryable: false
+        }
+      };
     })
   }
 }).createMachine({
@@ -302,13 +404,17 @@ export const pairingMachine = setup({
           target: 'failed',
           actions: assign({
             result: ({ event }) =>
-              errorResult(
-                'pairing_unavailable',
-                event.error instanceof Error
-                  ? event.error.message
-                  : 'The pairing service is unavailable.',
-                true
-              )
+              ({
+                ok: false,
+                error: {
+                  code: 'pairing_unavailable',
+                  message:
+                    event.error instanceof Error
+                      ? event.error.message
+                      : 'The pairing service is unavailable.',
+                  retryable: true
+                }
+              })
           })
         }
       }

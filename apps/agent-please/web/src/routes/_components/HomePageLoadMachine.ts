@@ -9,22 +9,26 @@ export interface HomePageLoadInput {
 }
 
 export type HomePageLoadResult =
-  | { kind: 'authenticated'; user: PasskeyUser; counter: number }
+  | { kind: 'authenticated'; user: PasskeyUser }
   | { kind: 'unauthenticated' }
-  | { kind: 'failed'; errorMessage: string };
+  | {
+      kind: 'failed';
+      errorMessage: string;
+      retryable: boolean;
+    };
 
 export type HomePageLoadOutput =
   | {
       authenticated: true;
       user: PasskeyUser;
-      counter: number;
       loadErrorMessage: null;
+      serverUnavailable: false;
     }
   | {
       authenticated: false;
       user: null;
-      counter: null;
       loadErrorMessage: string | null;
+      serverUnavailable: boolean;
     };
 
 interface HomePageLoadContext {
@@ -39,7 +43,7 @@ export const homePageLoadMachine = setup({
     output: {} as HomePageLoadOutput
   },
   actors: {
-    loadCounter: fromPromise<HomePageLoadResult, HomePageLoadInput>(
+    loadSession: fromPromise<HomePageLoadResult, HomePageLoadInput>(
       async ({ input }) => {
         try {
           const response = await input.fetch(
@@ -51,7 +55,7 @@ export const homePageLoadMachine = setup({
                 'content-type': 'application/json',
                 ...(input.cookie ? { cookie: input.cookie } : {})
               },
-              body: JSON.stringify({ type: 'counter.read', payload: {} }),
+              body: JSON.stringify({ type: 'session.read', payload: {} }),
               signal: AbortSignal.timeout(10_000)
             }
           );
@@ -59,7 +63,6 @@ export const homePageLoadMachine = setup({
             type?: string;
             payload?: {
               user?: { id?: string; name?: string; displayName?: string };
-              counter?: number;
               error?: { message?: string };
             };
           };
@@ -72,25 +75,26 @@ export const homePageLoadMachine = setup({
               kind: 'failed',
               errorMessage:
                 body.payload?.error?.message ??
-                `Counter request returned HTTP ${response.status}`
+                `Session request returned HTTP ${response.status}`,
+              retryable:
+                response.status >= 500 ||
+                response.status === 408 ||
+                response.status === 429
             };
           }
 
           const user = body.payload?.user;
-          const counter = body.payload?.counter;
           if (
-            body.type !== 'counter.read' ||
+            body.type !== 'session.read' ||
             !user ||
             typeof user.id !== 'string' ||
             typeof user.name !== 'string' ||
-            typeof user.displayName !== 'string' ||
-            typeof counter !== 'number' ||
-            !Number.isSafeInteger(counter) ||
-            counter < 0
+            typeof user.displayName !== 'string'
           ) {
             return {
               kind: 'failed',
-              errorMessage: 'Counter response was invalid.'
+              errorMessage: 'Session response was invalid.',
+              retryable: false
             };
           }
 
@@ -100,8 +104,7 @@ export const homePageLoadMachine = setup({
               id: user.id,
               name: user.name,
               displayName: user.displayName
-            },
-            counter
+            }
           };
         } catch (error) {
           return {
@@ -109,7 +112,8 @@ export const homePageLoadMachine = setup({
             errorMessage:
               error instanceof Error
                 ? error.message
-                : 'The counter could not be loaded.'
+                : 'The session could not be loaded.',
+            retryable: true
           };
         }
       }
@@ -128,26 +132,26 @@ export const homePageLoadMachine = setup({
       return {
         authenticated: true,
         user: result.user,
-        counter: result.counter,
-        loadErrorMessage: null
+        loadErrorMessage: null,
+        serverUnavailable: false
       };
     }
     if (result?.kind === 'unauthenticated') {
       return {
         authenticated: false,
         user: null,
-        counter: null,
-        loadErrorMessage: null
+        loadErrorMessage: null,
+        serverUnavailable: false
       };
     }
     return {
       authenticated: false,
       user: null,
-      counter: null,
       loadErrorMessage:
         result?.kind === 'failed'
           ? result.errorMessage
-          : 'The counter could not be loaded.'
+          : 'The session could not be loaded.',
+      serverUnavailable: result?.kind === 'failed' ? result.retryable : true
     };
   },
   states: {
@@ -156,7 +160,7 @@ export const homePageLoadMachine = setup({
         context.request.setHeaders({ 'cache-control': 'no-store' });
       },
       invoke: {
-        src: 'loadCounter',
+        src: 'loadSession',
         input: ({ context }) => context.request,
         onDone: [
           {
@@ -188,7 +192,8 @@ export const homePageLoadMachine = setup({
               errorMessage:
                 event.error instanceof Error
                   ? event.error.message
-                  : 'The counter could not be loaded.'
+                  : 'The session could not be loaded.',
+              retryable: true
             })
           })
         }

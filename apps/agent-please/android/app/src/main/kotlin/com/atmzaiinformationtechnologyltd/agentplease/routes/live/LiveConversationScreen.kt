@@ -1,0 +1,527 @@
+package com.atmzaiinformationtechnologyltd.agentplease.routes.live
+
+import android.Manifest
+import androidx.activity.compose.BackHandler
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewParameter
+import androidx.compose.ui.tooling.preview.PreviewParameterProvider
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.atmzaiinformationtechnologyltd.agentplease.components.atoms.BrandPrimaryButton
+import com.atmzaiinformationtechnologyltd.agentplease.components.atoms.BrandSecondaryButton
+import com.atmzaiinformationtechnologyltd.agentplease.components.atoms.StatusIndicator
+import com.atmzaiinformationtechnologyltd.agentplease.shared.theme.AgentPleaseTheme
+import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.LiveProvider
+import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.LiveRelayWebSocketTransport
+import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.LiveSessionResponse
+import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.generated.models.LiveRelayWebSocketTransport as GeneratedLiveRelayWebSocketTransport
+import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.LiveTransport
+import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.TransportActors
+import okhttp3.OkHttpClient
+
+@Composable
+fun LiveConversationRoute(
+    transportActors: TransportActors,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    isSignedIn: Boolean = true,
+    transportPreference: LiveTransportPreference =
+        LiveTransportPreference.Automatic
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val permissionGateway = remember {
+        MicrophonePermissionGateway(context)
+    }
+    val permissionLauncher = androidx.activity.compose
+        .rememberLauncherForActivityResult(
+            ActivityResultContracts.RequestPermission()
+        ) { granted ->
+            permissionGateway.onPermissionResult(granted)
+        }
+    SideEffect {
+        permissionGateway.bind {
+            permissionLauncher.launch(
+                Manifest.permission.RECORD_AUDIO
+            )
+        }
+    }
+    val okHttpClient = remember { OkHttpClient() }
+    val machine = remember(
+        transportActors,
+        transportPreference,
+        scope
+    ) {
+        LiveConversationMachine(
+            actors = liveConversationActors(
+                context = context,
+                transport = transportActors,
+                okHttpClient = okHttpClient,
+                permissionGateway = permissionGateway,
+                scope = scope,
+                transportPreference = transportPreference
+            ),
+            scope = scope
+        )
+    }
+    val state by machine.state.collectAsStateWithLifecycle()
+
+    androidx.compose.runtime.LaunchedEffect(isSignedIn) {
+        if (!isSignedIn) {
+            machine.send(
+                LiveConversationMachine.Event.SessionExpired
+            )
+        }
+    }
+
+    DisposableEffect(machine) {
+        onDispose { machine.dispose() }
+    }
+    BackHandler {
+        machine.send(LiveConversationMachine.Event.EndRequested)
+        onBack()
+    }
+
+    LiveConversationScreen(
+        state = state,
+        onEvent = machine::send,
+        onBack = onBack,
+        modifier = modifier
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LiveConversationScreen(
+    state: LiveConversationMachine.State,
+    onEvent: (LiveConversationMachine.Event) -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            TopAppBar(
+                title = { Text("Live conversation") },
+                navigationIcon = {
+                    TextButton(onClick = onBack) {
+                        Text("Back")
+                    }
+                }
+            )
+        }
+    ) { contentPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(contentPadding)
+                .padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(18.dp)
+        ) {
+            Column(
+                modifier = Modifier.widthIn(max = 560.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                when (state) {
+                    LiveConversationMachine.State.Idle ->
+                        IdleContent(onEvent = onEvent)
+                    LiveConversationMachine.State.RequestingPermission ->
+                        WaitingContent(
+                            status =
+                                "Requesting microphone permission…"
+                        )
+                    is LiveConversationMachine.State.CreatingSession ->
+                        WaitingContent(
+                            status = "Creating the live session…"
+                        )
+                    is LiveConversationMachine.State.Connecting ->
+                        ActiveConversationContent(
+                            conversation = state.conversation,
+                            status = "Connecting…",
+                            showProgress = true,
+                            interruptEnabled = false,
+                            onEvent = onEvent
+                        )
+                    is LiveConversationMachine.State.Listening ->
+                        ActiveConversationContent(
+                            conversation = state.conversation,
+                            status = "Listening",
+                            showProgress = false,
+                            interruptEnabled = false,
+                            onEvent = onEvent
+                        )
+                    is LiveConversationMachine.State.Thinking ->
+                        ActiveConversationContent(
+                            conversation = state.conversation,
+                            status = "Thinking…",
+                            showProgress = true,
+                            interruptEnabled = false,
+                            onEvent = onEvent
+                        )
+                    is LiveConversationMachine.State.Speaking ->
+                        ActiveConversationContent(
+                            conversation = state.conversation,
+                            status = "Speaking",
+                            showProgress = false,
+                            interruptEnabled = true,
+                            onEvent = onEvent
+                        )
+                    is LiveConversationMachine.State.Reconnecting ->
+                        ActiveConversationContent(
+                            conversation = state.conversation,
+                            status = "Reconnecting…",
+                            showProgress = true,
+                            interruptEnabled = false,
+                            onEvent = onEvent
+                        )
+                    is LiveConversationMachine.State.Failed ->
+                        FailedContent(
+                            state = state,
+                            onEvent = onEvent
+                        )
+                    is LiveConversationMachine.State.Ended ->
+                        EndedContent(
+                            state = state,
+                            onEvent = onEvent,
+                            onBack = onBack
+                        )
+                    LiveConversationMachine.State.SignedOut ->
+                        SignedOutContent(onBack = onBack)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun IdleContent(
+    onEvent: (LiveConversationMachine.Event) -> Unit
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Text(
+            text = "Talk with Agent Please",
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.onBackground,
+            textAlign = TextAlign.Center
+        )
+        Text(
+            text = "Start a full-duplex voice conversation. The microphone is used only while the conversation is active.",
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+        BrandPrimaryButton(
+            text = "Start conversation",
+            onClick = {
+                onEvent(
+                    LiveConversationMachine.Event.StartRequested
+                )
+            }
+        )
+    }
+}
+
+@Composable
+private fun WaitingContent(status: String) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        CircularProgressIndicator()
+        StatusIndicator(text = status)
+    }
+}
+
+@Composable
+private fun ActiveConversationContent(
+    conversation: LiveConversationMachine.State.Conversation,
+    status: String,
+    showProgress: Boolean,
+    interruptEnabled: Boolean,
+    onEvent: (LiveConversationMachine.Event) -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Text(
+            text = when (conversation.session.provider) {
+                LiveProvider.vertexMinusGemini -> "Gemini Live"
+                LiveProvider.amazonMinusNovaMinusSonic ->
+                    "Amazon Nova Sonic"
+                LiveProvider.azureMinusGptMinusLive -> "Azure GPT Live"
+            },
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+        StatusIndicator(text = status)
+        if (showProgress) {
+            CircularProgressIndicator()
+        }
+        TranscriptList(conversation = conversation)
+        if (interruptEnabled) {
+            BrandSecondaryButton(
+                text = "Interrupt",
+                onClick = {
+                    onEvent(
+                        LiveConversationMachine
+                            .Event.InterruptRequested
+                    )
+                }
+            )
+        }
+        BrandPrimaryButton(
+            text = "End conversation",
+            onClick = {
+                onEvent(
+                    LiveConversationMachine.Event.EndRequested
+                )
+            }
+        )
+    }
+}
+
+@Composable
+private fun TranscriptList(
+    conversation: LiveConversationMachine.State.Conversation
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        if (conversation.transcript.isEmpty()) {
+            Text(
+                text = "Transcripts appear here as you speak.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+        } else {
+            conversation.transcript.forEach { entry ->
+                Text(
+                    text = when (entry.role) {
+                        LiveConversationMachine.TranscriptRole.User -> "You"
+                        LiveConversationMachine.TranscriptRole.Assistant ->
+                            "Agent Please"
+                    } + ": " + entry.text,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FailedContent(
+    state: LiveConversationMachine.State.Failed,
+    onEvent: (LiveConversationMachine.Event) -> Unit
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        StatusIndicator(
+            text = "Conversation failed",
+            isError = true
+        )
+        Text(
+            text = state.message,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.error,
+            textAlign = TextAlign.Center
+        )
+        state.conversation?.let { conversation ->
+            TranscriptList(conversation = conversation)
+        }
+        BrandPrimaryButton(
+            text = "Try again",
+            onClick = {
+                onEvent(
+                    LiveConversationMachine.Event.RetryRequested
+                )
+            }
+        )
+        BrandSecondaryButton(
+            text = "Close",
+            onClick = {
+                onEvent(
+                    LiveConversationMachine.Event.Dismissed
+                )
+            }
+        )
+    }
+}
+
+@Composable
+private fun EndedContent(
+    state: LiveConversationMachine.State.Ended,
+    onEvent: (LiveConversationMachine.Event) -> Unit,
+    onBack: () -> Unit
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        StatusIndicator(text = "Conversation ended")
+        if (state.reason != null) {
+            Text(
+                text = state.reason,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+        }
+        state.conversation?.let { conversation ->
+            TranscriptList(conversation = conversation)
+        }
+        BrandPrimaryButton(
+            text = "Start again",
+            onClick = {
+                onEvent(
+                    LiveConversationMachine.Event.StartRequested
+                )
+            }
+        )
+        BrandSecondaryButton(
+            text = "Close",
+            onClick = onBack
+        )
+    }
+}
+
+@Composable
+private fun SignedOutContent(onBack: () -> Unit) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        StatusIndicator(text = "Signed out")
+        Text(
+            text = "Sign in again to start a live conversation.",
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+        BrandPrimaryButton(
+            text = "Close",
+            onClick = onBack
+        )
+    }
+}
+
+private val previewSession = LiveSessionResponse(
+    sessionId = "preview-session",
+    provider = LiveProvider.vertexMinusGemini,
+    transport = LiveTransport(
+        actualInstance = LiveRelayWebSocketTransport(
+            type = GeneratedLiveRelayWebSocketTransport.Type
+                .relayPeriodWebsocket,
+            url = "wss://preview.invalid/live"
+        )
+    )
+)
+
+private val previewConversation =
+    LiveConversationMachine.State.Conversation(
+        session = previewSession,
+        transcript = listOf(
+            LiveConversationMachine.TranscriptEntry(
+                LiveConversationMachine.TranscriptRole.User,
+                "What can you help me with?"
+            ),
+            LiveConversationMachine.TranscriptEntry(
+                LiveConversationMachine.TranscriptRole.Assistant,
+                "I can help you plan, write, and build."
+            )
+        )
+    )
+
+private class LiveConversationPreviewStateProvider :
+    PreviewParameterProvider<LiveConversationMachine.State> {
+    override val values =
+        sequenceOf(
+            LiveConversationMachine.State.Idle,
+            LiveConversationMachine.State.RequestingPermission,
+            LiveConversationMachine.State.CreatingSession(
+                emptySet()
+            ),
+            LiveConversationMachine.State.Connecting(
+                previewConversation
+            ),
+            LiveConversationMachine.State.Listening(
+                previewConversation
+            ),
+            LiveConversationMachine.State.Thinking(
+                previewConversation
+            ),
+            LiveConversationMachine.State.Speaking(
+                previewConversation
+            ),
+            LiveConversationMachine.State.Reconnecting(
+                previewConversation
+            ),
+            LiveConversationMachine.State.Failed(
+                message = "The provider is rate limiting this session.",
+                retryable = true,
+                conversation = previewConversation
+            ),
+            LiveConversationMachine.State.Ended(
+                reason = "The provider ended the session.",
+                conversation = previewConversation
+            ),
+            LiveConversationMachine.State.SignedOut
+        )
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun LiveConversationScreenPreview(
+    @PreviewParameter(
+        LiveConversationPreviewStateProvider::class
+    )
+    state: LiveConversationMachine.State
+) {
+    AgentPleaseTheme {
+        LiveConversationScreen(
+            state = state,
+            onEvent = {},
+            onBack = {}
+        )
+    }
+}

@@ -15,7 +15,7 @@ export type ServiceWorkerPorts = {
   claimClients: () => Promise<void>;
   matchAsset: (path: string) => Promise<Response | undefined>;
   fetch: (request: Request) => Promise<Response>;
-  matchOffline: () => Promise<Response | undefined>;
+  offlineResponse: (path: string) => Promise<Response | undefined>;
 };
 
 export type ServiceWorkerOutput =
@@ -34,19 +34,16 @@ type PortInput = {
 };
 
 type RequestInput = PortInput & {
-  request: Request;
+  event: ServiceWorkerEvent;
 };
 
 type AssetInput = PortInput & {
   path: string;
 };
 
-function requestFrom(event: ServiceWorkerEvent): Request {
-  if (event.type !== 'fetch') {
-    throw new Error('A fetch event is required.');
-  }
-  return event.request;
-}
+type OfflinePathInput = PortInput & {
+  path: string;
+};
 
 export const serviceWorkerMachine = setup({
   types: {
@@ -87,11 +84,14 @@ export const serviceWorkerMachine = setup({
     matchAsset: fromPromise<Response | undefined, AssetInput>(
       async ({ input }) => input.ports.matchAsset(input.path)
     ),
-    fetchRequest: fromPromise<Response, RequestInput>(async ({ input }) =>
-      input.ports.fetch(input.request)
-    ),
-    matchOffline: fromPromise<Response | undefined, PortInput>(
-      async ({ input }) => input.ports.matchOffline()
+    fetchRequest: fromPromise<Response, RequestInput>(async ({ input }) => {
+      if (input.event.type !== 'fetch') {
+        throw new Error('A fetch event is required.');
+      }
+      return input.ports.fetch(input.event.request);
+    }),
+    offlineResponse: fromPromise<Response | undefined, OfflinePathInput>(
+      async ({ input }) => input.ports.offlineResponse(input.path)
     )
   },
   actions: {
@@ -218,7 +218,7 @@ export const serviceWorkerMachine = setup({
         src: 'fetchRequest',
         input: ({ context }) => ({
           ports: context.ports,
-          request: requestFrom(context.event)
+          event: context.event
         }),
         onDone: {
           target: 'done',
@@ -241,7 +241,7 @@ export const serviceWorkerMachine = setup({
         src: 'fetchRequest',
         input: ({ context }) => ({
           ports: context.ports,
-          request: requestFrom(context.event)
+          event: context.event
         }),
         onDone: {
           target: 'done',
@@ -255,8 +255,14 @@ export const serviceWorkerMachine = setup({
     },
     servingOffline: {
       invoke: {
-        src: 'matchOffline',
-        input: ({ context }) => ({ ports: context.ports }),
+        src: 'offlineResponse',
+        input: ({ context }) => ({
+          ports: context.ports,
+          path:
+            context.event.type === 'fetch'
+              ? new URL(context.event.request.url).pathname
+              : ''
+        }),
         onDone: {
           target: 'done',
           actions: {

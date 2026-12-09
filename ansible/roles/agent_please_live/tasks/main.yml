@@ -1,0 +1,214 @@
+---
+- name: Assert cloud credentials are available
+  ansible.builtin.assert:
+    that:
+      - lookup('ansible.builtin.env', 'GCP_ACCESS_TOKEN') | length > 0
+      - lookup('ansible.builtin.env', 'AWS_ACCESS_KEY_ID') | length > 0
+      - lookup('ansible.builtin.env', 'AWS_SECRET_ACCESS_KEY') | length > 0
+    fail_msg: Load a Google OAuth token and AWS credentials before running this playbook.
+
+- name: Create the transient credential directory
+  ansible.builtin.file:
+    path: "{{ agent_please_live_credentials_directory }}"
+    state: directory
+    mode: "0700"
+
+- name: Create the Vertex AI service account
+  google.cloud.gcp_iam_service_account:
+    name: "{{ agent_please_live_gcp_service_account_email }}"
+    display_name: Agent Please live provider
+    project: "{{ agent_please_live_gcp_project_id }}"
+    auth_kind: accesstoken
+    access_token: "{{ lookup('ansible.builtin.env', 'GCP_ACCESS_TOKEN') }}"
+    state: present
+  register: agent_please_live_gcp_service_account
+
+- name: Grant the service account Vertex AI access
+  ansible.builtin.command:
+    argv:
+      - gcloud
+      - projects
+      - add-iam-policy-binding
+      - "{{ agent_please_live_gcp_project_id }}"
+      - "--member=serviceAccount:{{ agent_please_live_gcp_service_account_email }}"
+      - --role=roles/aiplatform.user
+      - --format=json
+  changed_when: false
+
+- name: Enable the Org Policy API
+  ansible.builtin.command:
+    argv:
+      - gcloud
+      - services
+      - enable
+      - orgpolicy.googleapis.com
+      - "--project={{ agent_please_live_gcp_project_id }}"
+  environment:
+    CLOUDSDK_CORE_DISABLE_PROMPTS: "1"
+  changed_when: false
+
+- name: Temporarily allow service account key creation
+  block:
+    - name: Write the project policy override
+      ansible.builtin.copy:
+        content: |
+          name: projects/{{ agent_please_live_gcp_project_id }}/policies/iam.managed.disableServiceAccountKeyCreation
+          spec:
+            inheritFromParent: false
+            rules:
+              - enforce: false
+        dest: "{{ agent_please_live_credentials_directory }}/service-account-key-policy.yaml"
+        mode: "0600"
+
+    - name: Apply the project policy override
+      ansible.builtin.command:
+        argv:
+          - gcloud
+          - org-policies
+          - set-policy
+          - "{{ agent_please_live_credentials_directory }}/service-account-key-policy.yaml"
+      environment:
+        CLOUDSDK_CORE_DISABLE_PROMPTS: "1"
+      register: agent_please_live_org_policy_override
+      changed_when: true
+
+    - name: Create the Vertex AI service account key
+      google.cloud.gcp_iam_service_account_key:
+        service_account: "{{ agent_please_live_gcp_service_account }}"
+        private_key_type: TYPE_GOOGLE_CREDENTIALS_FILE
+        path: "{{ agent_please_live_credentials_directory }}/vertex-service-account.json"
+        project: "{{ agent_please_live_gcp_project_id }}"
+        auth_kind: accesstoken
+        access_token: "{{ lookup('ansible.builtin.env', 'GCP_ACCESS_TOKEN') }}"
+        state: present
+      register: agent_please_live_vertex_key
+      retries: 12
+      delay: 10
+      until: agent_please_live_vertex_key is succeeded
+  always:
+    - name: Restore the inherited service account key policy
+      ansible.builtin.command:
+        argv:
+          - gcloud
+          - org-policies
+          - reset
+          - iam.managed.disableServiceAccountKeyCreation
+          - "--project={{ agent_please_live_gcp_project_id }}"
+      environment:
+        CLOUDSDK_CORE_DISABLE_PROMPTS: "1"
+      when:
+        - agent_please_live_org_policy_override is defined
+        - not (agent_please_live_org_policy_override.failed | default(false))
+      changed_when: true
+
+- name: Remove the temporary policy override file
+  ansible.builtin.file:
+    path: "{{ agent_please_live_credentials_directory }}/service-account-key-policy.yaml"
+    state: absent
+
+- name: Create the AWS caller user
+  amazon.aws.iam_user:
+    name: "{{ agent_please_live_aws_user_name }}"
+    state: present
+
+- name: Read existing AWS caller access keys
+  amazon.aws.iam_access_key_info:
+    user_name: "{{ agent_please_live_aws_user_name }}"
+  register: agent_please_live_aws_access_keys
+
+- name: Create the AWS caller access key
+  amazon.aws.iam_access_key:
+    user_name: "{{ agent_please_live_aws_user_name }}"
+    state: present
+  register: agent_please_live_aws_access_key
+  when: agent_please_live_aws_access_keys.access_keys | length == 0
+  no_log: true
+
+- name: Create the Bedrock role
+  amazon.aws.iam_role:
+    name: "{{ agent_please_live_aws_role_name }}"
+    assume_role_policy_document: "{{ {'Version': '2012-10-17',
+      'Statement': [{'Effect': 'Allow',
+        'Principal': {'AWS': agent_please_live_aws_user_arn},
+        'Action': 'sts:AssumeRole'}]} | to_json }}"
+    create_instance_profile: false
+    state: present
+  register: agent_please_live_aws_role
+  retries: 12
+  delay: 5
+  until: agent_please_live_aws_role is succeeded
+
+- name: Allow the Bedrock role to invoke Nova Sonic
+  amazon.aws.iam_policy:
+    iam_type: role
+    iam_name: "{{ agent_please_live_aws_role_name }}"
+    policy_name: invoke-nova-sonic
+    policy_json: "{{ {'Version': '2012-10-17',
+      'Statement': [{'Effect': 'Allow',
+        'Action': 'bedrock:InvokeModel',
+        'Resource': 'arn:aws:bedrock:' ~ agent_please_live_aws_region ~ '::foundation-model/' ~ agent_please_live_aws_model_id}]} | to_json }}"
+    state: present
+  register: agent_please_live_bedrock_role_policy
+  retries: 12
+  delay: 5
+  until: agent_please_live_bedrock_role_policy is succeeded
+
+- name: Allow the caller to assume the Bedrock role
+  amazon.aws.iam_policy:
+    iam_type: user
+    iam_name: "{{ agent_please_live_aws_user_name }}"
+    policy_name: assume-bedrock-role
+    policy_json: "{{ {'Version': '2012-10-17',
+      'Statement': [{'Effect': 'Allow',
+        'Action': 'sts:AssumeRole',
+        'Resource': agent_please_live_aws_role_arn}]} | to_json }}"
+    state: present
+  register: agent_please_live_bedrock_user_policy
+  retries: 12
+  delay: 5
+  until: agent_please_live_bedrock_user_policy is succeeded
+
+- name: Read the Azure GPT Live API key
+  ansible.builtin.command:
+    argv:
+      - az
+      - cognitiveservices
+      - account
+      - keys
+      - list
+      - --resource-group
+      - "{{ agent_please_live_azure_resource_group }}"
+      - --name
+      - "{{ agent_please_live_azure_resource_name }}"
+      - --query
+      - key1
+      - --output
+      - tsv
+  register: agent_please_live_azure_api_key
+  changed_when: false
+  no_log: true
+
+- name: Write the Azure live configuration
+  ansible.builtin.copy:
+    content: "{{ {'endpoint': agent_please_live_azure_endpoint,
+      'deployment': agent_please_live_azure_deployment,
+      'api_key': agent_please_live_azure_api_key.stdout} | to_json }}"
+    dest: "{{ agent_please_live_credentials_directory }}/azure.json"
+    mode: "0600"
+  no_log: true
+
+- name: Write the AWS live configuration
+  ansible.builtin.copy:
+    content: "{{ {'region': agent_please_live_aws_region,
+      'model_id': agent_please_live_aws_model_id,
+      'role_arn': agent_please_live_aws_role_arn,
+      'access_key_id': agent_please_live_aws_access_key.access_key.access_key_id,
+      'secret_access_key': agent_please_live_aws_access_key.secret_access_key} | to_json }}"
+    dest: "{{ agent_please_live_credentials_directory }}/aws.json"
+    mode: "0600"
+  when: agent_please_live_aws_access_key is not skipped
+  no_log: true
+
+- name: Report the transient credential location
+  ansible.builtin.debug:
+    msg: "Agent Please live credentials are in {{ agent_please_live_credentials_directory }}. Encrypt them into the repository and delete the directory."

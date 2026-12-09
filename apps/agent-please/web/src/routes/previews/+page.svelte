@@ -1,5 +1,12 @@
 <script lang="ts">
   import DeviceEnrollmentScreen from '../_components/DeviceEnrollmentScreen.svelte';
+  import LiveConversationScreen from '../_components/LiveConversationScreen.svelte';
+  import {
+    createInitialLiveConversationContext,
+    liveConversationMachine,
+    type LiveConversationContext
+  } from '../_components/LiveConversationMachine.js';
+  import type { LiveConversationPorts } from '../_components/LiveConversationMachine.js';
   import AuthLayout from '../(auth)/+layout.svelte';
   import HomePage from '../+page.svelte';
   import agentPExpressions from '../../../../brand/agent-p/agent-p-expressions.svg';
@@ -22,8 +29,8 @@
   const authenticatedData = {
     authenticated: true as const,
     user: previewUser,
-    counter: 42,
-    loadErrorMessage: null
+    loadErrorMessage: null,
+    serverUnavailable: false as const
   };
   const passkeyContext = (
     overrides: Partial<ReturnType<typeof createInitialPasskeyContext>> = {}
@@ -49,6 +56,65 @@
       errorMessage: 'The passkey request could not be completed.'
     })
   });
+
+  const previewLivePorts: LiveConversationPorts = {
+    getUserMedia: async () => {
+      throw new Error('Preview microphone is unavailable.');
+    },
+    createAudioContext: () => {
+      throw new Error('Preview audio is unavailable.');
+    },
+    prepareWebRtcSession: async () => {
+      throw new Error('Preview WebRTC is unavailable.');
+    },
+    createLiveSession: async () => {
+      throw new Error('Preview live sessions are unavailable.');
+    },
+    openTransport: async () => {
+      throw new Error('Preview transports are unavailable.');
+    },
+    now: () => 0
+  };
+  const liveContext = (
+    overrides: Partial<LiveConversationContext> = {}
+  ): LiveConversationContext => ({
+    ...createInitialLiveConversationContext({
+      userId: 'preview-user-id',
+      ports: previewLivePorts
+    }),
+    ...overrides
+  });
+  type LivePreviewState =
+    | 'idle'
+    | 'requestingPermission'
+    | 'creatingSession'
+    | 'connecting'
+    | 'listening'
+    | 'thinking'
+    | 'speaking'
+    | 'reconnecting'
+    | 'failed'
+    | 'ended';
+  const liveSnapshot = (
+    state: LivePreviewState,
+    context: Partial<LiveConversationContext> = {}
+  ) =>
+    liveConversationMachine.resolveState({
+      value: state,
+      context: liveContext(context)
+    });
+  const previewTranscripts = [
+    {
+      id: 'user-1',
+      role: 'user' as const,
+      text: 'Can you find a quiet place for dinner?'
+    },
+    {
+      id: 'assistant-1',
+      role: 'assistant' as const,
+      text: 'I found three calm restaurants nearby.'
+    }
+  ];
 </script>
 
 <h1>Offline fixture previews</h1>
@@ -99,23 +165,111 @@
 <h2>Device enrollment: linked</h2>
 <DeviceEnrollmentScreen userId="preview-user-id" previewState="consumed" />
 
-<h2>User counter: ready</h2>
-<HomePage data={authenticatedData} params={{}} form={null} previewState="ready" />
-
-<h2>User counter: incrementing</h2>
-<HomePage data={authenticatedData} params={{}} form={null} previewState="incrementing" />
-
-<h2>User counter: failed</h2>
-<HomePage
-  data={authenticatedData}
-  params={{}}
-  form={null}
-  previewState="failed"
-  previewErrorMessage="The counter could not be incremented."
+<h2>Live conversation: idle</h2>
+<LiveConversationScreen
+  userId="preview-user-id"
+  interactive={false}
+  initialSnapshot={liveSnapshot('idle')}
 />
 
-<h2>User counter: signed out</h2>
-<HomePage data={authenticatedData} params={{}} form={null} previewState="signedOut" />
+<h2>Live conversation: requesting permission</h2>
+<LiveConversationScreen
+  userId="preview-user-id"
+  interactive={false}
+  initialSnapshot={liveSnapshot('requestingPermission')}
+/>
+
+<h2>Live conversation: creating session</h2>
+<LiveConversationScreen
+  userId="preview-user-id"
+  interactive={false}
+  initialSnapshot={liveSnapshot('creatingSession', { attempt: 1 })}
+/>
+
+<h2>Live conversation: connecting</h2>
+<LiveConversationScreen
+  userId="preview-user-id"
+  interactive={false}
+  initialSnapshot={liveSnapshot('connecting', {
+    provider: 'vertex-gemini',
+    sessionId: 'preview-session',
+    attempt: 1
+  })}
+/>
+
+<h2>Live conversation: listening</h2>
+<LiveConversationScreen
+  userId="preview-user-id"
+  interactive={false}
+  initialSnapshot={liveSnapshot('listening', {
+    provider: 'vertex-gemini',
+    sessionId: 'preview-session',
+    transcripts: previewTranscripts.slice(0, 1),
+    muted: true
+  })}
+/>
+
+<h2>Live conversation: thinking</h2>
+<LiveConversationScreen
+  userId="preview-user-id"
+  interactive={false}
+  initialSnapshot={liveSnapshot('thinking', {
+    provider: 'amazon-nova-sonic',
+    sessionId: 'preview-session',
+    transcripts: previewTranscripts.slice(0, 1)
+  })}
+/>
+
+<h2>Live conversation: speaking</h2>
+<LiveConversationScreen
+  userId="preview-user-id"
+  interactive={false}
+  initialSnapshot={liveSnapshot('speaking', {
+    provider: 'azure-gpt-live',
+    sessionId: 'preview-session',
+    transcripts: previewTranscripts,
+    assistantAudioStarted: true
+  })}
+/>
+
+<h2>Live conversation: reconnecting</h2>
+<LiveConversationScreen
+  userId="preview-user-id"
+  interactive={false}
+  initialSnapshot={liveSnapshot('reconnecting', {
+    provider: 'vertex-gemini',
+    sessionId: 'preview-session',
+    excludedProviders: ['vertex-gemini'],
+    attempt: 2,
+    reconnectAttempts: 1
+  })}
+/>
+
+<h2>Live conversation: failed</h2>
+<LiveConversationScreen
+  userId="preview-user-id"
+  interactive={false}
+  initialSnapshot={liveSnapshot('failed', {
+    error: {
+      code: 'rate_limited',
+      message: 'The live provider is at capacity. Try again shortly.',
+      retryable: true
+    }
+  })}
+/>
+
+<h2>Live conversation: ended</h2>
+<LiveConversationScreen
+  userId="preview-user-id"
+  interactive={false}
+  initialSnapshot={liveSnapshot('ended', {
+    provider: 'vertex-gemini',
+    transcripts: previewTranscripts
+  })}
+/>
+
+<h2>Home: signed in</h2>
+<HomePage data={authenticatedData} params={{}} form={null} />
 
 <style>
   .brand-previews {

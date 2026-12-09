@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Agent Please",
   "short_name": "Agent Please",
-  "description": "Your personal counter, secured with passkeys.",
+  "description": "Your personal agent, secured with passkeys.",
   "lang": "en",
   "start_url": "/",
   "scope": "/",

@@ -37,7 +37,7 @@ const ports: ServiceWorkerPorts = {
     return cache.match(path);
   },
   fetch: (request) => fetch(request),
-  matchOffline: async () => {
+  offlineResponse: async () => {
     const cache = await caches.open(cacheName);
     return cache.match(offlinePath);
   }

@@ -2,27 +2,27 @@ import SwiftUI
 
 public struct AgentPleaseRootView: View {
     @State private var authMachine: AuthMachine
-    @State private var counterMachine: CounterMachine?
+    @State private var homeMachine: HomeMachine?
 
     public init(
         authMachine: AuthMachine = AuthMachine(),
-        counterMachine: CounterMachine? = nil
+        homeMachine: HomeMachine? = nil
     ) {
         _authMachine = State(initialValue: authMachine)
-        if let counterMachine {
-            _counterMachine = State(initialValue: counterMachine)
-        } else if case .authenticated = authMachine.state {
-            _counterMachine = State(initialValue: CounterMachine())
+        if let homeMachine {
+            _homeMachine = State(initialValue: homeMachine)
+        } else if case let .authenticated(user) = authMachine.state {
+            _homeMachine = State(initialValue: HomeMachine(user: user))
         } else {
-            _counterMachine = State(initialValue: nil)
+            _homeMachine = State(initialValue: nil)
         }
     }
 
     public var body: some View {
         Group {
             if case .authenticated = authMachine.state {
-                if let counterMachine {
-                    CounterScreen(machine: counterMachine) {
+                if let homeMachine {
+                    HomeScreen(machine: homeMachine) {
                         authMachine.send(.sessionCleared)
                     }
                 } else {
@@ -33,12 +33,12 @@ public struct AgentPleaseRootView: View {
             }
         }
         .onChange(of: authMachine.state) { _, state in
-            if case .authenticated = state {
-                if counterMachine == nil {
-                    counterMachine = CounterMachine()
+            if case let .authenticated(user) = state {
+                if homeMachine == nil {
+                    homeMachine = HomeMachine(user: user)
                 }
             } else {
-                counterMachine = nil
+                homeMachine = nil
             }
         }
     }
@@ -61,17 +61,15 @@ public struct AgentPleaseRootView: View {
                 )
             )
         ),
-        counterMachine: CounterMachine(
-            state: .ready(
-                CounterSnapshot(
-                    user: PasskeyUser(
-                        id: "preview-user",
-                        name: "user-preview-user",
-                        displayName: "Agent Please user"
-                    ),
-                    counter: 42
+        homeMachine: HomeMachine(
+            state: .signedIn(
+                PasskeyUser(
+                    id: "preview-user",
+                    name: "user-preview-user",
+                    displayName: "Agent Please user"
                 )
-            )
+            ),
+            actors: HomeMachine.Actors(endSession: {})
         )
     )
 }

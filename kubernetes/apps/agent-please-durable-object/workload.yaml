@@ -37,7 +37,7 @@ spec:
               app.kubernetes.io/name: agent-please-durable-object
       containers:
         - name: workerd
-          image: docker.io/cloudflare/workerd:1.20261202.1
+          image: docker.io/cloudflare/workerd:1.20261207.1
           args: [--experimental, '--cluster-addr=$(POD_IP):7000', --data-dir=/data]
           ports:
             - name: http
@@ -52,7 +52,7 @@ spec:
             - name: WORKERD_CLUSTER_KEY_FILE
               value: /etc/workerd/key
             - name: WORKERD_CLUSTER_BUCKET
-              value: s3://workerd/agent-please/durable-object
+              value: s3://workerd-v2/agent-please/durable-object
             - name: AWS_ENDPOINT_URL
               value: http://rustfs-svc.rustfs.svc.cluster.local:9000
             - name: AWS_ACCESS_KEY_ID

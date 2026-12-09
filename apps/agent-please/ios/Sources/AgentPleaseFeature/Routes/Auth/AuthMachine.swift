@@ -1,5 +1,12 @@
+import AuthenticationServices
+import CryptoKit
 import Foundation
 import Observation
+#if canImport(UIKit)
+import UIKit
+#elseif canImport(AppKit)
+import AppKit
+#endif
 
 @MainActor
 @Observable
@@ -353,7 +360,7 @@ public final class AuthMachine {
                         )
                     )
                 } catch {
-                    send(.loginOptionsFailed(errorMessage(error)))
+                    send(.loginOptionsFailed((error as? LocalizedError)?.errorDescription ?? error.localizedDescription))
                 }
             case let .authenticate(options):
                 do {
@@ -365,7 +372,7 @@ public final class AuthMachine {
                 } catch PasskeyClientError.cancelled {
                     send(.loginAssertionCancelled)
                 } catch {
-                    send(.loginAssertionFailed(errorMessage(error)))
+                    send(.loginAssertionFailed((error as? LocalizedError)?.errorDescription ?? error.localizedDescription))
                 }
             case let .verifyLogin(credential):
                 do {
@@ -375,7 +382,7 @@ public final class AuthMachine {
                         )
                     )
                 } catch {
-                    send(.loginVerificationFailed(errorMessage(error)))
+                    send(.loginVerificationFailed((error as? LocalizedError)?.errorDescription ?? error.localizedDescription))
                 }
             case let .requestRegistrationOptions(userID):
                 do {
@@ -386,7 +393,7 @@ public final class AuthMachine {
                         )
                     )
                 } catch {
-                    send(.registrationOptionsFailed(errorMessage(error)))
+                    send(.registrationOptionsFailed((error as? LocalizedError)?.errorDescription ?? error.localizedDescription))
                 }
             case let .createRegistrationPasskey(userID, options):
                 do {
@@ -397,7 +404,7 @@ public final class AuthMachine {
                         )
                     )
                 } catch {
-                    send(.registrationPasskeyFailed(errorMessage(error)))
+                    send(.registrationPasskeyFailed((error as? LocalizedError)?.errorDescription ?? error.localizedDescription))
                 }
             case let .submitRegistration(userID, credential):
                 do {
@@ -407,13 +414,13 @@ public final class AuthMachine {
                         )
                     )
                 } catch {
-                    send(.registrationVerificationFailed(errorMessage(error)))
+                    send(.registrationVerificationFailed((error as? LocalizedError)?.errorDescription ?? error.localizedDescription))
                 }
             case let .claimPairing(code):
                 do {
                     send(.pairingClaimed(try await actors.claimPairing(code)))
                 } catch {
-                    send(.pairingClaimFailed(errorMessage(error)))
+                    send(.pairingClaimFailed((error as? LocalizedError)?.errorDescription ?? error.localizedDescription))
                 }
             case let .requestPairingOptions(claim):
                 do {
@@ -424,7 +431,7 @@ public final class AuthMachine {
                         )
                     )
                 } catch {
-                    send(.pairingOptionsFailed(errorMessage(error)))
+                    send(.pairingOptionsFailed((error as? LocalizedError)?.errorDescription ?? error.localizedDescription))
                 }
             case let .createPairingPasskey(claim, options):
                 do {
@@ -435,7 +442,7 @@ public final class AuthMachine {
                         )
                     )
                 } catch {
-                    send(.pairingPasskeyFailed(errorMessage(error)))
+                    send(.pairingPasskeyFailed((error as? LocalizedError)?.errorDescription ?? error.localizedDescription))
                 }
             case let .submitPairing(claim, credential):
                 do {
@@ -445,13 +452,559 @@ public final class AuthMachine {
                         )
                     )
                 } catch {
-                    send(.pairingCompletionFailed(errorMessage(error)))
+                    send(.pairingCompletionFailed((error as? LocalizedError)?.errorDescription ?? error.localizedDescription))
                 }
             }
         }
     }
 
-    private func errorMessage(_ error: Error) -> String {
-        (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+}
+
+extension AuthMachine {
+    public nonisolated struct User: Codable, Hashable, Sendable, Identifiable {
+        public let id: String
+        public let name: String
+        public let displayName: String
+
+        public init(id: String, name: String, displayName: String) {
+            self.id = id
+            self.name = name
+            self.displayName = displayName
+        }
+    }
+
+    public nonisolated struct RegistrationOptions: Hashable, Sendable {
+        public let challenge: String
+        public let relyingPartyIdentifier: String
+        public let userID: String
+        public let userName: String
+        public let userDisplayName: String
+
+        public init(
+            challenge: String,
+            relyingPartyIdentifier: String,
+            userID: String,
+            userName: String,
+            userDisplayName: String
+        ) {
+            self.challenge = challenge
+            self.relyingPartyIdentifier = relyingPartyIdentifier
+            self.userID = userID
+            self.userName = userName
+            self.userDisplayName = userDisplayName
+        }
+    }
+
+    public nonisolated struct AuthenticationOptions: Hashable, Sendable {
+        public let challenge: String
+        public let relyingPartyIdentifier: String
+        public let allowedCredentialIDs: [String]
+
+        public init(
+            challenge: String,
+            relyingPartyIdentifier: String,
+            allowedCredentialIDs: [String]
+        ) {
+            self.challenge = challenge
+            self.relyingPartyIdentifier = relyingPartyIdentifier
+            self.allowedCredentialIDs = allowedCredentialIDs
+        }
+    }
+
+    public nonisolated struct RegistrationCredential: Codable, Hashable, Sendable {
+        public nonisolated struct Response: Codable, Hashable, Sendable {
+            public let clientDataJSON: String
+            public let attestationObject: String
+            public let transports: [String]?
+
+            public init(
+                clientDataJSON: String,
+                attestationObject: String,
+                transports: [String]?
+            ) {
+                self.clientDataJSON = clientDataJSON
+                self.attestationObject = attestationObject
+                self.transports = transports
+            }
+        }
+
+        public let id: String
+        public let rawId: String
+        public let response: Response
+        public let type: String
+        public let clientExtensionResults: [String: String]
+        public let authenticatorAttachment: String?
+
+        public init(
+            id: String,
+            rawId: String,
+            response: Response,
+            type: String = "public-key",
+            clientExtensionResults: [String: String] = [:],
+            authenticatorAttachment: String? = "platform"
+        ) {
+            self.id = id
+            self.rawId = rawId
+            self.response = response
+            self.type = type
+            self.clientExtensionResults = clientExtensionResults
+            self.authenticatorAttachment = authenticatorAttachment
+        }
+    }
+
+    public nonisolated struct AuthenticationCredential: Codable, Hashable, Sendable {
+        public nonisolated struct Response: Codable, Hashable, Sendable {
+            public let clientDataJSON: String
+            public let authenticatorData: String
+            public let signature: String
+            public let userHandle: String?
+
+            public init(
+                clientDataJSON: String,
+                authenticatorData: String,
+                signature: String,
+                userHandle: String?
+            ) {
+                self.clientDataJSON = clientDataJSON
+                self.authenticatorData = authenticatorData
+                self.signature = signature
+                self.userHandle = userHandle
+            }
+        }
+
+        public let id: String
+        public let rawId: String
+        public let response: Response
+        public let type: String
+        public let clientExtensionResults: [String: String]
+        public let authenticatorAttachment: String?
+
+        public init(
+            id: String,
+            rawId: String,
+            response: Response,
+            type: String = "public-key",
+            clientExtensionResults: [String: String] = [:],
+            authenticatorAttachment: String? = "platform"
+        ) {
+            self.id = id
+            self.rawId = rawId
+            self.response = response
+            self.type = type
+            self.clientExtensionResults = clientExtensionResults
+            self.authenticatorAttachment = authenticatorAttachment
+        }
+    }
+
+    public nonisolated struct PairingClaim: Hashable, Sendable {
+        public let userID: String
+        public let pairingID: String
+        public let claimID: String
+        public let claimSecret: String
+        public let expiresAt: Double
+
+        public init(
+            userID: String,
+            pairingID: String,
+            claimID: String,
+            claimSecret: String,
+            expiresAt: Double
+        ) {
+            self.userID = userID
+            self.pairingID = pairingID
+            self.claimID = claimID
+            self.claimSecret = claimSecret
+            self.expiresAt = expiresAt
+        }
+    }
+
+    public nonisolated enum Base64URL {
+        public static func encode(_ data: Data) -> String {
+            data.base64EncodedString()
+                .replacingOccurrences(of: "+", with: "-")
+                .replacingOccurrences(of: "/", with: "_")
+                .replacingOccurrences(of: "=", with: "")
+        }
+
+        public static func decode(_ string: String) -> Data? {
+            var base64 = string
+                .replacingOccurrences(of: "-", with: "+")
+                .replacingOccurrences(of: "_", with: "/")
+            let remainder = base64.count % 4
+            if remainder > 0 {
+                base64 += String(repeating: "=", count: 4 - remainder)
+            }
+            return Data(base64Encoded: base64)
+        }
+    }
+
+    public nonisolated enum PairingCode {
+        public static func normalize(_ input: String) -> String {
+            var code = input.trimmingCharacters(in: .whitespacesAndNewlines)
+            if let components = URLComponents(string: code),
+               components.scheme != nil,
+               let fragment = components.fragment,
+               let fragmentCode = URLComponents(
+                   string: "?" + fragment
+               )?.queryItems?.first(where: { $0.name == "code" })?.value {
+                code = fragmentCode
+            }
+            return code
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+                .lowercased()
+                .split(whereSeparator: \.isWhitespace)
+                .joined(separator: " ")
+        }
+
+        public static func identifier(for input: String) -> String {
+            let normalizedCode = normalize(input)
+            let digest = SHA256.hash(
+                data: Data("agent-please-pairing-v1:\(normalizedCode)".utf8)
+            )
+            return Base64URL.encode(Data(digest))
+        }
+    }
+}
+
+public nonisolated enum PasskeyClientError: Error, LocalizedError, Sendable {
+    case cancelled
+    case invalidOptions
+    case invalidCredential
+    case presentationUnavailable
+    case failed(String)
+
+    public var errorDescription: String? {
+        switch self {
+        case .cancelled:
+            "The passkey request was cancelled or timed out."
+        case .invalidOptions:
+            "The passkey options were invalid."
+        case .invalidCredential:
+            "The passkey response was invalid."
+        case .presentationUnavailable:
+            "There is no active window to present the passkey request."
+        case let .failed(message):
+            message
+        }
+    }
+}
+
+@MainActor
+public protocol PasskeyClient {
+    var isSupported: Bool { get }
+
+    func register(options: RegistrationOptions) async throws -> PasskeyRegistrationCredential
+    func authenticate(
+        options: AuthenticationOptions
+    ) async throws -> PasskeyAuthenticationCredential
+}
+
+@MainActor
+public final class LivePasskeyClient: PasskeyClient {
+    private var authorizationController: ASAuthorizationController?
+    private var authorizationDelegate: AuthorizationDelegate?
+
+    public init() {}
+
+    public var isSupported: Bool { true }
+
+    public func register(
+        options: RegistrationOptions
+    ) async throws -> PasskeyRegistrationCredential {
+        guard
+            let challenge = Base64URL.decode(options.challenge),
+            let userID = Base64URL.decode(options.userID)
+        else {
+            throw PasskeyClientError.invalidOptions
+        }
+        let provider = ASAuthorizationPlatformPublicKeyCredentialProvider(
+            relyingPartyIdentifier: options.relyingPartyIdentifier
+        )
+        let request = provider.createCredentialRegistrationRequest(
+            challenge: challenge,
+            name: options.userName,
+            userID: userID
+        )
+        request.displayName = options.userDisplayName
+        request.userVerificationPreference = .required
+
+        return try await perform(request) { credential in
+            guard
+                let registration = credential as? ASAuthorizationPlatformPublicKeyCredentialRegistration,
+                let attestationObject = registration.rawAttestationObject
+            else {
+                throw PasskeyClientError.invalidCredential
+            }
+            let credentialID = Base64URL.encode(registration.credentialID)
+            return PasskeyRegistrationCredential(
+                id: credentialID,
+                rawId: credentialID,
+                response: .init(
+                    clientDataJSON: Base64URL.encode(registration.rawClientDataJSON),
+                    attestationObject: Base64URL.encode(attestationObject),
+                    transports: ["internal"]
+                )
+            )
+        }
+    }
+
+    public func authenticate(
+        options: AuthenticationOptions
+    ) async throws -> PasskeyAuthenticationCredential {
+        guard let challenge = Base64URL.decode(options.challenge) else {
+            throw PasskeyClientError.invalidOptions
+        }
+        let provider = ASAuthorizationPlatformPublicKeyCredentialProvider(
+            relyingPartyIdentifier: options.relyingPartyIdentifier
+        )
+        let request = provider.createCredentialAssertionRequest(challenge: challenge)
+        request.allowedCredentials = options.allowedCredentialIDs.compactMap { credentialID in
+            Base64URL.decode(credentialID).map {
+                ASAuthorizationPlatformPublicKeyCredentialDescriptor(credentialID: $0)
+            }
+        }
+        request.userVerificationPreference = .required
+
+        return try await perform(request) { credential in
+            guard let assertion = credential as? ASAuthorizationPlatformPublicKeyCredentialAssertion else {
+                throw PasskeyClientError.invalidCredential
+            }
+            let credentialID = Base64URL.encode(assertion.credentialID)
+            return PasskeyAuthenticationCredential(
+                id: credentialID,
+                rawId: credentialID,
+                response: .init(
+                    clientDataJSON: Base64URL.encode(assertion.rawClientDataJSON),
+                    authenticatorData: Base64URL.encode(assertion.rawAuthenticatorData),
+                    signature: Base64URL.encode(assertion.signature),
+                    userHandle: Base64URL.encode(assertion.userID)
+                )
+            )
+        }
+    }
+
+    private func perform<Credential: Sendable>(
+        _ request: ASAuthorizationRequest,
+        transform: @escaping @MainActor (ASAuthorizationCredential) throws -> Credential
+    ) async throws -> Credential {
+        #if os(macOS)
+        let anchor = NSApplication.shared.keyWindow
+            ?? NSApplication.shared.windows.first
+            ?? NSWindow()
+        #else
+        guard let anchor = UIApplication.shared.connectedScenes
+            .compactMap({ $0 as? UIWindowScene })
+            .filter({ $0.activationState == .foregroundActive })
+            .compactMap(\.keyWindow)
+            .first
+        else {
+            throw PasskeyClientError.presentationUnavailable
+        }
+        #endif
+        return try await withCheckedThrowingContinuation { continuation in
+            let delegate = AuthorizationDelegate(
+                anchor: anchor,
+                onSuccess: { credential in
+                    do {
+                        continuation.resume(returning: try transform(credential))
+                    } catch {
+                        continuation.resume(throwing: error)
+                    }
+                },
+                onError: { error in
+                    continuation.resume(throwing: error)
+                },
+                onFinish: { [weak self] in
+                    self?.authorizationController = nil
+                    self?.authorizationDelegate = nil
+                }
+            )
+            let controller = ASAuthorizationController(authorizationRequests: [request])
+            controller.delegate = delegate
+            controller.presentationContextProvider = delegate
+            authorizationController = controller
+            authorizationDelegate = delegate
+            controller.performRequests()
+        }
+    }
+}
+
+@MainActor
+private final class AuthorizationDelegate: NSObject,
+    ASAuthorizationControllerDelegate,
+    ASAuthorizationControllerPresentationContextProviding
+{
+    private let anchor: ASPresentationAnchor
+    private let onSuccess: @MainActor (ASAuthorizationCredential) -> Void
+    private let onError: @MainActor (Error) -> Void
+    private let onFinish: @MainActor () -> Void
+
+    init(
+        anchor: ASPresentationAnchor,
+        onSuccess: @escaping @MainActor (ASAuthorizationCredential) -> Void,
+        onError: @escaping @MainActor (Error) -> Void,
+        onFinish: @escaping @MainActor () -> Void
+    ) {
+        self.anchor = anchor
+        self.onSuccess = onSuccess
+        self.onError = onError
+        self.onFinish = onFinish
+    }
+
+    func presentationAnchor(
+        for controller: ASAuthorizationController
+    ) -> ASPresentationAnchor {
+        anchor
+    }
+
+    func authorizationController(
+        controller: ASAuthorizationController,
+        didCompleteWithAuthorization authorization: ASAuthorization
+    ) {
+        onSuccess(authorization.credential)
+        onFinish()
+    }
+
+    func authorizationController(
+        controller: ASAuthorizationController,
+        didCompleteWithError error: Error
+    ) {
+        if let authorizationError = error as? ASAuthorizationError,
+           authorizationError.code == .canceled {
+            onError(PasskeyClientError.cancelled)
+        } else {
+            onError(error)
+        }
+        onFinish()
+    }
+}
+
+extension AuthMachine.Actors {
+    @MainActor
+    public static func live(
+        transport: any TransitionTransport = TransitionTransportMachine(),
+        passkeyClient: any PasskeyClient = LivePasskeyClient()
+    ) -> AuthMachine.Actors {
+        AuthMachine.Actors(
+            checkSupport: {
+                passkeyClient.isSupported
+            },
+            requestLoginOptions: {
+                let result = try await transport.perform(
+                    .loginOptionsRequested,
+                    userID: "anonymous"
+                )
+                guard case let .loginOptions(options) = result else {
+                    throw AgentPleaseAPIError(
+                        statusCode: 200,
+                        body: String(describing: result),
+                        message: "Unexpected login options response."
+                    )
+                }
+                return options
+            },
+            authenticate: { options in
+                try await passkeyClient.authenticate(options: options)
+            },
+            verifyLogin: { credential in
+                guard
+                    let userHandle = credential.response.userHandle,
+                    let userData = AuthMachine.Base64URL.decode(userHandle),
+                    let userID = String(data: userData, encoding: .utf8)
+                else {
+                    throw AgentPleaseAPIError(
+                        statusCode: nil,
+                        body: nil,
+                        message: "The passkey did not identify a user."
+                    )
+                }
+                let result = try await transport.perform(
+                    .loginSubmitted(credential),
+                    userID: userID
+                )
+                guard case let .loginCompleted(user) = result else {
+                    throw AgentPleaseAPIError(
+                        statusCode: 200,
+                        body: String(describing: result),
+                        message: "Unexpected login completion response."
+                    )
+                }
+                return user
+            },
+            requestRegistrationOptions: { userID in
+                let result = try await transport.perform(
+                    .registrationOptionsRequested,
+                    userID: userID
+                )
+                guard case let .registrationOptions(options) = result else {
+                    throw AgentPleaseAPIError(
+                        statusCode: 200,
+                        body: String(describing: result),
+                        message: "Unexpected registration options response."
+                    )
+                }
+                return options
+            },
+            createPasskey: { options in
+                try await passkeyClient.register(options: options)
+            },
+            submitRegistration: { userID, credential in
+                let result = try await transport.perform(
+                    .registrationSubmitted(credential),
+                    userID: userID
+                )
+                guard case let .registrationCompleted(user) = result else {
+                    throw AgentPleaseAPIError(
+                        statusCode: 200,
+                        body: String(describing: result),
+                        message: "Unexpected registration completion response."
+                    )
+                }
+                return user
+            },
+            claimPairing: { code in
+                let pairingID = AuthMachine.PairingCode.identifier(for: code)
+                let result = try await transport.perform(
+                    .claim(code: code),
+                    pairingID: pairingID
+                )
+                guard case let .claimed(claim) = result else {
+                    throw AgentPleaseAPIError(
+                        statusCode: 200,
+                        body: String(describing: result),
+                        message: "Unexpected pairing claim response."
+                    )
+                }
+                return claim
+            },
+            requestPairingOptions: { claim in
+                let result = try await transport.perform(
+                    .pairingRegistrationOptions(claim),
+                    userID: claim.userID
+                )
+                guard case let .pairingRegistrationOptions(options) = result else {
+                    throw AgentPleaseAPIError(
+                        statusCode: 200,
+                        body: String(describing: result),
+                        message: "Unexpected pairing registration options response."
+                    )
+                }
+                return options
+            },
+            submitPairing: { claim, credential in
+                let result = try await transport.perform(
+                    .pairingRegistrationSubmitted(claim, credential),
+                    userID: claim.userID
+                )
+                guard case let .pairingCompleted(user) = result else {
+                    throw AgentPleaseAPIError(
+                        statusCode: 200,
+                        body: String(describing: result),
+                        message: "Unexpected pairing completion response."
+                    )
+                }
+                return user
+            }
+        )
     }
 }

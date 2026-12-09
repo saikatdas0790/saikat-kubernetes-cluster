@@ -1,5 +1,7 @@
 ---
 collections:
+  - name: amazon.aws
+    version: ">=12.1.0"
   - name: ansible.posix
     version: "2.2.2"
   - name: azure.azcollection
@@ -10,5 +12,7 @@ collections:
     version: ">=13.5.1"
   - name: community.hrobot
     version: ">=2.0.0"
+  - name: google.cloud
+    version: ">=1.16.0"
   - name: kubernetes.core
     version: "6.6.0"

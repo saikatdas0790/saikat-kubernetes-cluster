@@ -1,7 +1,7 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: agent-please-durable-object-access-v1
+  name: agent-please-durable-object-access-v2
   namespace: rustfs
 spec:
   backoffLimit: 6
@@ -30,7 +30,7 @@ spec:
                 *[!a-f0-9]*) printf 'Workerd secret key must be hexadecimal\n' >&2; exit 1 ;;
               esac
               printf 'Verifying workerd bucket default encryption before granting access\n'
-              encryption=$(s3_admin_request "$service_url/workerd?encryption")
+              encryption=$(s3_admin_request "$service_url/workerd-v2?encryption")
               case "$encryption" in
                 *'<SSEAlgorithm>AES256</SSEAlgorithm>'*) ;;
                 *) printf 'Unexpected bucket encryption: %s\n' "$encryption" >&2; exit 1 ;;
@@ -46,7 +46,7 @@ spec:
               curl --fail-with-body --show-error --connect-timeout 10 --max-time 30 \
                 --aws-sigv4 aws:amz:us-east-1:s3 --variable '%WORKERD_SECRET_KEY' \
                 --expand-user 'workerd-agent-please:{{WORKERD_SECRET_KEY}}' \
-                "$service_url/workerd?list-type=2&prefix=agent-please%2Fdurable-object%2F"
+                "$service_url/workerd-v2?list-type=2&prefix=agent-please%2Fdurable-object%2F"
           envFrom:
             - secretRef:
                 name: rustfs-credentials
