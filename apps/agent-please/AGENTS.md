@@ -23,6 +23,21 @@ Use Nano Banana 3 for stills and Omni 1.2 Flash for motion studies. Record promp
 
 Keep claims precise: distinguish available behavior from product principles and roadmap work, and never present an unshipped capability as live. A feature is not fully documented until a visitor and a search engine can discover what changed without signing in.
 
+## Desktop authentication
+
+Desktop clients use system-browser passkey authentication rather than embedded
+webviews or native WebAuthn for the first release. The app opens
+`/desktop/sign-in` with PKCE and an exact custom-scheme or loopback redirect,
+the browser reuses its existing session or completes the passkey ceremony, and
+the backend returns a short-lived, single-use handoff code. The app exchanges
+that code for its own bearer session. Never place session tokens in callback
+URLs or read browser cookies.
+
+The handoff is bound to state, PKCE, the redirect URI, and the authenticated
+session. Native clients store their session in Keychain, Windows Credential
+Manager, or Secret Service. Keep browser-based sign-in as the common fallback;
+native platform passkeys can be added later without changing the account model.
+
 ## Desktop updates
 
 Desktop clients provide a user-initiated, in-app update flow: check, download,

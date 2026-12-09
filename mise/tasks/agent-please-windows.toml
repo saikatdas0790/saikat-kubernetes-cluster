@@ -10,6 +10,18 @@ fi
 cargo build
 '''
 
+[agent-please-windows-run]
+description = "Run the Agent Please Windows Reactor app locally"
+dir = "apps/agent-please/windows"
+run = '''
+set -euo pipefail
+if [[ "${OS:-}" != "Windows_NT" ]]; then
+  echo "The Windows Reactor app must be run on Windows."
+  exit 1
+fi
+AGENT_PLEASE_WEB_BASE_URL=http://localhost:5173 AGENT_PLEASE_API_BASE_URL=http://localhost:8787 cargo run
+'''
+
 [agent-please-windows-test]
 description = "Run Agent Please Windows portable state machine and persistence tests"
 dir = "apps/agent-please/windows"

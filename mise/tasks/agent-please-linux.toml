@@ -16,4 +16,4 @@ run = "cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo t
 [agent-please-linux-run]
 description = "Run Agent Please Linux against a development data directory"
 dir = "apps/agent-please/linux"
-run = "AGENT_PLEASE_DATA_DIR={{env.HOME}}/.local/share/agent-please-development cargo run"
+run = "AGENT_PLEASE_DATA_DIR={{env.HOME}}/.local/share/agent-please-development AGENT_PLEASE_WEB_BASE_URL=http://localhost:5173 AGENT_PLEASE_API_BASE_URL=http://localhost:8787 cargo run"

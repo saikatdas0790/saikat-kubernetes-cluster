@@ -15,6 +15,10 @@ Follow the same route/feature-folder convention as the other clients:
   store, transactional outbox, and effect actors.
 - `routes/home/home_screen.rs` renders machine state and sends typed events. It
   does not own persistence, synchronization, or update decisions.
+- `routes/auth/auth_machine.rs` owns the system-browser sign-in lifecycle,
+  PKCE, loopback callback, keyring-backed session, and effect actors.
+- `routes/auth/auth_screen.rs` renders auth state and sends typed events. It
+  does not own persistence, the browser callback, or session exchange.
 - `shared/updates/update_machine.rs` owns the user-initiated update lifecycle,
   manifest verification, download, and platform installer handoff.
 - `main.rs` composes the machines and their platform actors at the eframe entry
@@ -61,7 +65,7 @@ From the repository root:
 - `mise run agent-please-linux-build`
 - `mise run agent-please-linux-test`
 - `mise run agent-please-linux-checks`
-- `mise run agent-please-linux-run`
+- `mise run agent-please-linux-run` (uses the local web and API services)
 
 Use `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, and
 `cargo test` as the validation baseline. Keep `AGENT_PLEASE_DATA_DIR` pointed at

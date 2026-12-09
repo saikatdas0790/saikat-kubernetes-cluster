@@ -16,6 +16,50 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Health"
+  /desktop/handoff:
+    post:
+      operationId: createDesktopHandoff
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DesktopHandoffRequest"
+      responses:
+        "200":
+          description: The desktop handoff was created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesktopHandoffCreatedResponse"
+        default:
+          description: The desktop handoff failed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /desktop/session/exchange:
+    post:
+      operationId: exchangeDesktopSession
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DesktopSessionExchangeRequest"
+      responses:
+        "200":
+          description: The desktop session was created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesktopSessionCreatedResponse"
+        default:
+          description: The desktop session exchange failed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /user/{userId}/transition:
     post:
       operationId: postUserTransition
@@ -194,6 +238,65 @@ components:
           properties:
             error:
               $ref: "#/components/schemas/ErrorDetail"
+    DesktopHandoffRequest:
+      type: object
+      required: [code_challenge, code_challenge_method, redirect_uri]
+      properties:
+        code_challenge:
+          type: string
+          pattern: "^[A-Za-z0-9_-]{43}$"
+        code_challenge_method:
+          type: string
+          enum: [S256]
+        redirect_uri:
+          type: string
+    DesktopHandoffCreatedResponse:
+      type: object
+      required: [type, payload]
+      properties:
+        type:
+          type: string
+          enum: [desktop.handoff.created]
+        payload:
+          type: object
+          required: [code, expiresAt, user]
+          properties:
+            code:
+              type: string
+            expiresAt:
+              type: integer
+              format: int64
+            user:
+              $ref: "#/components/schemas/PasskeyUser"
+    DesktopSessionExchangeRequest:
+      type: object
+      required: [code, code_verifier, redirect_uri]
+      properties:
+        code:
+          type: string
+        code_verifier:
+          type: string
+          pattern: "^[A-Za-z0-9._~-]{43,128}$"
+        redirect_uri:
+          type: string
+    DesktopSessionCreatedResponse:
+      type: object
+      required: [type, payload]
+      properties:
+        type:
+          type: string
+          enum: [desktop.session.created]
+        payload:
+          type: object
+          required: [user, token, expiresAt]
+          properties:
+            user:
+              $ref: "#/components/schemas/PasskeyUser"
+            token:
+              type: string
+            expiresAt:
+              type: integer
+              format: int64
     PasskeyUser:
       type: object
       required: [id, name, displayName]

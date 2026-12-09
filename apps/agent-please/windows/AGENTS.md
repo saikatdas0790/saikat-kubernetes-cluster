@@ -19,6 +19,13 @@ Follow the same route/feature-folder convention as the other clients:
 - `routes/home/home_screen.rs` is the Reactor component, compiled only for
   `target_os = "windows"`. It renders state and sends typed messages; background
   store operations return completion messages.
+- `routes/auth/auth_machine.rs` owns the system-browser PKCE sign-in, session
+  exchange, keyring persistence, and pure auth transitions. Its tests run on
+  every host.
+- `routes/auth/auth_screen.rs` is the Windows-only auth UI, rendered inside
+  `HomeScreen` so the notes UI stays behind the authenticated state. Auth base
+  URLs come from `AGENT_PLEASE_WEB_BASE_URL` and
+  `AGENT_PLEASE_API_BASE_URL`, defaulting to the production services.
 - `shared/updates/update_machine.rs` owns the user-initiated update lifecycle,
   manifest verification, download, and installer handoff. Portable tests also
   run on non-Windows hosts.
@@ -61,6 +68,7 @@ From the repository root on Windows:
 - `mise run agent-please-windows-build`
 - `mise run agent-please-windows-test`
 - `mise run agent-please-windows-checks`
+- `mise run agent-please-windows-run` (uses the local web and API services)
 
 Use `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, and
 `cargo test` as the validation baseline. These portable checks run on any host.

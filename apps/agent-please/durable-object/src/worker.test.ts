@@ -2,12 +2,16 @@ import type {
   PublicKeyCredentialCreationOptionsJSON,
   RegistrationResponseJSON
 } from '@simplewebauthn/server';
+import { isoBase64URL } from '@simplewebauthn/server/helpers';
 import { env, exports } from 'cloudflare:workers';
 import { runInDurableObject } from 'cloudflare:test';
 import { createActor, fromPromise, waitFor } from 'xstate';
 import { describe, expect, test } from 'vitest';
 import type { User } from './routes/user/user.js';
-import type { UserResult } from './routes/user/_components/userMachine.js';
+import type {
+  PasskeyUser,
+  UserResult
+} from './routes/user/_components/userMachine.js';
 import {
   workerMachine,
   type VerifyRegistrationInput
@@ -108,6 +112,102 @@ function postTransition(userId: string, body: unknown, cookie?: string) {
     headers,
     body: JSON.stringify(body)
   });
+}
+
+async function runWorker(
+  request: Request,
+  environment: typeof env,
+  currentTime: number
+): Promise<Response> {
+  const actor = createActor(workerMachine, {
+    input: { request, environment, currentTime }
+  }).start();
+  try {
+    const snapshot = await waitFor(actor, (current) => current.status === 'done');
+    if (!snapshot.output) throw new Error('Expected a worker response.');
+    return snapshot.output;
+  } finally {
+    actor.stop();
+  }
+}
+
+async function sealSessionValue(
+  environment: typeof env,
+  value: { sessionId: string; userId: string; expiresAt: number }
+): Promise<string> {
+  const keyDigest = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(environment.CHALLENGE_COOKIE_SECRET)
+  );
+  const encryptionKey = await crypto.subtle.importKey(
+    'raw',
+    keyDigest,
+    { name: 'AES-GCM' },
+    false,
+    ['encrypt']
+  );
+  const initializationVector = crypto.getRandomValues(new Uint8Array(12));
+  const ciphertext = await crypto.subtle.encrypt(
+    {
+      name: 'AES-GCM',
+      iv: initializationVector,
+      additionalData: new TextEncoder().encode('agent-please-session-v1')
+    },
+    encryptionKey,
+    new TextEncoder().encode(JSON.stringify(value))
+  );
+  return `${isoBase64URL.fromBuffer(initializationVector)}.${isoBase64URL.fromBuffer(new Uint8Array(ciphertext))}`;
+}
+
+type CapturedCommand = {
+  type: string;
+  [key: string]: unknown;
+};
+
+function createDesktopEnvironment(user: PasskeyUser) {
+  const commands: CapturedCommand[] = [];
+  const environment = {
+    ...env,
+    USER: {
+      getByName: () => ({
+        transition: async (command: CapturedCommand) => {
+          commands.push(command);
+          if (command.type === 'session.read') {
+            return { ok: true, kind: 'session', user };
+          }
+          if (command.type === 'desktop.handoff') {
+            const operation = command.operation as { kind: string };
+            if (operation.kind === 'create') {
+              return {
+                ok: true,
+                kind: 'desktopHandoff',
+                user,
+                expiresAt: (command.currentTime as number) + 120_000
+              };
+            }
+            return {
+              ok: true,
+              kind: 'desktopSession',
+              user,
+              sessionId: 'desktop-session-id',
+              expiresAt:
+                (command.currentTime as number) + 30 * 24 * 60 * 60 * 1000
+            };
+          }
+          throw new Error(`Unexpected command: ${command.type}`);
+        }
+      })
+    }
+  } as unknown as typeof env;
+  return { commands, environment };
+}
+
+async function base64UrlSha256(value: string): Promise<string> {
+  return isoBase64URL.fromBuffer(
+    new Uint8Array(
+      await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))
+    )
+  );
 }
 
 describe('worker transition endpoint', () => {
@@ -404,6 +504,221 @@ describe('worker transition endpoint', () => {
       ok: false,
       error: { code: 'pairing_not_found' }
     });
+  });
+
+  test('creates and exchanges a desktop handoff and reads the session with a bearer token', async () => {
+    const userId = crypto.randomUUID();
+    const user: PasskeyUser = {
+      id: userId,
+      name: 'ada@example.com',
+      displayName: 'Ada Lovelace'
+    };
+    const currentTime = Date.now();
+    const sessionId = crypto.randomUUID();
+    const { commands, environment } = createDesktopEnvironment(user);
+    const sessionValue = await sealSessionValue(env, {
+      sessionId,
+      userId,
+      expiresAt: currentTime + 3_600_000
+    });
+
+    const handoffResponse = await runWorker(
+      new Request('https://agentp.lease/desktop/handoff', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          cookie: `agent_please_session=${sessionValue}`
+        },
+        body: JSON.stringify({
+          code_challenge: 'a'.repeat(43),
+          code_challenge_method: 'S256',
+          redirect_uri: 'agentplease://auth/callback'
+        })
+      }),
+      environment,
+      currentTime
+    );
+    expect(handoffResponse.status).toBe(200);
+    const handoffBody = await handoffResponse.json<{
+      type: string;
+      payload: { code: string; expiresAt: number; user: PasskeyUser };
+    }>();
+    expect(handoffBody.type).toBe('desktop.handoff.created');
+    expect(handoffBody.payload.user).toEqual(user);
+    expect(handoffBody.payload.expiresAt).toBe(currentTime + 120_000);
+    const codeParts = handoffBody.payload.code.split('.');
+    expect(codeParts).toHaveLength(3);
+    expect(codeParts[0]).toBe(userId);
+    expect(codeParts[2]).toMatch(/^[A-Za-z0-9_-]{43}$/);
+
+    const codeHash = await base64UrlSha256(handoffBody.payload.code);
+    const createCommand = commands.find(
+      (candidate) =>
+        candidate.type === 'desktop.handoff' &&
+        (candidate.operation as { kind?: string })?.kind === 'create'
+    );
+    expect(createCommand).toMatchObject({
+      commandId: `desktop-handoff:${codeHash}`,
+      userId,
+      operation: {
+        kind: 'create',
+        sessionId,
+        codeHash,
+        codeChallenge: 'a'.repeat(43),
+        redirectUri: 'agentplease://auth/callback'
+      }
+    });
+
+    const codeVerifier = 'd'.repeat(64);
+    const exchangeResponse = await runWorker(
+      new Request('https://agentp.lease/desktop/session/exchange', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          code: handoffBody.payload.code,
+          code_verifier: codeVerifier,
+          redirect_uri: 'agentplease://auth/callback'
+        })
+      }),
+      environment,
+      currentTime + 1_000
+    );
+    expect(exchangeResponse.status).toBe(200);
+    const exchangeBody = await exchangeResponse.json<{
+      type: string;
+      payload: { user: PasskeyUser; token: string; expiresAt: number };
+    }>();
+    expect(exchangeBody.type).toBe('desktop.session.created');
+    expect(exchangeBody.payload.user).toEqual(user);
+    expect(exchangeBody.payload.expiresAt).toBe(
+      currentTime + 1_000 + 30 * 24 * 60 * 60 * 1000
+    );
+    expect(exchangeBody.payload.token).toMatch(
+      /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/
+    );
+
+    const exchangeCommand = commands.find(
+      (candidate) =>
+        candidate.type === 'desktop.handoff' &&
+        (candidate.operation as { kind?: string })?.kind === 'exchange'
+    );
+    expect(exchangeCommand).toMatchObject({
+      commandId: `desktop-exchange:${codeHash}`,
+      userId,
+      operation: {
+        kind: 'exchange',
+        codeHash,
+        codeChallenge: await base64UrlSha256(codeVerifier),
+        redirectUri: 'agentplease://auth/callback'
+      }
+    });
+
+    const sessionResponse = await runWorker(
+      new Request(`https://agentp.lease/user/${userId}/transition`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${exchangeBody.payload.token}`
+        },
+        body: JSON.stringify({ type: 'session.read', payload: {} })
+      }),
+      environment,
+      currentTime + 2_000
+    );
+    expect(sessionResponse.status).toBe(200);
+    expect(await sessionResponse.json()).toEqual({
+      type: 'session.read',
+      payload: { user }
+    });
+    const sessionReads = commands.filter(
+      (candidate) => candidate.type === 'session.read'
+    );
+    expect(sessionReads.at(-1)).toMatchObject({
+      userId,
+      sessionId: 'desktop-session-id'
+    });
+  });
+
+  test('rejects invalid desktop handoff and exchange requests', async () => {
+    const userId = crypto.randomUUID();
+    const { commands, environment } = createDesktopEnvironment({
+      id: userId,
+      name: 'ada@example.com',
+      displayName: 'Ada Lovelace'
+    });
+    const currentTime = Date.now();
+
+    const handoffResponse = await runWorker(
+      new Request('https://agentp.lease/desktop/handoff', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          code_challenge: 'short',
+          code_challenge_method: 'S256',
+          redirect_uri: 'https://example.com/callback'
+        })
+      }),
+      environment,
+      currentTime
+    );
+    expect(handoffResponse.status).toBe(400);
+    const handoffBody = await handoffResponse.json<{
+      type: string;
+      payload: { error: { code: string } };
+    }>();
+    expect(handoffBody.type).toBe('desktop.handoff.failed');
+    expect(handoffBody.payload.error.code).toBe('invalid_desktop_handoff');
+
+    const exchangeResponse = await runWorker(
+      new Request('https://agentp.lease/desktop/session/exchange', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          code: 'not-a-desktop-code',
+          code_verifier: 'verifier',
+          redirect_uri: 'agentplease://auth/callback'
+        })
+      }),
+      environment,
+      currentTime
+    );
+    expect(exchangeResponse.status).toBe(400);
+    const exchangeBody = await exchangeResponse.json<{
+      type: string;
+      payload: { error: { code: string } };
+    }>();
+    expect(exchangeBody.type).toBe('desktop.session.failed');
+    expect(exchangeBody.payload.error.code).toBe('invalid_desktop_exchange');
+    expect(commands).toHaveLength(0);
+  });
+
+  test('requires a session for desktop handoff creation', async () => {
+    const { commands, environment } = createDesktopEnvironment({
+      id: crypto.randomUUID(),
+      name: 'ada@example.com',
+      displayName: 'Ada Lovelace'
+    });
+    const response = await runWorker(
+      new Request('https://agentp.lease/desktop/handoff', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          code_challenge: 'a'.repeat(43),
+          code_challenge_method: 'S256',
+          redirect_uri: 'http://127.0.0.1:1024/callback'
+        })
+      }),
+      environment,
+      Date.now()
+    );
+    expect(response.status).toBe(401);
+    const body = await response.json<{
+      type: string;
+      payload: { error: { code: string } };
+    }>();
+    expect(body.type).toBe('desktop.handoff.failed');
+    expect(body.payload.error.code).toBe('session_missing');
+    expect(commands).toHaveLength(0);
   });
 
   });

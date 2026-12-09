@@ -138,6 +138,29 @@ export interface PairingCompleteCommand {
   currentTime: number;
 }
 
+export type DesktopHandoffOperation =
+  | {
+      kind: 'create';
+      sessionId: string;
+      codeHash: string;
+      codeChallenge: string;
+      redirectUri: string;
+    }
+  | {
+      kind: 'exchange';
+      codeHash: string;
+      codeChallenge: string;
+      redirectUri: string;
+    };
+
+export interface DesktopHandoffCommand {
+  type: 'desktop.handoff';
+  commandId: string;
+  userId: string;
+  operation: DesktopHandoffOperation;
+  currentTime: number;
+}
+
 export type UserCommand =
   | RegistrationCommand
   | LoginCommand
@@ -150,7 +173,8 @@ export type UserCommand =
   | PairingCancelCommand
   | PairingClaimCommand
   | PairingRegistrationOptionsCommand
-  | PairingCompleteCommand;
+  | PairingCompleteCommand
+  | DesktopHandoffCommand;
 
 export interface VerifiedRegistration {
   credentialId: string;
@@ -236,6 +260,25 @@ export type PairingRegistrationOptionsResult =
     }
   | { ok: false; error: { code: string; message: string; retryable: boolean } };
 
+export type DesktopHandoffResult =
+  | {
+      ok: true;
+      kind: 'desktopHandoff';
+      user: PasskeyUser;
+      expiresAt: number;
+    }
+  | { ok: false; error: { code: string; message: string; retryable: boolean } };
+
+export type DesktopSessionResult =
+  | {
+      ok: true;
+      kind: 'desktopSession';
+      user: PasskeyUser;
+      sessionId: string;
+      expiresAt: number;
+    }
+  | { ok: false; error: { code: string; message: string; retryable: boolean } };
+
 export type UserResult =
   | RegistrationResult
   | LoginResult
@@ -246,7 +289,9 @@ export type UserResult =
   | PairingStatusResult
   | PairingCancelResult
   | PairingClaimResult
-  | PairingRegistrationOptionsResult;
+  | PairingRegistrationOptionsResult
+  | DesktopHandoffResult
+  | DesktopSessionResult;
 
 type PairingRow = {
   id: string;
@@ -265,6 +310,7 @@ type PairingRow = {
 
 const pairingLifetimeMilliseconds = 5 * 60 * 1000;
 const sessionLifetimeMilliseconds = 30 * 24 * 60 * 60 * 1000;
+const desktopHandoffLifetimeMilliseconds = 2 * 60 * 1000;
 
 type UserContext = {
   storage: DurableObjectStorage;
@@ -365,6 +411,11 @@ type PersistPairingInput = {
   pairing: DurableObjectNamespace<Pairing>;
   command: PairingCompleteCommand;
   verification: VerifiedRegistration;
+};
+
+type DesktopHandoffInput = {
+  storage: DurableObjectStorage;
+  command: DesktopHandoffCommand;
 };
 
 export const userMachine = setup({
@@ -479,6 +530,18 @@ export const userMachine = setup({
               claim_secret_hash TEXT,
               consumed_at INTEGER,
               credential_id TEXT
+            ) STRICT
+          `);
+          sql.exec(`
+            CREATE TABLE IF NOT EXISTS desktop_handoffs (
+              code_hash TEXT PRIMARY KEY,
+              user_id TEXT NOT NULL REFERENCES user_profile(id) ON DELETE CASCADE,
+              session_id TEXT NOT NULL,
+              code_challenge TEXT NOT NULL,
+              redirect_uri TEXT NOT NULL,
+              created_at INTEGER NOT NULL,
+              expires_at INTEGER NOT NULL,
+              consumed_at INTEGER
             ) STRICT
           `);
         });
@@ -1456,6 +1519,269 @@ export const userMachine = setup({
         }
         return result;
       }
+    ),
+    desktopHandoff: fromPromise<UserResult, DesktopHandoffInput>(
+      async ({ input }) => {
+        const { operation } = input.command;
+        if (operation.kind === 'create') {
+          return input.storage.transactionSync((): UserResult => {
+            const { sql } = input.storage;
+            const existingCommand = sql
+              .exec<{ result_json: string }>(
+                'SELECT result_json FROM processed_commands WHERE command_id = ?',
+                input.command.commandId
+              )
+              .toArray()[0];
+            if (existingCommand) {
+              return JSON.parse(existingCommand.result_json) as UserResult;
+            }
+
+            const session = sql
+              .exec<{ user_id: string; expires_at: number }>(
+                'SELECT user_id, expires_at FROM sessions WHERE id = ?',
+                operation.sessionId
+              )
+              .toArray()[0];
+            if (
+              !session ||
+              session.user_id !== input.command.userId ||
+              session.expires_at <= input.command.currentTime
+            ) {
+              return {
+                ok: false,
+                error: {
+                  code: 'session_invalid',
+                  message: 'The session is invalid or has expired.',
+                  retryable: false
+                }
+              };
+            }
+
+            const userRow = sql
+              .exec<{ id: string; name: string; display_name: string }>(
+                'SELECT id, name, display_name FROM user_profile WHERE id = ?',
+                input.command.userId
+              )
+              .toArray()[0];
+            if (!userRow) {
+              return {
+                ok: false,
+                error: {
+                  code: 'user_not_found',
+                  message: 'The user is not registered.',
+                  retryable: false
+                }
+              };
+            }
+
+            const existingHandoff = sql
+              .exec<{ code_hash: string }>(
+                'SELECT code_hash FROM desktop_handoffs WHERE code_hash = ?',
+                operation.codeHash
+              )
+              .toArray()[0];
+            if (existingHandoff) {
+              return {
+                ok: false,
+                error: {
+                  code: 'desktop_handoff_unavailable',
+                  message: 'The desktop handoff could not be created.',
+                  retryable: false
+                }
+              };
+            }
+
+            const createdAt = input.command.currentTime;
+            const expiresAt =
+              createdAt + desktopHandoffLifetimeMilliseconds;
+            sql.exec(
+              `INSERT INTO desktop_handoffs (
+                code_hash, user_id, session_id, code_challenge, redirect_uri,
+                created_at, expires_at, consumed_at
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, NULL)`,
+              operation.codeHash,
+              input.command.userId,
+              operation.sessionId,
+              operation.codeChallenge,
+              operation.redirectUri,
+              createdAt,
+              expiresAt
+            );
+            const result: DesktopHandoffResult = {
+              ok: true,
+              kind: 'desktopHandoff',
+              user: {
+                id: userRow.id,
+                name: userRow.name,
+                displayName: userRow.display_name
+              },
+              expiresAt
+            };
+            sql.exec(
+              'INSERT INTO processed_commands (command_id, command_type, result_json, created_at) VALUES (?, ?, ?, ?)',
+              input.command.commandId,
+              'desktop.handoff.create',
+              JSON.stringify(result),
+              createdAt
+            );
+            return result;
+          });
+        }
+
+        return input.storage.transactionSync((): UserResult => {
+          const { sql } = input.storage;
+          const handoff = sql
+            .exec<{
+              code_hash: string;
+              user_id: string;
+              session_id: string;
+              code_challenge: string;
+              redirect_uri: string;
+              created_at: number;
+              expires_at: number;
+              consumed_at: number | null;
+            }>(
+              'SELECT * FROM desktop_handoffs WHERE code_hash = ?',
+              operation.codeHash
+            )
+            .toArray()[0];
+          if (!handoff || handoff.user_id !== input.command.userId) {
+            return {
+              ok: false,
+              error: {
+                code: 'desktop_handoff_invalid',
+                message: 'The desktop handoff code is invalid.',
+                retryable: false
+              }
+            };
+          }
+          if (handoff.redirect_uri !== operation.redirectUri) {
+            return {
+              ok: false,
+              error: {
+                code: 'desktop_redirect_mismatch',
+                message: 'The redirect URI does not match the handoff.',
+                retryable: false
+              }
+            };
+          }
+          if (handoff.code_challenge !== operation.codeChallenge) {
+            return {
+              ok: false,
+              error: {
+                code: 'desktop_pkce_mismatch',
+                message: 'The PKCE verifier does not match the handoff.',
+                retryable: false
+              }
+            };
+          }
+
+          const existingCommand = sql
+            .exec<{ result_json: string }>(
+              'SELECT result_json FROM processed_commands WHERE command_id = ?',
+              input.command.commandId
+            )
+            .toArray()[0];
+          if (existingCommand) {
+            return JSON.parse(existingCommand.result_json) as UserResult;
+          }
+
+          if (handoff.consumed_at !== null) {
+            return {
+              ok: false,
+              error: {
+                code: 'desktop_handoff_consumed',
+                message: 'The desktop handoff code has already been used.',
+                retryable: false
+              }
+            };
+          }
+          if (handoff.expires_at <= input.command.currentTime) {
+            return {
+              ok: false,
+              error: {
+                code: 'desktop_handoff_expired',
+                message: 'The desktop handoff code has expired.',
+                retryable: false
+              }
+            };
+          }
+
+          const session = sql
+            .exec<{ user_id: string; expires_at: number }>(
+              'SELECT user_id, expires_at FROM sessions WHERE id = ?',
+              handoff.session_id
+            )
+            .toArray()[0];
+          if (
+            !session ||
+            session.user_id !== input.command.userId ||
+            session.expires_at <= input.command.currentTime
+          ) {
+            return {
+              ok: false,
+              error: {
+                code: 'session_invalid',
+                message: 'The session is invalid or has expired.',
+                retryable: false
+              }
+            };
+          }
+
+          const userRow = sql
+            .exec<{ id: string; name: string; display_name: string }>(
+              'SELECT id, name, display_name FROM user_profile WHERE id = ?',
+              input.command.userId
+            )
+            .toArray()[0];
+          if (!userRow) {
+            return {
+              ok: false,
+              error: {
+                code: 'user_not_found',
+                message: 'The user is not registered.',
+                retryable: false
+              }
+            };
+          }
+
+          const createdAt = input.command.currentTime;
+          const sessionId = crypto.randomUUID();
+          const sessionExpiresAt =
+            createdAt + sessionLifetimeMilliseconds;
+          sql.exec(
+            'UPDATE desktop_handoffs SET consumed_at = ? WHERE code_hash = ?',
+            createdAt,
+            operation.codeHash
+          );
+          sql.exec(
+            'INSERT INTO sessions (id, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)',
+            sessionId,
+            input.command.userId,
+            createdAt,
+            sessionExpiresAt
+          );
+          const result: DesktopSessionResult = {
+            ok: true,
+            kind: 'desktopSession',
+            user: {
+              id: userRow.id,
+              name: userRow.name,
+              displayName: userRow.display_name
+            },
+            sessionId,
+            expiresAt: sessionExpiresAt
+          };
+          sql.exec(
+            'INSERT INTO processed_commands (command_id, command_type, result_json, created_at) VALUES (?, ?, ?, ?)',
+            input.command.commandId,
+            'desktop.handoff.exchange',
+            JSON.stringify(result),
+            createdAt
+          );
+          return result;
+        });
+      }
     )
   }
 }).createMachine({
@@ -1562,6 +1888,12 @@ export const userMachine = setup({
             context.queuedCommands[0]?.type === 'pairing.complete',
           target: 'verifyingPairingRegistration',
           actions: 'dequeueCommand'
+        },
+        {
+          guard: ({ context }) =>
+            context.queuedCommands[0]?.type === 'desktop.handoff',
+          target: 'processingDesktopHandoff',
+          actions: 'dequeueCommand'
         }
       ]
     },
@@ -1616,6 +1948,10 @@ export const userMachine = setup({
         },
         'pairing.complete': {
           target: 'verifyingPairingRegistration',
+          actions: 'activateCommand'
+        },
+        'desktop.handoff': {
+          target: 'processingDesktopHandoff',
           actions: 'activateCommand'
         }
       }
@@ -2251,6 +2587,51 @@ export const userMachine = setup({
                     event.error instanceof Error
                       ? event.error.message
                       : 'The passkey could not be saved.',
+                  retryable: true
+                }
+              })
+          })
+        }
+      }
+    },
+    processingDesktopHandoff: {
+      on: {
+        '*': { actions: 'queueCommand' }
+      },
+      invoke: {
+        src: 'desktopHandoff',
+        input: ({ context }) => {
+          if (context.activeCommand?.type !== 'desktop.handoff') {
+            throw new Error('A desktop handoff command is required.');
+          }
+          return {
+            storage: context.storage,
+            command: context.activeCommand
+          };
+        },
+        onDone: [
+          {
+            guard: ({ event }) => event.output.ok,
+            target: 'completed',
+            actions: assign({ result: ({ event }) => event.output })
+          },
+          {
+            target: 'failed',
+            actions: assign({ result: ({ event }) => event.output })
+          }
+        ],
+        onError: {
+          target: 'failed',
+          actions: assign({
+            result: ({ event }) =>
+              ({
+                ok: false,
+                error: {
+                  code: 'desktop_handoff_failed',
+                  message:
+                    event.error instanceof Error
+                      ? event.error.message
+                      : 'The desktop handoff could not be processed.',
                   retryable: true
                 }
               })

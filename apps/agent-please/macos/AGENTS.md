@@ -26,9 +26,38 @@ is not the chosen baseline for this new app.
 - `Sources/AgentPleaseMacFeature/App/` — app composition and navigation machine.
 - `Sources/AgentPleaseMacFeature/Routes/<Feature>/` — feature machines and
   screens, mirroring the other native clients.
+- `Sources/AgentPleaseMacFeature/Routes/Auth/` — system-browser desktop
+  sign-in (`DesktopAuthMachine`), the auth gate, and the sign-in screen.
 - `Sources/AgentPleaseMacFeature/Shared/` — macOS-local transport, theme, and
   persistence. Do not move code here from iOS.
 - `Tests/AgentPleaseMacFeatureTests/` — machine tests.
+
+## Desktop authentication
+
+`DesktopAuthMachine` owns the browser sign-in lifecycle with the same
+`(state, event) -> (state, effects)` shape as the other clients. SwiftUI's
+`@Environment(\.webAuthenticationSession)` is the browser boundary:
+`MacRootView` injects the closure into `DesktopAuthGate`, and the gate builds
+the machine's actors. Do not call `WebAuthenticationSession` from a machine or
+actor directly.
+
+- Web sign-in: `{webBaseURL}/desktop/sign-in` with `state`, `code_challenge`,
+  `code_challenge_method=S256`, and `redirect_uri=agentplease://auth/callback`.
+  The `agentplease` scheme is declared in `agent-please-macos-Info.plist`.
+- PKCE uses 32 random bytes each for verifier and state, with
+  `base64url(SHA256(verifier))` as the challenge. Validate the callback's
+  scheme, host, path, and state before exchanging the code.
+- Code exchange: `POST {apiBaseURL}/desktop/session/exchange` with
+  `{code, code_verifier, redirect_uri}`.
+- Session restore and sign-out: `POST {apiBaseURL}/user/{userId}/transition`
+  with a Bearer token and `{type: 'session.read'}` or
+  `{type: 'session.ended'}`.
+- Keychain service `dev.agentp.lease.desktop.auth` stores
+  `{token, userId, expiresAt}` in `DesktopKeychainStore`; injected actors keep
+  tests away from the real Keychain and network.
+- `DesktopAuthConfiguration` defaults to localhost web/API in Debug and
+  `https://agentp.lease` / `https://api.agentp.lease` in Release.
+  `AGENT_PLEASE_WEB_BASE_URL` and `AGENT_PLEASE_API_BASE_URL` override them.
 
 The backend OpenAPI document is linked into the package and generated at build
 time. Never hand-write parallel API DTOs. Brand tokens and assets come from

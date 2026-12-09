@@ -5,6 +5,8 @@ use eframe::egui::{
     ViewportCommand,
 };
 
+use super::super::auth::auth_machine::{AuthMachine, State as AuthState};
+use super::super::auth::auth_screen::auth_screen;
 use super::home_machine::{AgentPleaseMachine, Event, SaveState, State};
 use crate::shared::updates::update_machine::{State as UpdateState, UpdateMachine};
 
@@ -25,13 +27,19 @@ const ERROR: Color32 = Color32::from_rgb(0xA1, 0x2B, 0x2B);
 pub struct AgentPleaseScreen {
     machine: AgentPleaseMachine,
     update_machine: UpdateMachine,
+    auth_machine: AuthMachine,
 }
 
 impl AgentPleaseScreen {
-    pub fn new(machine: AgentPleaseMachine, update_machine: UpdateMachine) -> Self {
+    pub fn new(
+        machine: AgentPleaseMachine,
+        update_machine: UpdateMachine,
+        auth_machine: AuthMachine,
+    ) -> Self {
         Self {
             machine,
             update_machine,
+            auth_machine,
         }
     }
 
@@ -51,6 +59,7 @@ impl AgentPleaseScreen {
         visuals.extreme_bg_color = if dark { DARK_SURFACE } else { LIGHT_SURFACE };
         visuals.selection.bg_fill = if dark { ACCENT_DARK } else { ACCENT };
         visuals.hyperlink_color = if dark { ACCENT_DARK } else { ACCENT };
+        visuals.error_fg_color = ERROR;
         context.set_visuals(visuals);
     }
 }
@@ -59,6 +68,7 @@ impl eframe::App for AgentPleaseScreen {
     fn logic(&mut self, context: &egui::Context, _frame: &mut eframe::Frame) {
         self.machine.drain_events();
         self.update_machine.drain_events();
+        self.auth_machine.drain_events();
         let application_busy = matches!(&self.machine.state, State::Loading);
         let update_busy = matches!(
             &self.update_machine.state,
@@ -66,7 +76,8 @@ impl eframe::App for AgentPleaseScreen {
                 | UpdateState::Downloading { .. }
                 | UpdateState::Installing { .. }
         );
-        if application_busy || update_busy {
+        let auth_busy = self.auth_machine.state.is_busy();
+        if application_busy || update_busy || auth_busy {
             context.request_repaint_after(Duration::from_millis(100));
         }
     }
@@ -76,6 +87,7 @@ impl eframe::App for AgentPleaseScreen {
         self.apply_theme(&context);
         let application_state = self.machine.state.clone();
         let update_state = self.update_machine.state.clone();
+        let auth_state = self.auth_machine.state.clone();
         let dark = context.theme() == egui::Theme::Dark;
         let text_color = if dark { DARK_TEXT } else { LIGHT_TEXT };
         let muted_color = if dark { DARK_MUTED } else { LIGHT_MUTED };
@@ -127,127 +139,27 @@ impl eframe::App for AgentPleaseScreen {
                     });
                     ui.add_space(24.0);
 
-                    match application_state {
-                        State::Loading => {
-                            ui.vertical_centered(|ui| {
-                                ui.add_space(80.0);
-                                ui.spinner();
-                                ui.label("Opening your local space…");
-                            });
-                        }
-                        State::LoadFailed { message } => {
-                            Frame::new()
-                                .fill(surface_color)
-                                .stroke(Stroke::new(1.0, ERROR))
-                                .corner_radius(12.0)
-                                .inner_margin(Margin::same(20))
-                                .show(ui, |ui| {
-                                    ui.label(
-                                        RichText::new("Agent Please couldn't open its local store")
-                                            .strong()
-                                            .color(ERROR),
-                                    );
-                                    ui.label(message);
-                                    if ui.button("Try Again").clicked() {
-                                        self.machine.send(Event::Started);
-                                    }
-                                });
-                        }
-                        State::Ready {
-                            notes,
-                            draft,
-                            save,
-                        } => {
-                            Frame::new()
-                                .fill(surface_color)
-                                .stroke(Stroke::new(1.0, border_color))
-                                .corner_radius(12.0)
-                                .inner_margin(Margin::same(20))
-                                .show(ui, |ui| {
-                                    ui.label(
-                                        RichText::new("Write something while offline")
-                                            .size(19.0)
-                                            .strong()
-                                            .color(text_color),
-                                    );
-                                    ui.add_space(8.0);
-                                    let saving = matches!(&save, SaveState::Saving);
-                                    let mut edited_draft = draft.clone();
-                                    let response = ui.add_enabled(
-                                        !saving,
-                                        TextEdit::multiline(&mut edited_draft)
-                                            .desired_rows(5)
-                                            .desired_width(f32::INFINITY)
-                                            .hint_text("A thought, a plan, or something to remember…"),
-                                    );
-                                    if response.changed() {
-                                        self.machine.send(Event::DraftChanged(edited_draft));
-                                    }
-                                    ui.add_space(10.0);
-                                    ui.horizontal(|ui| {
-                                        let can_save =
-                                            !saving && !draft.trim().is_empty();
-                                        if ui
-                                            .add_enabled(can_save, egui::Button::new("Save locally"))
-                                            .clicked()
-                                        {
-                                            self.machine.send(Event::SaveRequested);
-                                        }
-                                        if saving {
-                                            ui.spinner();
-                                            ui.label("Saving in one local transaction…");
-                                        }
-                                    });
-                                    if let SaveState::Failed { message } = &save {
-                                        ui.add_space(8.0);
-                                        ui.label(RichText::new(message).color(ERROR));
-                                    }
-                                });
+                    auth_screen(
+                        ui,
+                        &auth_state,
+                        &mut self.auth_machine,
+                        surface_color,
+                        border_color,
+                        text_color,
+                        muted_color,
+                    );
 
-                            ui.add_space(20.0);
-                            ui.label(
-                                RichText::new("Local notes")
-                                    .size(19.0)
-                                    .strong()
-                                    .color(text_color),
-                            );
-                            ui.add_space(8.0);
-                            if notes.is_empty() {
-                                ui.label(
-                                    RichText::new(
-                                        "Nothing here yet. Your first note will stay on this device until sync is connected.",
-                                    )
-                                    .color(muted_color),
-                                );
-                            } else {
-                                for note in notes {
-                                    Frame::new()
-                                        .fill(surface_color)
-                                        .stroke(Stroke::new(1.0, border_color))
-                                        .corner_radius(10.0)
-                                        .inner_margin(Margin::same(16))
-                                        .show(ui, |ui| {
-                                            ui.label(RichText::new(note.body).color(text_color));
-                                            ui.add_space(6.0);
-                                            ui.with_layout(
-                                                Layout::right_to_left(Align::Center),
-                                                |ui| {
-                                                    ui.label(
-                                                        RichText::new(if note.pending_sync {
-                                                            "Pending sync"
-                                                        } else {
-                                                            "Synced"
-                                                        })
-                                                        .size(12.0)
-                                                        .color(muted_color),
-                                                    );
-                                                },
-                                            );
-                                        });
-                                    ui.add_space(8.0);
-                                }
-                            }
-                        }
+                    if matches!(&auth_state, AuthState::Authenticated { .. }) {
+                        ui.add_space(20.0);
+                        home_content(
+                            ui,
+                            application_state,
+                            &mut self.machine,
+                            surface_color,
+                            border_color,
+                            text_color,
+                            muted_color,
+                        );
                     }
 
                     ui.add_space(24.0);
@@ -263,6 +175,131 @@ impl eframe::App for AgentPleaseScreen {
                     ui.add_space(24.0);
                 });
             });
+    }
+}
+
+fn home_content(
+    ui: &mut egui::Ui,
+    application_state: State,
+    machine: &mut AgentPleaseMachine,
+    surface_color: Color32,
+    border_color: Color32,
+    text_color: Color32,
+    muted_color: Color32,
+) {
+    match application_state {
+        State::Loading => {
+            ui.vertical_centered(|ui| {
+                ui.add_space(80.0);
+                ui.spinner();
+                ui.label("Opening your local space…");
+            });
+        }
+        State::LoadFailed { message } => {
+            Frame::new()
+                .fill(surface_color)
+                .stroke(Stroke::new(1.0, ERROR))
+                .corner_radius(12.0)
+                .inner_margin(Margin::same(20))
+                .show(ui, |ui| {
+                    ui.label(
+                        RichText::new("Agent Please couldn't open its local store")
+                            .strong()
+                            .color(ERROR),
+                    );
+                    ui.label(message);
+                    if ui.button("Try Again").clicked() {
+                        machine.send(Event::Started);
+                    }
+                });
+        }
+        State::Ready { notes, draft, save } => {
+            Frame::new()
+                .fill(surface_color)
+                .stroke(Stroke::new(1.0, border_color))
+                .corner_radius(12.0)
+                .inner_margin(Margin::same(20))
+                .show(ui, |ui| {
+                    ui.label(
+                        RichText::new("Write something while offline")
+                            .size(19.0)
+                            .strong()
+                            .color(text_color),
+                    );
+                    ui.add_space(8.0);
+                    let saving = matches!(&save, SaveState::Saving);
+                    let mut edited_draft = draft.clone();
+                    let response = ui.add_enabled(
+                        !saving,
+                        TextEdit::multiline(&mut edited_draft)
+                            .desired_rows(5)
+                            .desired_width(f32::INFINITY)
+                            .hint_text("A thought, a plan, or something to remember…"),
+                    );
+                    if response.changed() {
+                        machine.send(Event::DraftChanged(edited_draft));
+                    }
+                    ui.add_space(10.0);
+                    ui.horizontal(|ui| {
+                        let can_save = !saving && !draft.trim().is_empty();
+                        if ui
+                            .add_enabled(can_save, egui::Button::new("Save locally"))
+                            .clicked()
+                        {
+                            machine.send(Event::SaveRequested);
+                        }
+                        if saving {
+                            ui.spinner();
+                            ui.label("Saving in one local transaction…");
+                        }
+                    });
+                    if let SaveState::Failed { message } = &save {
+                        ui.add_space(8.0);
+                        ui.label(RichText::new(message).color(ERROR));
+                    }
+                });
+
+            ui.add_space(20.0);
+            ui.label(
+                RichText::new("Local notes")
+                    .size(19.0)
+                    .strong()
+                    .color(text_color),
+            );
+            ui.add_space(8.0);
+            if notes.is_empty() {
+                ui.label(
+                    RichText::new(
+                        "Nothing here yet. Your first note will stay on this device until sync is connected.",
+                    )
+                    .color(muted_color),
+                );
+            } else {
+                for note in notes {
+                    Frame::new()
+                        .fill(surface_color)
+                        .stroke(Stroke::new(1.0, border_color))
+                        .corner_radius(10.0)
+                        .inner_margin(Margin::same(16))
+                        .show(ui, |ui| {
+                            ui.label(RichText::new(note.body).color(text_color));
+                            ui.add_space(6.0);
+                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                ui.label(
+                                    RichText::new(if note.pending_sync {
+                                        "Pending sync"
+                                    } else {
+                                        "Synced"
+                                    })
+                                    .size(12.0)
+                                    .color(muted_color),
+                                );
+                            });
+                        });
+                    ui.add_space(8.0);
+                }
+            }
+        }
     }
 }
 

@@ -8,6 +8,7 @@
   import brandMark from '#lib/assets/agent-please-mark.svg';
   import { agentPArt } from '#lib/agentPArt.js';
   import { passkeyMachine } from './_components/PasskeyMachine.js';
+  import { desktopHandoffMachine } from './_components/DesktopHandoffMachine.js';
 
   type AuthLayoutProps = {
     initialSnapshot?: SnapshotFrom<typeof passkeyMachine>;
@@ -35,21 +36,63 @@
     snapshot: untrack(() => initialSnapshot)
   });
 
+  const isDesktopRoute = untrack(
+    () => interactive && page.url.pathname === '/desktop/sign-in'
+  );
+  const { snapshot: handoffSnapshot, send: sendHandoff } = useMachine(
+    desktopHandoffMachine,
+    {
+      input: untrack(() => ({
+        state: page.url.searchParams.get('state'),
+        codeChallenge: page.url.searchParams.get('code_challenge'),
+        codeChallengeMethod: page.url.searchParams.get('code_challenge_method'),
+        redirectUri: page.url.searchParams.get('redirect_uri'),
+        fetch: globalThis.fetch.bind(globalThis)
+      }))
+    }
+  );
+
   function startScanner(node: HTMLVideoElement) {
     send({ type: 'scanner.ready', videoElement: node });
     return {};
   }
 
   onMount(() => {
-    if (!interactive || page.url.pathname !== '/link') return;
+    if (!interactive) return;
+    if (isDesktopRoute) {
+      sendHandoff({ type: 'handoff.started' });
+      return;
+    }
+    if (page.url.pathname !== '/link') return;
     if (window.location.hash.length > 0) {
       window.history.replaceState(null, '', window.location.pathname);
     }
   });
 
   $effect(() => {
-    if (interactive && $snapshot.matches('authenticated')) {
+    if (!interactive || isDesktopRoute) return;
+    if ($snapshot.matches('authenticated')) {
       void goto('/', { replaceState: true });
+    }
+  });
+
+  $effect(() => {
+    if (!interactive || !isDesktopRoute) return;
+    if (
+      $snapshot.matches('authenticated') &&
+      $handoffSnapshot.matches('awaitingAuthentication')
+    ) {
+      sendHandoff({ type: 'authentication.completed' });
+    }
+  });
+
+  $effect(() => {
+    if (!interactive || !isDesktopRoute) return;
+    if ($handoffSnapshot.matches('redirecting')) {
+      const callbackUrl = $handoffSnapshot.context.callbackUrl;
+      if (callbackUrl) {
+        window.location.href = callbackUrl;
+      }
     }
   });
 
@@ -134,11 +177,68 @@
       {/if}
     </p>
 
+    {#if isDesktopRoute}
+      <p
+        class="status"
+        data-testid="desktop-handoff-state"
+        data-state={$handoffSnapshot.value}
+        aria-live="polite"
+      >
+        <span class="status-dot" aria-hidden="true"></span>
+        {#if $handoffSnapshot.matches('validatingInput')}
+          Checking desktop sign-in request…
+        {:else if $handoffSnapshot.matches('creatingHandoff')}
+          Creating secure desktop handoff…
+        {:else if $handoffSnapshot.matches('awaitingAuthentication')}
+          Sign in to continue to Agent Please desktop
+        {:else if $handoffSnapshot.matches('readyToReturn')}
+          Ready to return to Agent Please
+        {:else if $handoffSnapshot.matches('redirecting')}
+          Returning to Agent Please…
+        {:else}
+          Desktop sign-in failed
+        {/if}
+      </p>
+    {/if}
+
     <noscript>
       <p class="message">JavaScript is required to use a passkey.</p>
     </noscript>
 
-    {#if $snapshot.matches('unsupported')}
+    {#if isDesktopRoute && ($handoffSnapshot.matches('validatingInput') || $handoffSnapshot.matches('creatingHandoff'))}
+      <p class="message" data-testid="desktop-handoff-progress">
+        Preparing your secure return to Agent Please…
+      </p>
+    {:else if isDesktopRoute && $handoffSnapshot.matches('failed')}
+      <p class="error-message" role="alert" data-testid="desktop-handoff-error">
+        {$handoffSnapshot.context.errorMessage ??
+          'Desktop sign-in could not be started.'}
+      </p>
+    {:else if isDesktopRoute && $handoffSnapshot.matches('readyToReturn')}
+      <div class="success-panel" data-testid="desktop-handoff-ready">
+        <p class="success-title">
+          Welcome, {$handoffSnapshot.context.user?.displayName}
+        </p>
+        <p class="message">Your desktop sign-in is ready.</p>
+        <button
+          type="button"
+          class="primary-button"
+          data-testid="desktop-return-button"
+          disabled={!interactive}
+          onclick={() => sendHandoff({ type: 'return.requested' })}
+        >
+          Return to Agent Please
+        </button>
+      </div>
+    {:else if isDesktopRoute && $handoffSnapshot.matches('redirecting')}
+      <p class="message" data-testid="desktop-handoff-redirecting">
+        Returning to Agent Please…
+      </p>
+    {:else if isDesktopRoute && $snapshot.matches('authenticated')}
+      <p class="message" data-testid="desktop-handoff-completing">
+        Completing desktop sign-in…
+      </p>
+    {:else if $snapshot.matches('unsupported')}
       <p class="message">
         This browser does not support passkeys. Try a current version of Chrome, Safari,
         or Edge.
@@ -440,6 +540,12 @@
   .status[data-state='failed'] .status-dot,
   .status[data-state='unsupported'] .status-dot {
     background: var(--error-color);
+  }
+
+  .status[data-state='validatingInput'] .status-dot,
+  .status[data-state='creatingHandoff'] .status-dot,
+  .status[data-state='redirecting'] .status-dot {
+    animation: pulse 1s ease-in-out infinite alternate;
   }
 
   .status[data-state='requestingLoginOptions'] .status-dot,

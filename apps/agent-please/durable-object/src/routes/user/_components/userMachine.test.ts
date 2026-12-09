@@ -1,14 +1,16 @@
 import { isoBase64URL } from '@simplewebauthn/server/helpers';
 import { env } from 'cloudflare:workers';
 import { runInDurableObject } from 'cloudflare:test';
-import { createActor, fromPromise, waitFor } from 'xstate';
+import { createActor, fromPromise, waitFor, type Actor } from 'xstate';
 import { describe, expect, test } from 'vitest';
 import type { User } from '../user.js';
 import {
   userMachine,
+  type DesktopHandoffCommand,
   type PasskeyUser,
   type RegistrationCommand,
   type RegistrationResult,
+  type UserCommand,
   type UserResult,
   type VerifiedRegistration
 } from './userMachine.js';
@@ -80,6 +82,52 @@ function startTestActor(
       }
     }),
     { input: { storage, environment: env, pairing: env.PAIRING } }
+  ).start();
+}
+
+function finishCommand(
+  actor: Actor<typeof userMachine>,
+  command: UserCommand
+): Promise<UserResult> {
+  return new Promise((resolve) => {
+    const completed = actor.on('command.completed', (event) => {
+      if (event.commandId !== command.commandId) return;
+      completed.unsubscribe();
+      failed.unsubscribe();
+      resolve(event.result);
+    });
+    const failed = actor.on('command.failed', (event) => {
+      if (event.commandId !== command.commandId) return;
+      completed.unsubscribe();
+      failed.unsubscribe();
+      resolve(event.result);
+    });
+    actor.send(command);
+  });
+}
+
+async function registerDesktopUser(actor: Actor<typeof userMachine>) {
+  const registration = await finishCommand(actor, command);
+  if (!registration.ok || registration.kind !== 'registration') {
+    throw new Error('Expected a successful registration.');
+  }
+  return registration;
+}
+
+function startDesktopActor(state: { storage: DurableObjectStorage }) {
+  return createActor(
+    userMachine.provide({
+      actors: {
+        verifyRegistration: fromPromise(async () => verification)
+      }
+    }),
+    {
+      input: {
+        storage: state.storage,
+        environment: env,
+        pairing: env.PAIRING
+      }
+    }
   ).start();
 }
 
@@ -345,6 +393,371 @@ describe('user machine', () => {
           .one().count
       ).toBe(0);
       actor.stop();
+    });
+  });
+
+  test('creates and exchanges a desktop handoff', async () => {
+    const stub = env.USER.getByName('desktop-handoff-user');
+    await runInDurableObject(stub, async (_instance: User, state) => {
+      const actor = startDesktopActor(state);
+      try {
+        const registration = await registerDesktopUser(actor);
+        const currentTime = Date.now();
+        const createCommand: DesktopHandoffCommand = {
+          type: 'desktop.handoff',
+          commandId: 'desktop-handoff:create-code-hash',
+          userId: user.id,
+          currentTime,
+          operation: {
+            kind: 'create',
+            sessionId: registration.sessionId,
+            codeHash: 'create-code-hash',
+            codeChallenge: 'create-code-challenge',
+            redirectUri: 'agentplease://auth/callback'
+          }
+        };
+        const handoff = await finishCommand(actor, createCommand);
+
+        expect(handoff).toEqual({
+          ok: true,
+          kind: 'desktopHandoff',
+          user,
+          expiresAt: currentTime + 120_000
+        });
+        expect(await finishCommand(actor, createCommand)).toEqual(handoff);
+        expect(
+          state.storage.sql
+            .exec<{ count: number }>(
+              'SELECT COUNT(*) AS count FROM desktop_handoffs'
+            )
+            .one().count
+        ).toBe(1);
+        expect(
+          state.storage.sql
+            .exec<{
+              code_hash: string;
+              user_id: string;
+              session_id: string;
+              code_challenge: string;
+              redirect_uri: string;
+              expires_at: number;
+              consumed_at: number | null;
+            }>(
+              `SELECT code_hash, user_id, session_id, code_challenge,
+                      redirect_uri, expires_at, consumed_at
+               FROM desktop_handoffs`
+            )
+            .one()
+        ).toEqual({
+          code_hash: 'create-code-hash',
+          user_id: user.id,
+          session_id: registration.sessionId,
+          code_challenge: 'create-code-challenge',
+          redirect_uri: 'agentplease://auth/callback',
+          expires_at: currentTime + 120_000,
+          consumed_at: null
+        });
+
+        const exchangeCommand: DesktopHandoffCommand = {
+          type: 'desktop.handoff',
+          commandId: 'desktop-exchange:create-code-hash',
+          userId: user.id,
+          currentTime: currentTime + 1_000,
+          operation: {
+            kind: 'exchange',
+            codeHash: 'create-code-hash',
+            codeChallenge: 'create-code-challenge',
+            redirectUri: 'agentplease://auth/callback'
+          }
+        };
+        const exchanged = await finishCommand(actor, exchangeCommand);
+        expect(exchanged).toMatchObject({ ok: true, kind: 'desktopSession', user });
+        if (!exchanged.ok || exchanged.kind !== 'desktopSession') {
+          throw new Error('Expected a desktop session.');
+        }
+        expect(exchanged.expiresAt).toBe(
+          currentTime + 1_000 + 30 * 24 * 60 * 60 * 1000
+        );
+        expect(
+          state.storage.sql
+            .exec<{ consumed_at: number | null }>(
+              'SELECT consumed_at FROM desktop_handoffs WHERE code_hash = ?',
+              'create-code-hash'
+            )
+            .one().consumed_at
+        ).toBe(currentTime + 1_000);
+        expect(
+          state.storage.sql
+            .exec<{ count: number }>('SELECT COUNT(*) AS count FROM sessions')
+            .one().count
+        ).toBe(2);
+
+        const sessionRead = await finishCommand(actor, {
+          type: 'session.read',
+          commandId: 'session:read:desktop',
+          userId: user.id,
+          sessionId: exchanged.sessionId
+        });
+        expect(sessionRead).toMatchObject({ ok: true, kind: 'session', user });
+      } finally {
+        actor.stop();
+      }
+    });
+  });
+
+  test('rejects a desktop exchange with a PKCE mismatch without consuming it', async () => {
+    const stub = env.USER.getByName('desktop-pkce-user');
+    await runInDurableObject(stub, async (_instance: User, state) => {
+      const actor = startDesktopActor(state);
+      try {
+        const registration = await registerDesktopUser(actor);
+        const currentTime = Date.now();
+        await finishCommand(actor, {
+          type: 'desktop.handoff',
+          commandId: 'desktop-handoff:pkce-code-hash',
+          userId: user.id,
+          currentTime,
+          operation: {
+            kind: 'create',
+            sessionId: registration.sessionId,
+            codeHash: 'pkce-code-hash',
+            codeChallenge: 'expected-challenge',
+            redirectUri: 'http://127.0.0.1:49152/callback'
+          }
+        });
+
+        const rejected = await finishCommand(actor, {
+          type: 'desktop.handoff',
+          commandId: 'desktop-exchange:pkce-code-hash',
+          userId: user.id,
+          currentTime: currentTime + 1_000,
+          operation: {
+            kind: 'exchange',
+            codeHash: 'pkce-code-hash',
+            codeChallenge: 'wrong-challenge',
+            redirectUri: 'http://127.0.0.1:49152/callback'
+          }
+        });
+        expect(rejected).toMatchObject({
+          ok: false,
+          error: { code: 'desktop_pkce_mismatch' }
+        });
+        expect(
+          state.storage.sql
+            .exec<{ consumed_at: number | null }>(
+              'SELECT consumed_at FROM desktop_handoffs WHERE code_hash = ?',
+              'pkce-code-hash'
+            )
+            .one().consumed_at
+        ).toBeNull();
+        expect(
+          state.storage.sql
+            .exec<{ count: number }>('SELECT COUNT(*) AS count FROM sessions')
+            .one().count
+        ).toBe(1);
+
+        const accepted = await finishCommand(actor, {
+          type: 'desktop.handoff',
+          commandId: 'desktop-exchange:pkce-code-hash',
+          userId: user.id,
+          currentTime: currentTime + 2_000,
+          operation: {
+            kind: 'exchange',
+            codeHash: 'pkce-code-hash',
+            codeChallenge: 'expected-challenge',
+            redirectUri: 'http://127.0.0.1:49152/callback'
+          }
+        });
+        expect(accepted).toMatchObject({ ok: true, kind: 'desktopSession', user });
+      } finally {
+        actor.stop();
+      }
+    });
+  });
+
+  test('returns the same desktop session for a replayed exchange', async () => {
+    const stub = env.USER.getByName('desktop-replay-user');
+    await runInDurableObject(stub, async (_instance: User, state) => {
+      const actor = startDesktopActor(state);
+      try {
+        const registration = await registerDesktopUser(actor);
+        const currentTime = Date.now();
+        await finishCommand(actor, {
+          type: 'desktop.handoff',
+          commandId: 'desktop-handoff:replay-code-hash',
+          userId: user.id,
+          currentTime,
+          operation: {
+            kind: 'create',
+            sessionId: registration.sessionId,
+            codeHash: 'replay-code-hash',
+            codeChallenge: 'replay-challenge',
+            redirectUri: 'http://[::1]:65535/callback'
+          }
+        });
+        const exchangeCommand: DesktopHandoffCommand = {
+          type: 'desktop.handoff',
+          commandId: 'desktop-exchange:replay-code-hash',
+          userId: user.id,
+          currentTime: currentTime + 1_000,
+          operation: {
+            kind: 'exchange',
+            codeHash: 'replay-code-hash',
+            codeChallenge: 'replay-challenge',
+            redirectUri: 'http://[::1]:65535/callback'
+          }
+        };
+
+        const first = await finishCommand(actor, exchangeCommand);
+        const second = await finishCommand(actor, exchangeCommand);
+        expect(first).toMatchObject({ ok: true, kind: 'desktopSession', user });
+        expect(second).toEqual(first);
+        expect(
+          state.storage.sql
+            .exec<{ count: number }>('SELECT COUNT(*) AS count FROM sessions')
+            .one().count
+        ).toBe(2);
+
+        const replayWithWrongVerifier = await finishCommand(actor, {
+          ...exchangeCommand,
+          operation: {
+            ...exchangeCommand.operation,
+            codeChallenge: 'different-challenge'
+          }
+        });
+        expect(replayWithWrongVerifier).toMatchObject({
+          ok: false,
+          error: { code: 'desktop_pkce_mismatch' }
+        });
+        expect(
+          state.storage.sql
+            .exec<{ count: number }>('SELECT COUNT(*) AS count FROM sessions')
+            .one().count
+        ).toBe(2);
+      } finally {
+        actor.stop();
+      }
+    });
+  });
+
+  test('rejects an expired desktop handoff', async () => {
+    const stub = env.USER.getByName('desktop-expiry-user');
+    await runInDurableObject(stub, async (_instance: User, state) => {
+      const actor = startDesktopActor(state);
+      try {
+        const registration = await registerDesktopUser(actor);
+        const currentTime = Date.now();
+        await finishCommand(actor, {
+          type: 'desktop.handoff',
+          commandId: 'desktop-handoff:expiry-code-hash',
+          userId: user.id,
+          currentTime,
+          operation: {
+            kind: 'create',
+            sessionId: registration.sessionId,
+            codeHash: 'expiry-code-hash',
+            codeChallenge: 'expiry-challenge',
+            redirectUri: 'agentplease://auth/callback'
+          }
+        });
+
+        const expired = await finishCommand(actor, {
+          type: 'desktop.handoff',
+          commandId: 'desktop-exchange:expiry-code-hash',
+          userId: user.id,
+          currentTime: currentTime + 120_000,
+          operation: {
+            kind: 'exchange',
+            codeHash: 'expiry-code-hash',
+            codeChallenge: 'expiry-challenge',
+            redirectUri: 'agentplease://auth/callback'
+          }
+        });
+        expect(expired).toMatchObject({
+          ok: false,
+          error: { code: 'desktop_handoff_expired' }
+        });
+        expect(
+          state.storage.sql
+            .exec<{ consumed_at: number | null }>(
+              'SELECT consumed_at FROM desktop_handoffs WHERE code_hash = ?',
+              'expiry-code-hash'
+            )
+            .one().consumed_at
+        ).toBeNull();
+        expect(
+          state.storage.sql
+            .exec<{ count: number }>('SELECT COUNT(*) AS count FROM sessions')
+            .one().count
+        ).toBe(1);
+      } finally {
+        actor.stop();
+      }
+    });
+  });
+
+  test('rejects a desktop exchange with a different redirect URI', async () => {
+    const stub = env.USER.getByName('desktop-redirect-user');
+    await runInDurableObject(stub, async (_instance: User, state) => {
+      const actor = startDesktopActor(state);
+      try {
+        const registration = await registerDesktopUser(actor);
+        const currentTime = Date.now();
+        await finishCommand(actor, {
+          type: 'desktop.handoff',
+          commandId: 'desktop-handoff:redirect-code-hash',
+          userId: user.id,
+          currentTime,
+          operation: {
+            kind: 'create',
+            sessionId: registration.sessionId,
+            codeHash: 'redirect-code-hash',
+            codeChallenge: 'redirect-challenge',
+            redirectUri: 'agentplease://auth/callback'
+          }
+        });
+
+        const rejected = await finishCommand(actor, {
+          type: 'desktop.handoff',
+          commandId: 'desktop-exchange:redirect-code-hash',
+          userId: user.id,
+          currentTime: currentTime + 1_000,
+          operation: {
+            kind: 'exchange',
+            codeHash: 'redirect-code-hash',
+            codeChallenge: 'redirect-challenge',
+            redirectUri: 'http://127.0.0.1:49152/callback'
+          }
+        });
+        expect(rejected).toMatchObject({
+          ok: false,
+          error: { code: 'desktop_redirect_mismatch' }
+        });
+        expect(
+          state.storage.sql
+            .exec<{ consumed_at: number | null }>(
+              'SELECT consumed_at FROM desktop_handoffs WHERE code_hash = ?',
+              'redirect-code-hash'
+            )
+            .one().consumed_at
+        ).toBeNull();
+
+        const accepted = await finishCommand(actor, {
+          type: 'desktop.handoff',
+          commandId: 'desktop-exchange:redirect-code-hash',
+          userId: user.id,
+          currentTime: currentTime + 2_000,
+          operation: {
+            kind: 'exchange',
+            codeHash: 'redirect-code-hash',
+            codeChallenge: 'redirect-challenge',
+            redirectUri: 'agentplease://auth/callback'
+          }
+        });
+        expect(accepted).toMatchObject({ ok: true, kind: 'desktopSession', user });
+      } finally {
+        actor.stop();
+      }
     });
   });
 

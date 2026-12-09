@@ -77,6 +77,21 @@ const jsonHeaders = {
 };
 const userIdentifierPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const uuidPattern =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const base64Url256Pattern = /^[A-Za-z0-9_-]{43}$/;
+const pkceVerifierPattern = /^[A-Za-z0-9._~-]{43,128}$/;
+const desktopRedirectUriPattern =
+  /^http:\/\/(?:127\.0\.0\.1|\[::1\]):([1-9]\d{0,4})\/callback$/;
+
+function isAllowedDesktopRedirectUri(value: unknown): value is string {
+  if (value === 'agentplease://auth/callback') return true;
+  if (typeof value !== 'string') return false;
+  const match = desktopRedirectUriPattern.exec(value);
+  if (!match) return false;
+  const port = Number(match[1]);
+  return port >= 1024 && port <= 65535;
+}
 
 type WorkerContext = {
   request: Request;
@@ -86,8 +101,10 @@ type WorkerContext = {
   userId: string | null;
   liveSocketUserId: string | null;
   pairingId: string | null;
+  desktopRoute: 'handoff' | 'exchange' | null;
   cookieHeader: string | null;
   currentTime: number;
+  desktopRequestBody: unknown;
   transition: TransitionRequest | null;
   pairingTransition: PairingTransitionRequest | null;
   cookieValue: unknown;
@@ -102,6 +119,17 @@ type WorkerContext = {
   sessionCookie: SessionCookie | null;
   loginUser: PasskeyUser | null;
   sessionToSeal: SessionCookie | null;
+  desktopHandoffRequest: {
+    codeChallenge: string;
+    redirectUri: string;
+  } | null;
+  desktopExchangeRequest: {
+    code: string;
+    codeVerifier: string;
+    redirectUri: string;
+    userId: string;
+  } | null;
+  desktopUser: PasskeyUser | null;
   response: Response | null;
 };
 
@@ -113,6 +141,38 @@ type SealCookieInput = {
   context: string;
   value: unknown;
   maxAgeSeconds: number;
+};
+
+type SealCookieResult = {
+  cookie: string;
+  value: string;
+};
+
+type ReadDesktopRequestResult =
+  | { status: 'valid'; value: unknown }
+  | { status: 'invalid' };
+
+type CreateDesktopHandoffInput = {
+  environment: WorkerEnvironment;
+  userId: string;
+  sessionId: string;
+  codeChallenge: string;
+  redirectUri: string;
+  currentTime: number;
+};
+
+type CreateDesktopHandoffOutput = {
+  result: UserResult;
+  code: string;
+};
+
+type ExchangeDesktopSessionInput = {
+  environment: WorkerEnvironment;
+  userId: string;
+  code: string;
+  codeVerifier: string;
+  redirectUri: string;
+  currentTime: number;
 };
 
 type OpenLiveSocketInput = {
@@ -246,7 +306,7 @@ export const workerMachine = setup({
     pairingCode: pairingCodeMachine,
     readTransition: transitionRequestMachine,
     readPairingTransition: pairingTransitionRequestMachine,
-    sealCookie: fromPromise<string, SealCookieInput>(async ({ input }) => {
+    sealCookie: fromPromise<SealCookieResult, SealCookieInput>(async ({ input }) => {
       if (input.environment.CHALLENGE_COOKIE_SECRET.length < 32) {
         throw new Error('CHALLENGE_COOKIE_SECRET must contain at least 32 characters.');
       }
@@ -276,7 +336,77 @@ export const workerMachine = setup({
         new URL(input.environment.WEBAUTHN_ORIGIN).protocol === 'https:'
           ? '; Secure'
           : '';
-      return `${input.name}=${sealedValue}; Path=/; HttpOnly${secureAttribute}; SameSite=Lax; Max-Age=${input.maxAgeSeconds}`;
+      return {
+        cookie: `${input.name}=${sealedValue}; Path=/; HttpOnly${secureAttribute}; SameSite=Lax; Max-Age=${input.maxAgeSeconds}`,
+        value: sealedValue
+      };
+    }),
+    readDesktopRequest: fromPromise<
+      ReadDesktopRequestResult,
+      { request: Request }
+    >(async ({ input }) => {
+      try {
+        return { status: 'valid', value: await input.request.json() };
+      } catch {
+        return { status: 'invalid' };
+      }
+    }),
+    createDesktopHandoff: fromPromise<
+      CreateDesktopHandoffOutput,
+      CreateDesktopHandoffInput
+    >(async ({ input }) => {
+      const code = `${input.userId}.${crypto.randomUUID()}.${isoBase64URL.fromBuffer(crypto.getRandomValues(new Uint8Array(32)))}`;
+      const codeHash = isoBase64URL.fromBuffer(
+        new Uint8Array(
+          await crypto.subtle.digest('SHA-256', textEncoder.encode(code))
+        )
+      );
+      const user = input.environment.USER.getByName(input.userId);
+      const result = await user.transition({
+        type: 'desktop.handoff',
+        commandId: `desktop-handoff:${codeHash}`,
+        userId: input.userId,
+        operation: {
+          kind: 'create',
+          sessionId: input.sessionId,
+          codeHash,
+          codeChallenge: input.codeChallenge,
+          redirectUri: input.redirectUri
+        },
+        currentTime: input.currentTime
+      });
+      return { result, code };
+    }),
+    exchangeDesktopSession: fromPromise<
+      UserResult,
+      ExchangeDesktopSessionInput
+    >(async ({ input }) => {
+      const codeHash = isoBase64URL.fromBuffer(
+        new Uint8Array(
+          await crypto.subtle.digest('SHA-256', textEncoder.encode(input.code))
+        )
+      );
+      const codeChallenge = isoBase64URL.fromBuffer(
+        new Uint8Array(
+          await crypto.subtle.digest(
+            'SHA-256',
+            textEncoder.encode(input.codeVerifier)
+          )
+        )
+      );
+      const user = input.environment.USER.getByName(input.userId);
+      return user.transition({
+        type: 'desktop.handoff',
+        commandId: `desktop-exchange:${codeHash}`,
+        userId: input.userId,
+        operation: {
+          kind: 'exchange',
+          codeHash,
+          codeChallenge,
+          redirectUri: input.redirectUri
+        },
+        currentTime: input.currentTime
+      });
     }),
     openCookie: fromPromise<OpenCookieResult, OpenCookieInput>(async ({ input }) => {
       let sealedValue: string | null = null;
@@ -670,6 +800,12 @@ export const workerMachine = setup({
     const pairingTransition = /^\/pairing\/([^/]{1,200})\/transition$/.exec(
       pathname
     );
+    const cookieHeader = input.request.headers.get('cookie');
+    const authorization = input.request.headers.get('authorization');
+    const bearerToken = authorization
+      ? /^Bearer ([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/.exec(authorization)?.[1] ??
+        null
+      : null;
     return {
       request: input.request,
       environment: input.environment,
@@ -678,8 +814,17 @@ export const workerMachine = setup({
       userId: userTransition?.[1] ?? null,
       liveSocketUserId: liveSocket?.[1] ?? null,
       pairingId: pairingTransition?.[1] ?? null,
-      cookieHeader: input.request.headers.get('cookie'),
+      desktopRoute:
+        pathname === '/desktop/handoff'
+          ? 'handoff'
+          : pathname === '/desktop/session/exchange'
+            ? 'exchange'
+            : null,
+      cookieHeader: bearerToken
+        ? `${sessionCookieName}=${bearerToken}${cookieHeader ? `; ${cookieHeader}` : ''}`
+        : cookieHeader,
       currentTime: input.currentTime,
+      desktopRequestBody: null,
       transition: null,
       pairingTransition: null,
       cookieValue: null,
@@ -694,6 +839,9 @@ export const workerMachine = setup({
       sessionCookie: null,
       loginUser: null,
       sessionToSeal: null,
+      desktopHandoffRequest: null,
+      desktopExchangeRequest: null,
+      desktopUser: null,
       response: null
     };
   },
@@ -733,6 +881,44 @@ export const workerMachine = setup({
                   payload: { error: { code: 'method_not_allowed', message: 'Use GET.' } }
                 },
                 { status: 405, headers: { ...jsonHeaders, Allow: 'GET' } }
+              )
+          })
+        },
+        {
+          guard: ({ context }) =>
+            context.desktopRoute === 'handoff' && context.method === 'POST',
+          target: 'readingDesktopHandoffRequest'
+        },
+        {
+          guard: ({ context }) => context.desktopRoute === 'handoff',
+          target: 'responding',
+          actions: assign({
+            response: () =>
+              Response.json(
+                {
+                  type: 'worker.method_not_allowed',
+                  payload: { error: { code: 'method_not_allowed', message: 'Use POST.' } }
+                },
+                { status: 405, headers: { ...jsonHeaders, Allow: 'POST' } }
+              )
+          })
+        },
+        {
+          guard: ({ context }) =>
+            context.desktopRoute === 'exchange' && context.method === 'POST',
+          target: 'readingDesktopExchangeRequest'
+        },
+        {
+          guard: ({ context }) => context.desktopRoute === 'exchange',
+          target: 'responding',
+          actions: assign({
+            response: () =>
+              Response.json(
+                {
+                  type: 'worker.method_not_allowed',
+                  payload: { error: { code: 'method_not_allowed', message: 'Use POST.' } }
+                },
+                { status: 405, headers: { ...jsonHeaders, Allow: 'POST' } }
               )
           })
         },
@@ -1244,7 +1430,7 @@ export const workerMachine = setup({
                 {
                   headers: {
                     ...jsonHeaders,
-                    'Set-Cookie': event.output
+                    'Set-Cookie': event.output.cookie
                   }
                 }
               )
@@ -1531,7 +1717,7 @@ export const workerMachine = setup({
           actions: assign({
             response: ({ context, event }) => {
               const headers = new Headers(jsonHeaders);
-              headers.append('Set-Cookie', event.output);
+              headers.append('Set-Cookie', event.output.cookie);
               return Response.json(
                 {
                   type: 'registration.completed',
@@ -1725,7 +1911,7 @@ export const workerMachine = setup({
                 {
                   headers: {
                     ...jsonHeaders,
-                    'Set-Cookie': event.output
+                    'Set-Cookie': event.output.cookie
                   }
                 }
               )
@@ -2006,7 +2192,7 @@ export const workerMachine = setup({
           actions: assign({
             response: ({ context, event }) => {
               const headers = new Headers(jsonHeaders);
-              headers.append('Set-Cookie', event.output);
+              headers.append('Set-Cookie', event.output.cookie);
               return Response.json(
                 {
                   type: 'pairing.completed',
@@ -2106,7 +2292,7 @@ export const workerMachine = setup({
                 {
                   headers: {
                     ...jsonHeaders,
-                    'Set-Cookie': event.output
+                    'Set-Cookie': event.output.cookie
                   }
                 }
               )
@@ -2386,7 +2572,7 @@ export const workerMachine = setup({
                 {
                   headers: {
                     ...jsonHeaders,
-                    'Set-Cookie': event.output
+                    'Set-Cookie': event.output.cookie
                   }
                 }
               )
@@ -2991,6 +3177,667 @@ export const workerMachine = setup({
                         event.error instanceof Error
                           ? event.error.message
                           : 'The session could not be revoked.',
+                      retryable: true
+                    }
+                  }
+                },
+                { status: 500, headers: jsonHeaders }
+              )
+          })
+        }
+      }
+    },
+    readingDesktopHandoffRequest: {
+      invoke: {
+        src: 'readDesktopRequest',
+        input: ({ context }) => ({ request: context.request }),
+        onDone: [
+          {
+            guard: ({ event }) => event.output.status === 'invalid',
+            target: 'responding',
+            actions: assign({
+              response: () =>
+                Response.json(
+                  {
+                    type: 'desktop.handoff.failed',
+                    payload: {
+                      error: {
+                        code: 'invalid_desktop_handoff',
+                        message: 'The handoff request body could not be read.',
+                        retryable: false
+                      }
+                    }
+                  },
+                  { status: 400, headers: jsonHeaders }
+                )
+            })
+          },
+          {
+            target: 'validatingDesktopHandoffRequest',
+            actions: assign({
+              desktopRequestBody: ({ event }) =>
+                event.output.status === 'valid' ? event.output.value : null
+            })
+          }
+        ],
+        onError: {
+          target: 'responding',
+          actions: assign({
+            response: () =>
+              Response.json(
+                {
+                  type: 'desktop.handoff.failed',
+                  payload: {
+                    error: {
+                      code: 'invalid_desktop_handoff',
+                      message: 'The handoff request body could not be read.',
+                      retryable: false
+                    }
+                  }
+                },
+                { status: 400, headers: jsonHeaders }
+              )
+          })
+        }
+      }
+    },
+    validatingDesktopHandoffRequest: {
+      always: [
+        {
+          guard: ({ context }) => {
+            const body = context.desktopRequestBody;
+            if (
+              typeof body !== 'object' ||
+              body === null ||
+              Array.isArray(body)
+            ) {
+              return false;
+            }
+            const payload = body as Record<string, unknown>;
+            return (
+              payload.code_challenge_method === 'S256' &&
+              typeof payload.code_challenge === 'string' &&
+              base64Url256Pattern.test(payload.code_challenge) &&
+              isAllowedDesktopRedirectUri(payload.redirect_uri)
+            );
+          },
+          target: 'restoringDesktopSessionCookie',
+          actions: assign({
+            desktopHandoffRequest: ({ context }) => {
+              const payload = context.desktopRequestBody as {
+                code_challenge: string;
+                redirect_uri: string;
+              };
+              return {
+                codeChallenge: payload.code_challenge,
+                redirectUri: payload.redirect_uri
+              };
+            }
+          })
+        },
+        {
+          target: 'responding',
+          actions: assign({
+            response: () =>
+              Response.json(
+                {
+                  type: 'desktop.handoff.failed',
+                  payload: {
+                    error: {
+                      code: 'invalid_desktop_handoff',
+                      message:
+                        'The handoff request must use S256 PKCE and an allowed redirect URI.',
+                      retryable: false
+                    }
+                  }
+                },
+                { status: 400, headers: jsonHeaders }
+              )
+          })
+        }
+      ]
+    },
+    restoringDesktopSessionCookie: {
+      invoke: {
+        src: 'openCookie',
+        input: ({ context }) => ({
+          environment: context.environment,
+          name: sessionCookieName,
+          context: sessionCookieContext,
+          cookieHeader: context.cookieHeader
+        }),
+        onDone: [
+          {
+            guard: ({ event }) => event.output.status === 'missing',
+            target: 'responding',
+            actions: assign({
+              response: () =>
+                Response.json(
+                  {
+                    type: 'desktop.handoff.failed',
+                    payload: {
+                      error: {
+                        code: 'session_missing',
+                        message: 'Sign in to continue.',
+                        retryable: false
+                      }
+                    }
+                  },
+                  { status: 401, headers: jsonHeaders }
+                )
+            })
+          },
+          {
+            guard: ({ event }) => event.output.status === 'invalid',
+            target: 'responding',
+            actions: assign({
+              response: () =>
+                Response.json(
+                  {
+                    type: 'desktop.handoff.failed',
+                    payload: {
+                      error: {
+                        code: 'session_invalid',
+                        message: 'The session is invalid. Sign in again.',
+                        retryable: false
+                      }
+                    }
+                  },
+                  { status: 401, headers: jsonHeaders }
+                )
+            })
+          },
+          {
+            target: 'validatingDesktopSessionCookie',
+            actions: assign({
+              cookieValue: ({ event }) =>
+                event.output.status === 'valid' ? event.output.value : null
+            })
+          }
+        ],
+        onError: {
+          target: 'responding',
+          actions: assign({
+            response: () =>
+              Response.json(
+                {
+                  type: 'desktop.handoff.failed',
+                  payload: {
+                    error: {
+                      code: 'session_invalid',
+                      message: 'The session could not be read. Sign in again.',
+                      retryable: false
+                    }
+                  }
+                },
+                { status: 401, headers: jsonHeaders }
+              )
+          })
+        }
+      }
+    },
+    validatingDesktopSessionCookie: {
+      always: [
+        {
+          guard: ({ context }) => {
+            const value = context.cookieValue as Record<string, unknown> | null;
+            return (
+              typeof value !== 'object' ||
+              value === null ||
+              Array.isArray(value) ||
+              typeof value.sessionId !== 'string' ||
+              typeof value.userId !== 'string' ||
+              typeof value.expiresAt !== 'number' ||
+              value.expiresAt <= context.currentTime ||
+              !userIdentifierPattern.test(value.userId)
+            );
+          },
+          target: 'responding',
+          actions: assign({
+            response: () =>
+              Response.json(
+                {
+                  type: 'desktop.handoff.failed',
+                  payload: {
+                    error: {
+                      code: 'session_invalid',
+                      message: 'The session is invalid or has expired. Sign in again.',
+                      retryable: false
+                    }
+                  }
+                },
+                { status: 401, headers: jsonHeaders }
+              )
+          })
+        },
+        {
+          target: 'readingDesktopSessionUser',
+          actions: assign({
+            sessionCookie: ({ context }) => context.cookieValue as SessionCookie
+          })
+        }
+      ]
+    },
+    readingDesktopSessionUser: {
+      invoke: {
+        src: 'readSession',
+        input: ({ context }) => {
+          if (!context.sessionCookie) {
+            throw new Error('A session is required.');
+          }
+          return {
+            environment: context.environment,
+            userId: context.sessionCookie.userId,
+            sessionId: context.sessionCookie.sessionId
+          };
+        },
+        onDone: [
+          {
+            guard: ({ event }) =>
+              event.output.ok && event.output.kind === 'session',
+            target: 'creatingDesktopHandoff',
+            actions: assign({
+              desktopUser: ({ event }) =>
+                event.output.ok && event.output.kind === 'session'
+                  ? event.output.user
+                  : null
+            })
+          },
+          {
+            target: 'responding',
+            actions: assign({
+              response: ({ event }) => {
+                const error = event.output.ok
+                  ? {
+                      code: 'unexpected_result',
+                      message: 'The session read returned an unexpected result.',
+                      retryable: false
+                    }
+                  : event.output.error;
+                return Response.json(
+                  { type: 'desktop.handoff.failed', payload: { error } },
+                  {
+                    status: event.output.ok
+                      ? 500
+                      : event.output.error.retryable
+                        ? 500
+                        : 401,
+                    headers: jsonHeaders
+                  }
+                );
+              }
+            })
+          }
+        ],
+        onError: {
+          target: 'responding',
+          actions: assign({
+            response: ({ event }) =>
+              Response.json(
+                {
+                  type: 'desktop.handoff.failed',
+                  payload: {
+                    error: {
+                      code: 'session_read_failed',
+                      message:
+                        event.error instanceof Error
+                          ? event.error.message
+                          : 'The session could not be read.',
+                      retryable: true
+                    }
+                  }
+                },
+                { status: 500, headers: jsonHeaders }
+              )
+          })
+        }
+      }
+    },
+    creatingDesktopHandoff: {
+      invoke: {
+        src: 'createDesktopHandoff',
+        input: ({ context }) => {
+          if (!context.desktopHandoffRequest || !context.sessionCookie) {
+            throw new Error('A session and handoff request are required.');
+          }
+          return {
+            environment: context.environment,
+            userId: context.sessionCookie.userId,
+            sessionId: context.sessionCookie.sessionId,
+            codeChallenge: context.desktopHandoffRequest.codeChallenge,
+            redirectUri: context.desktopHandoffRequest.redirectUri,
+            currentTime: context.currentTime
+          };
+        },
+        onDone: [
+          {
+            guard: ({ event }) =>
+              event.output.result.ok &&
+              event.output.result.kind === 'desktopHandoff',
+            target: 'responding',
+            actions: assign({
+              response: ({ event }) => {
+                const result = event.output.result;
+                if (!result.ok || result.kind !== 'desktopHandoff') {
+                  throw new Error('The desktop handoff result is invalid.');
+                }
+                return Response.json(
+                  {
+                    type: 'desktop.handoff.created',
+                    payload: {
+                      code: event.output.code,
+                      expiresAt: result.expiresAt,
+                      user: result.user
+                    }
+                  },
+                  { headers: jsonHeaders }
+                );
+              }
+            })
+          },
+          {
+            target: 'responding',
+            actions: assign({
+              response: ({ event }) => {
+                const result = event.output.result;
+                const error = result.ok
+                  ? {
+                      code: 'unexpected_result',
+                      message: 'The desktop handoff returned an unexpected result.',
+                      retryable: false
+                    }
+                  : result.error;
+                return Response.json(
+                  { type: 'desktop.handoff.failed', payload: { error } },
+                  {
+                    status: result.ok
+                      ? 500
+                      : result.error.retryable
+                        ? 500
+                        : 400,
+                    headers: jsonHeaders
+                  }
+                );
+              }
+            })
+          }
+        ],
+        onError: {
+          target: 'responding',
+          actions: assign({
+            response: ({ event }) =>
+              Response.json(
+                {
+                  type: 'desktop.handoff.failed',
+                  payload: {
+                    error: {
+                      code: 'desktop_handoff_create_failed',
+                      message:
+                        event.error instanceof Error
+                          ? event.error.message
+                          : 'The desktop handoff could not be created.',
+                      retryable: true
+                    }
+                  }
+                },
+                { status: 500, headers: jsonHeaders }
+              )
+          })
+        }
+      }
+    },
+    readingDesktopExchangeRequest: {
+      invoke: {
+        src: 'readDesktopRequest',
+        input: ({ context }) => ({ request: context.request }),
+        onDone: [
+          {
+            guard: ({ event }) => event.output.status === 'invalid',
+            target: 'responding',
+            actions: assign({
+              response: () =>
+                Response.json(
+                  {
+                    type: 'desktop.session.failed',
+                    payload: {
+                      error: {
+                        code: 'invalid_desktop_exchange',
+                        message: 'The session exchange request body could not be read.',
+                        retryable: false
+                      }
+                    }
+                  },
+                  { status: 400, headers: jsonHeaders }
+                )
+            })
+          },
+          {
+            target: 'validatingDesktopExchangeRequest',
+            actions: assign({
+              desktopRequestBody: ({ event }) =>
+                event.output.status === 'valid' ? event.output.value : null
+            })
+          }
+        ],
+        onError: {
+          target: 'responding',
+          actions: assign({
+            response: () =>
+              Response.json(
+                {
+                  type: 'desktop.session.failed',
+                  payload: {
+                    error: {
+                      code: 'invalid_desktop_exchange',
+                      message: 'The session exchange request body could not be read.',
+                      retryable: false
+                    }
+                  }
+                },
+                { status: 400, headers: jsonHeaders }
+              )
+          })
+        }
+      }
+    },
+    validatingDesktopExchangeRequest: {
+      always: [
+        {
+          guard: ({ context }) => {
+            const body = context.desktopRequestBody;
+            if (
+              typeof body !== 'object' ||
+              body === null ||
+              Array.isArray(body)
+            ) {
+              return false;
+            }
+            const payload = body as Record<string, unknown>;
+            if (typeof payload.code !== 'string') return false;
+            const codeParts = payload.code.split('.');
+            return (
+              codeParts.length === 3 &&
+              userIdentifierPattern.test(codeParts[0]) &&
+              uuidPattern.test(codeParts[1]) &&
+              base64Url256Pattern.test(codeParts[2]) &&
+              typeof payload.code_verifier === 'string' &&
+              pkceVerifierPattern.test(payload.code_verifier) &&
+              isAllowedDesktopRedirectUri(payload.redirect_uri)
+            );
+          },
+          target: 'exchangingDesktopSession',
+          actions: assign({
+            desktopExchangeRequest: ({ context }) => {
+              const payload = context.desktopRequestBody as {
+                code: string;
+                code_verifier: string;
+                redirect_uri: string;
+              };
+              return {
+                code: payload.code,
+                codeVerifier: payload.code_verifier,
+                redirectUri: payload.redirect_uri,
+                userId: payload.code.split('.')[0]
+              };
+            }
+          })
+        },
+        {
+          target: 'responding',
+          actions: assign({
+            response: () =>
+              Response.json(
+                {
+                  type: 'desktop.session.failed',
+                  payload: {
+                    error: {
+                      code: 'invalid_desktop_exchange',
+                      message:
+                        'The session exchange request is invalid or uses a disallowed redirect URI.',
+                      retryable: false
+                    }
+                  }
+                },
+                { status: 400, headers: jsonHeaders }
+              )
+          })
+        }
+      ]
+    },
+    exchangingDesktopSession: {
+      invoke: {
+        src: 'exchangeDesktopSession',
+        input: ({ context }) => {
+          if (!context.desktopExchangeRequest) {
+            throw new Error('A desktop session exchange request is required.');
+          }
+          return {
+            environment: context.environment,
+            userId: context.desktopExchangeRequest.userId,
+            code: context.desktopExchangeRequest.code,
+            codeVerifier: context.desktopExchangeRequest.codeVerifier,
+            redirectUri: context.desktopExchangeRequest.redirectUri,
+            currentTime: context.currentTime
+          };
+        },
+        onDone: [
+          {
+            guard: ({ event }) =>
+              event.output.ok && event.output.kind === 'desktopSession',
+            target: 'sealingDesktopSessionToken',
+            actions: assign({
+              desktopUser: ({ event }) =>
+                event.output.ok && event.output.kind === 'desktopSession'
+                  ? event.output.user
+                  : null,
+              sessionToSeal: ({ event }) =>
+                event.output.ok && event.output.kind === 'desktopSession'
+                  ? {
+                      sessionId: event.output.sessionId,
+                      userId: event.output.user.id,
+                      expiresAt: event.output.expiresAt
+                    }
+                  : null
+            })
+          },
+          {
+            target: 'responding',
+            actions: assign({
+              response: ({ event }) => {
+                const error = event.output.ok
+                  ? {
+                      code: 'unexpected_result',
+                      message: 'The session exchange returned an unexpected result.',
+                      retryable: false
+                    }
+                  : event.output.error;
+                return Response.json(
+                  { type: 'desktop.session.failed', payload: { error } },
+                  {
+                    status: event.output.ok
+                      ? 500
+                      : event.output.error.retryable
+                        ? 500
+                        : event.output.error.code === 'session_invalid'
+                          ? 401
+                          : 400,
+                    headers: jsonHeaders
+                  }
+                );
+              }
+            })
+          }
+        ],
+        onError: {
+          target: 'responding',
+          actions: assign({
+            response: ({ event }) =>
+              Response.json(
+                {
+                  type: 'desktop.session.failed',
+                  payload: {
+                    error: {
+                      code: 'desktop_session_exchange_failed',
+                      message:
+                        event.error instanceof Error
+                          ? event.error.message
+                          : 'The desktop session could not be created.',
+                      retryable: true
+                    }
+                  }
+                },
+                { status: 500, headers: jsonHeaders }
+              )
+          })
+        }
+      }
+    },
+    sealingDesktopSessionToken: {
+      invoke: {
+        src: 'sealCookie',
+        input: ({ context }) => {
+          if (!context.sessionToSeal) {
+            throw new Error('A desktop session is required.');
+          }
+          return {
+            environment: context.environment,
+            name: sessionCookieName,
+            context: sessionCookieContext,
+            value: context.sessionToSeal,
+            maxAgeSeconds: Math.floor(sessionLifetimeMilliseconds / 1000)
+          };
+        },
+        onDone: {
+          target: 'responding',
+          actions: assign({
+            response: ({ context, event }) =>
+              Response.json(
+                {
+                  type: 'desktop.session.created',
+                  payload: {
+                    user: context.desktopUser,
+                    token: event.output.value,
+                    expiresAt: context.sessionToSeal?.expiresAt ?? 0
+                  }
+                },
+                { headers: jsonHeaders }
+              )
+          })
+        },
+        onError: {
+          target: 'responding',
+          actions: assign({
+            response: ({ event }) =>
+              Response.json(
+                {
+                  type: 'desktop.session.failed',
+                  payload: {
+                    error: {
+                      code: 'desktop_session_token_failed',
+                      message:
+                        event.error instanceof Error
+                          ? event.error.message
+                          : 'The desktop session token could not be created.',
                       retryable: true
                     }
                   }

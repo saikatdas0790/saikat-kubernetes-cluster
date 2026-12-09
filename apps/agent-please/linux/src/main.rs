@@ -1,5 +1,8 @@
 use std::path::PathBuf;
 
+use agent_please_linux::routes::auth::auth_machine::{
+    AuthConfiguration, AuthMachine, Event as AuthEvent,
+};
 use agent_please_linux::routes::home::home_machine::{
     AgentPleaseMachine, Event, default_data_directory,
 };
@@ -21,6 +24,8 @@ fn main() -> eframe::Result<()> {
         }
     };
     machine.send(Event::Started);
+    let mut auth_machine = AuthMachine::new(AuthConfiguration::from_environment());
+    auth_machine.send(AuthEvent::Started);
     let update_machine = UpdateMachine::new(UpdateConfiguration::from_build(cache_directory));
     let native_options = eframe::NativeOptions {
         viewport: ViewportBuilder::default()
@@ -34,6 +39,12 @@ fn main() -> eframe::Result<()> {
     eframe::run_native(
         "Agent Please",
         native_options,
-        Box::new(|_creation_context| Ok(Box::new(AgentPleaseScreen::new(machine, update_machine)))),
+        Box::new(|_creation_context| {
+            Ok(Box::new(AgentPleaseScreen::new(
+                machine,
+                update_machine,
+                auth_machine,
+            )))
+        }),
     )
 }
