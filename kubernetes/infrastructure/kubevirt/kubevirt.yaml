@@ -5,10 +5,15 @@ metadata:
   namespace: kubevirt
 spec:
   # * The operator owns these Deployments; customizeComponents is the supported
-  # * way to size them. The manager was hitting its 128Mi limit at ~109Mi.
+  # * way to size them. Both template components were running above 80% of their
+  # * default 128Mi memory limits.
   customizeComponents:
     patches:
       - resourceType: Deployment
         resourceName: virt-template-controller
         type: strategic
         patch: '{"spec":{"template":{"spec":{"containers":[{"name":"manager","resources":{"requests":{"memory":"128Mi"},"limits":{"memory":"256Mi"}}}]}}}}'
+      - resourceType: Deployment
+        resourceName: virt-template-apiserver
+        type: strategic
+        patch: '{"spec":{"template":{"spec":{"containers":[{"name":"apiserver","resources":{"requests":{"memory":"128Mi"},"limits":{"memory":"256Mi"}}}]}}}}'
