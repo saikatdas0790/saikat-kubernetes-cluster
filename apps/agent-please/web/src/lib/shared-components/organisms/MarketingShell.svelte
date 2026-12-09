@@ -13,7 +13,7 @@
   const currentPath = $derived(page.url.pathname);
   const navigationLinks = [
     { href: '/capabilities', label: 'Capabilities' },
-    { href: '/investors', label: 'For investors' }
+    { href: '/investors', label: 'Our thesis' }
   ];
 </script>
 
@@ -70,7 +70,7 @@
           <h2>Product</h2>
           <a href="/login">Sign in</a>
           <a href="/link">Link a device</a>
-          <a href="/investors">For investors</a>
+          <a href="/investors">Our thesis</a>
         </div>
       </nav>
     </div>

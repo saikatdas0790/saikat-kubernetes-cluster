@@ -312,7 +312,7 @@
 
       <aside class="investor-banner" aria-labelledby="investor-heading">
         <div class="investor-thesis">
-          <p class="eyebrow">For investors</p>
+          <p class="eyebrow">The thesis</p>
           <h2 id="investor-heading">As models commoditize, trust becomes the moat.</h2>
           <p>
             Agent Please turns privacy, passkey identity, and dependable agent
