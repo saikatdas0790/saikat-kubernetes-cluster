@@ -1,6 +1,10 @@
 <script lang="ts">
   import { agentPArt } from '#lib/agentPArt.js';
-  import { capabilities, marketingSite } from '#lib/marketingContent.js';
+  import {
+    capabilities,
+    capabilityStatusLabels,
+    marketingSite
+  } from '#lib/marketingContent.js';
   import SeoHead from '#lib/shared-components/organisms/SeoHead.svelte';
 
   const pageTitle = 'Platform capabilities — Agent Please';
@@ -55,9 +59,7 @@
           loading="lazy"
         />
         <p class="card-status">
-          {capability.status === 'available'
-            ? 'Available today'
-            : 'Product principle'}
+          {capabilityStatusLabels[capability.status]}
         </p>
         <h2>{capability.shortTitle}</h2>
         <p>{capability.summary}</p>

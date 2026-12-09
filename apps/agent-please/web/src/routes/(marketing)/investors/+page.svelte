@@ -76,9 +76,9 @@
         <h3>Native reach matters</h3>
         <p>
           Personal assistance has to be present where decisions happen. A
-          shared contract across web, iOS, and Android lets the product expand
-          without rebuilding its identity, session, or conversation model for
-          every screen.
+          shared contract across web, iOS, Android, and desktop companions lets
+          the product expand without rebuilding its identity and session model
+          for every screen.
         </p>
       </article>
     </div>
@@ -105,6 +105,10 @@
       <li>
         <strong>Cross-platform implementation</strong>
         <span>Web and installable PWA, plus native iOS and Android apps built on the same API contract.</span>
+      </li>
+      <li>
+        <strong>Desktop companions in development</strong>
+        <span>Native macOS, Windows, and Linux apps using the same account contract and browser-based passkey sign-in.</span>
       </li>
       <li>
         <strong>Resilient agent behavior</strong>

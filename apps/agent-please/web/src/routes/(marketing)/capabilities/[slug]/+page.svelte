@@ -1,6 +1,10 @@
 <script lang="ts">
   import { agentPArt } from '#lib/agentPArt.js';
-  import { capabilities, marketingSite } from '#lib/marketingContent.js';
+  import {
+    capabilities,
+    capabilityStatusLabels,
+    marketingSite
+  } from '#lib/marketingContent.js';
   import SeoHead from '#lib/shared-components/organisms/SeoHead.svelte';
   import type { PageProps } from './$types';
 
@@ -63,9 +67,7 @@
   <header class="capability-hero">
     <div class="hero-copy">
       <p class="eyebrow">
-        {capability.status === 'available'
-          ? 'Available today'
-          : 'Product principle'}
+        {capabilityStatusLabels[capability.status]}
       </p>
       <h1>{capability.title}</h1>
       <p class="hero-description">{capability.summary}</p>

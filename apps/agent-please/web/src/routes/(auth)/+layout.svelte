@@ -23,22 +23,19 @@
   }: AuthLayoutProps = $props();
   const headingIdentifier = $props.id();
 
-  const isLinkRoute = untrack(
-    () => interactive && page.url.pathname === '/link'
-  );
-  const initialLinkCode = untrack(() =>
-    isLinkRoute && browser
-      ? (new URLSearchParams(window.location.hash.slice(1)).get('code') ?? undefined)
-      : undefined
+  const isDesktopRoute = $derived(
+    interactive && page.url.pathname === '/desktop/sign-in'
   );
   const { snapshot, send } = useMachine(passkeyMachine, {
-    input: { autoLink: isLinkRoute, initialLinkCode },
+    input: untrack(() => ({
+      autoLink: interactive && page.url.pathname === '/link',
+      initialLinkCode:
+        interactive && page.url.pathname === '/link' && browser
+          ? (new URLSearchParams(window.location.hash.slice(1)).get('code') ?? undefined)
+          : undefined
+    })),
     snapshot: untrack(() => initialSnapshot)
   });
-
-  const isDesktopRoute = untrack(
-    () => interactive && page.url.pathname === '/desktop/sign-in'
-  );
   const { snapshot: handoffSnapshot, send: sendHandoff } = useMachine(
     desktopHandoffMachine,
     {

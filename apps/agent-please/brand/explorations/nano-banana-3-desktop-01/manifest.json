@@ -1,0 +1,44 @@
+{
+  "batch": "nano-banana-3-desktop-01",
+  "generatedAt": "2026-12-09T19:24:22+04:00",
+  "provider": "Google Cloud Gemini Enterprise Agent Platform (Vertex AI)",
+  "account": "saikat@atmz.ai",
+  "serviceAccount": "agent-please-live@saikat-1-510608.iam.gserviceaccount.com",
+  "project": "saikat-1-510608",
+  "location": "global",
+  "model": "Nano Banana 3",
+  "modelResource": "gemini-nano-banana-3",
+  "api": "generateContent",
+  "sourcePromptKey": "imagePrompts.candidPoseLibrary.poses.agent-p-3d-desktop-companions",
+  "identityPrompt": "Use the panda character in the reference images and preserve the design exactly: round black panda ears, black eye patches shaped like a subtle spy mask, oversized glossy anime eyes with teal irises and bright highlights, natural black-and-white coat, short black tuxedo jacket with satin lapels, white shirt front and cuffs, tiny black bow tie, coral pocket square, one small gold P pin, visible cream belly, short arms, and small rounded paws. Premium 3D animated-feature style, 2.5-head-tall chibi proportions, soft tactile fur, soft warm studio lighting, clean silhouette, transparent background. No text, no logos, no weapons, no existing character likeness, no extra fingers, no claws, no white outline, no outer glow, no drop shadow.",
+  "posePrompt": "Full-body pose at a small tidy desk with a slim laptop and a compact desktop monitor, one paw on the laptop keyboard and the other holding a tiny closed notebook, warm focused expression, moving easily between everyday work on different computers. The screens are plain soft teal with no interface or text. Keep both feet visible with generous clear space around the silhouette.",
+  "referenceAssetPaths": [
+    "apps/agent-please/brand/explorations/agent-p-nano-banana-3d-01.jpg",
+    "apps/agent-please/brand/explorations/agent-p-nano-banana-3d-02.jpg"
+  ],
+  "output": {
+    "aspectRatio": "1:1",
+    "imageSize": "2K",
+    "background": "TRANSPARENT",
+    "format": "image/png"
+  },
+  "assets": [
+    {
+      "path": "agent-p-3d-desktop-companions.png",
+      "width": 2048,
+      "height": 2048,
+      "hasAlpha": true,
+      "sha256": "bbeb6cccbcac1e5fb151b9cf6d51a29ca8b70e44565341acf4bb0818781d5233",
+      "seed": null,
+      "reviewedBy": "Copilot",
+      "approvalStatus": "candidate",
+      "automatedReview": {
+        "transparent_background_ok": true,
+        "alpha_extrema": [0, 255],
+        "corner_alpha": [2, 0, 0, 0],
+        "usable": true
+      }
+    }
+  ],
+  "motionStudy": "Not required; the static desk scene communicates cross-desktop continuity without animation."
+}

@@ -1,6 +1,6 @@
 import type { AgentPArtKey } from './agentPArt.js';
 
-export type CapabilityStatus = 'available' | 'principle';
+export type CapabilityStatus = 'available' | 'preview' | 'principle';
 
 export type Capability = {
   slug: string;
@@ -20,6 +20,12 @@ export type Capability = {
     body: string;
   }[];
 };
+
+export const capabilityStatusLabels = {
+  available: 'Available today',
+  preview: 'In development',
+  principle: 'Product principle'
+} as const;
 
 export const marketingSite = {
   name: 'Agent Please',
@@ -123,7 +129,7 @@ export const capabilities: Capability[] = [
     shortTitle: 'Live conversation',
     title: 'A live conversation, not another form to fill in',
     summary:
-      'Speak naturally with Agent P. Agent Please supports full-duplex voice, live transcripts, explicit microphone controls, and visible connection states across web and native apps.',
+      'Speak naturally with Agent P. Agent Please supports full-duplex voice, live transcripts, explicit microphone controls, and visible connection states across web, iOS, and Android.',
     metaDescription:
       'Talk with Agent P using full-duplex voice, live transcripts, mute and end controls, visible provider state, and automatic provider fallback.',
     status: 'available',
@@ -192,7 +198,7 @@ export const capabilities: Capability[] = [
       },
       {
         title: 'Built on platform security',
-        body: 'The web app uses WebAuthn. iOS uses AuthenticationServices and Android uses Credential Manager, all with agentp.lease as the relying party so the same account model works across platforms.'
+        body: 'The web app uses WebAuthn. iOS uses AuthenticationServices and Android uses Credential Manager. Desktop companions open the system browser for the same passkey session instead of embedding a webview, keeping the credential ceremony in the browser you already trust.'
       }
     ]
   },
@@ -236,6 +242,45 @@ export const capabilities: Capability[] = [
     ]
   },
   {
+    slug: 'desktop-companions',
+    shortTitle: 'Desktop companions',
+    title: 'Native desktop apps, local by default',
+    summary:
+      'Agent Please is coming to macOS, Windows, and Linux with local-first storage, platform-native interfaces, and the same passkey-backed account.',
+    metaDescription:
+      'Agent Please desktop companions for macOS, Windows, and Linux are in development with local-first SQLite storage, native interfaces, and browser-based passkey sign-in.',
+    status: 'preview',
+    art: 'desktopCompanions',
+    updatedAt: '2026-12-09',
+    highlights: [
+      {
+        title: 'Local-first by default',
+        description:
+          'Desktop companions are being built around a local SQLite store and a dedicated agent-please folder, so everyday work does not depend on a network round trip.'
+      },
+      {
+        title: 'Native where it matters',
+        description:
+          'SwiftUI on macOS, WinUI 3 on Windows, and egui on Linux let each app use the controls and conventions of its platform.'
+      },
+      {
+        title: 'The browser you already trust',
+        description:
+          'Desktop sign-in opens the system browser with a PKCE-bound, one-time handoff. The app never sees your passkey and does not need an embedded webview.'
+      }
+    ],
+    sections: [
+      {
+        title: 'In development',
+        body: 'The macOS, Windows, and Linux implementations share the account and session contract while keeping their own native codebases and dependencies. They are active desktop companions, not a wrapped copy of the web app.'
+      },
+      {
+        title: 'Updates without a download errand',
+        body: 'The desktop direction includes in-app updates with an explicit update action and operating-system permission prompts where required, rather than sending you back to a website for every release.'
+      }
+    ]
+  },
+  {
     slug: 'visible-and-resilient',
     shortTitle: 'Visible and resilient',
     title: 'Visible state. Deliberate control. Resilient by design.',
@@ -260,7 +305,7 @@ export const capabilities: Capability[] = [
       {
         title: 'Deterministic at the core',
         description:
-          'Explicit state machines own lifecycle decisions across web, iOS, and Android, with thin platform adapters for I/O.'
+          'Explicit state machines own lifecycle decisions across web, iOS, Android, and desktop companions, with thin platform adapters for I/O.'
       }
     ],
     sections: [
@@ -279,6 +324,6 @@ export const capabilities: Capability[] = [
 export const investorPage = {
   title: 'Agent Please — Investment overview',
   description:
-    'The investment thesis for Agent Please: personal AI built around privacy, user interests, native reach, and dependable agent behavior.',
+    'The investment thesis for Agent Please: personal AI built around privacy, user interests, web, mobile, and desktop reach, and dependable agent behavior.',
   updatedAt: '2026-12-09'
 } as const;

@@ -9,6 +9,7 @@
   import {
     agentPStory,
     capabilities,
+    capabilityStatusLabels,
     marketingSite,
   } from "#lib/marketingContent.js";
   import { homeSessionMachine } from "./_components/HomeSessionMachine.js";
@@ -220,6 +221,7 @@
       <ul class="proof-list" aria-label="Platform highlights">
         <li>Passkey-secured</li>
         <li>Web, iOS, and Android</li>
+        <li>Desktop companions in development</li>
         <li>Full-duplex voice</li>
         <li>No advertising feed</li>
       </ul>
@@ -296,9 +298,7 @@
                 loading="lazy"
               />
               <p class="card-status">
-                {capability.status === "available"
-                  ? "Available today"
-                  : "Product principle"}
+                {capabilityStatusLabels[capability.status]}
               </p>
               <h3>{capability.shortTitle}</h3>
               <p>{capability.summary}</p>
@@ -310,28 +310,19 @@
         </div>
       </section>
 
-      <section class="investor-banner" aria-labelledby="investor-heading">
-        <div>
+      <aside class="investor-banner" aria-labelledby="investor-heading">
+        <div class="investor-thesis">
           <p class="eyebrow">For investors</p>
-          <h2 id="investor-heading">A durable thesis for personal AI.</h2>
+          <h2 id="investor-heading">As models commoditize, trust becomes the moat.</h2>
           <p>
-            As model capabilities spread, trust becomes the product. Agent
-            Please combines user alignment, passkey identity, native reach, and
-            dependable agent behavior in one focused platform.
+            Agent Please turns privacy, passkey identity, and dependable agent
+            behavior into a cross-platform product thesis.
           </p>
         </div>
-        <img
-          class="investor-art"
-          src={agentPArt.research.src}
-          width="192"
-          height="192"
-          alt={agentPArt.research.alt}
-          loading="lazy"
-        />
-        <a class="secondary-link" href="/investors">
+        <a class="text-link" href="/investors">
           Read the investment overview
         </a>
-      </section>
+      </aside>
 
       <section class="closing-cta" aria-labelledby="closing-heading">
         <img
@@ -845,34 +836,37 @@
 
   .marketing-home .investor-banner {
     display: grid;
-    gap: 1.5rem;
+    gap: 1rem;
     align-items: center;
     margin-bottom: clamp(3rem, 8vw, 6rem);
-    padding: clamp(1.5rem, 5vw, 3rem);
-    border: 1px solid var(--border-color);
-    border-radius: 1.5rem;
-    background: var(--card-background);
+    padding: 1.25rem 0;
+    border-top: 1px solid var(--border-color);
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .marketing-home .investor-thesis .eyebrow {
+    margin-bottom: 0.5rem;
   }
 
   .marketing-home .investor-banner h2 {
-    margin-bottom: 0.75rem;
+    margin: 0 0 0.35rem;
+    font-size: 1.25rem;
+    letter-spacing: -0.02em;
   }
 
   .marketing-home .investor-banner p:not(.eyebrow) {
     max-width: 44rem;
-    margin-bottom: 0;
+    margin: 0;
     color: var(--muted-text-color);
-    line-height: 1.7;
+    line-height: 1.6;
   }
 
-  .marketing-home .investor-banner .secondary-link {
+  .marketing-home .investor-banner .text-link {
     justify-self: start;
-  }
-
-  .marketing-home .investor-art {
-    width: min(100%, 12rem);
-    height: auto;
-    justify-self: center;
+    color: var(--accent-color);
+    font-weight: 700;
+    text-underline-offset: 0.2em;
+    white-space: nowrap;
   }
 
   .marketing-home .closing-cta {
@@ -920,6 +914,7 @@
 
     .marketing-home .investor-banner {
       grid-template-columns: minmax(0, 1fr) auto;
+      gap: 2rem;
     }
   }
 </style>
