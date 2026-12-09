@@ -15,6 +15,7 @@ class Phase(Enum):
     KEY = "preparing exit-peer enrollment"
     USERS = "reading operator identity"
     PEERS = "selecting the existing Mac"
+    EXIT_GROUP = "reconciling exit-peer membership"
     CLIENT_GROUP = "reconciling VPN client group"
     ROUTE = "reconciling exit route"
     VERIFY = "verifying exit route"
@@ -81,16 +82,16 @@ def exit_route(exit_group: str, client_group: str) -> RouteRequest:
     )
 
 
-def select_exit_peer(peers: list, exit_group: str):
+def select_exit_peer(peers: list):
     candidates = [
         peer
         for peer in peers
-        if any(group.get("id") == exit_group for group in peer.get("groups", []))
+        if peer.get("name") == "azure-cloud-vpn" and peer.get("user_id") == ""
     ]
     if (
         len(candidates) != 1
-        or candidates[0].get("name") != "azure-cloud-vpn"
-        or candidates[0].get("user_id") != ""
+        or not isinstance(candidates[0].get("id"), str)
+        or not candidates[0]["id"]
     ):
         raise ValueError("Expected exactly one enrolled Kubernetes exit peer")
     return candidates[0]
@@ -149,6 +150,7 @@ def main():
     exit_group = None
     users = None
     mac_peer = None
+    exit_peer = None
     client_group = None
     route = None
     while phase is not Phase.DONE:
@@ -199,7 +201,14 @@ def main():
             case Phase.PEERS:
                 peers = request("GET", "/api/peers", token)
                 mac_peer = select_mac(users, peers)
-                select_exit_peer(peers, exit_group)
+                exit_peer = select_exit_peer(peers)
+                phase = Phase.EXIT_GROUP
+            case Phase.EXIT_GROUP:
+                groups = request("GET", "/api/groups", token)
+                method, path, body = group_operation(
+                    groups, "cloud-vpn-exit-nodes", [exit_peer["id"]]
+                )
+                exit_group = request(method, path, token, body)["id"]
                 phase = Phase.CLIENT_GROUP
             case Phase.CLIENT_GROUP:
                 groups = request("GET", "/api/groups", token)

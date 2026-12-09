@@ -88,17 +88,32 @@ class ExitNodeTests(unittest.TestCase):
             "name": "azure-cloud-vpn",
             "hostname": "netbird-exit-node-56d94d8c58-s9d8t",
             "user_id": "",
-            "groups": [{"id": "routers"}],
+            "groups": [{"id": "clients"}],
         }
-        self.assertEqual(select_exit_peer([peer], "routers"), peer)
+        self.assertEqual(select_exit_peer([peer]), peer)
         for peers in (
             [peer, peer],
+            [dict(peer, id="")],
             [dict(peer, name="another-server")],
             [dict(peer, user_id="operator")],
-            [dict(peer, groups=[])],
         ):
             with self.subTest(peers=peers), self.assertRaises(ValueError):
-                select_exit_peer(peers, "routers")
+                select_exit_peer(peers)
+
+    def test_restores_exit_peer_group_membership(self):
+        existing = {
+            "id": "routers",
+            "name": "cloud-vpn-exit-nodes",
+            "peers": [],
+        }
+        self.assertEqual(
+            group_operation([existing], existing["name"], ["exit"]),
+            (
+                "PUT",
+                "/api/groups/routers",
+                {"name": "cloud-vpn-exit-nodes", "peers": ["exit"]},
+            ),
+        )
 
     def test_exit_route_is_opt_in_and_not_distributed_to_all(self):
         desired = exit_route("routers", "only-the-mac")
