@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import {
+  agentPStory,
   capabilities,
   investorPage,
   marketingSite
@@ -34,6 +35,20 @@ test('the signed-out home page is the indexable product pitch', async ({
   expect(JSON.parse(structuredData ?? '')).toMatchObject({
     '@context': 'https://schema.org'
   });
+});
+
+test('the landing page tells the Agent P name story', async ({ page }) => {
+  await page.goto('/');
+
+  await expect(
+    page.getByRole('heading', { name: agentPStory.title })
+  ).toBeVisible();
+  await expect(
+    page.getByText('AP on the business card.', { exact: false })
+  ).toBeVisible();
+  await expect(
+    page.getByRole('img', { name: 'Agent P adjusting a very small bow tie' })
+  ).toBeVisible();
 });
 
 test('visitors can move from the pitch to the capability index', async ({

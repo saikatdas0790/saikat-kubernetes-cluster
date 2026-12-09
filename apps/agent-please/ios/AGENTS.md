@@ -33,7 +33,7 @@ Model every lifecycle as an explicit state machine, following the quiz app's `Qu
 
 Use the signed-in `NavigationStack` in `AgentPleaseRootView` for pushed routes; child screens must not add their own `NavigationStack`. `AppNavigationMachine` owns the path: home sends destination events, SwiftUI path changes send `.pathChanged`, and screen Done/Dismiss actions send `.backRequested`. Derive presentation from the owning machine and send a back event when SwiftUI pops the destination; do not keep a parallel navigation flag.
 
-Use the brand tokens and Agent P artwork from `apps/agent-please/brand/`. The Swift package carries generated PNG exports in `Sources/AgentPleaseFeature/Resources/Assets.xcassets`; keep the editable SVG source in `brand/`.
+Use the brand tokens and Agent P artwork from `apps/agent-please/brand/`. The Swift package carries generated PNG exports in `Sources/AgentPleaseFeature/Resources/Assets.xcassets`; the current `AgentP` image is the 3D welcome pose exported from `brand/explorations/nano-banana-3-poses-01/`. Keep the editable source and generation manifest in `brand/`, and keep flat SVG for icons rather than screen illustrations.
 
 Let native routes fill the screen rather than wrapping the whole page in a card. Keep content within safe areas and readable on wide displays; reserve cards for discrete sections.
 

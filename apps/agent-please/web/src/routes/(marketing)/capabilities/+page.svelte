@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { agentPArt } from '#lib/agentPArt.js';
   import { capabilities, marketingSite } from '#lib/marketingContent.js';
   import SeoHead from '#lib/shared-components/organisms/SeoHead.svelte';
 
@@ -45,6 +46,14 @@
   <div class="capability-grid">
     {#each capabilities as capability (capability.slug)}
       <article class="capability-card">
+        <img
+          class="capability-art"
+          src={agentPArt[capability.art].src}
+          width="160"
+          height="160"
+          alt={agentPArt[capability.art].alt}
+          loading="lazy"
+        />
         <p class="card-status">
           {capability.status === 'available'
             ? 'Available today'
@@ -124,6 +133,13 @@
     font-weight: 800;
     letter-spacing: 0.08em;
     text-transform: uppercase;
+  }
+
+  .capability-art {
+    width: 7.5rem;
+    height: 7.5rem;
+    margin-bottom: 1rem;
+    object-fit: contain;
   }
 
   .capability-card h2 {

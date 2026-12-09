@@ -10,7 +10,7 @@
   import AuthLayout from '../(auth)/+layout.svelte';
   import HomePage from '../+page.svelte';
   import AppShell from '#lib/shared-components/organisms/AppShell.svelte';
-  import agentPExpressions from '../../../../brand/agent-p/agent-p-expressions.svg';
+  import { agentPArt } from '#lib/agentPArt.js';
   import {
     createInitialPasskeyContext,
     passkeyMachine
@@ -140,14 +140,15 @@
     {/each}
   </div>
 
-  <h2>Agent P expressions</h2>
-  <img
-    class="expression-sheet"
-    src={agentPExpressions}
-    width="768"
-    height="800"
-    alt="Agent P looking attentive, happy, thoughtful, and concerned"
-  />
+  <h2>Agent P 3D pose library</h2>
+  <div class="pose-grid">
+    {#each Object.entries(agentPArt) as [name, art] (name)}
+      <figure>
+        <img src={art.src} width="256" height="256" alt={art.alt} />
+        <figcaption>{name}</figcaption>
+      </figure>
+    {/each}
+  </div>
 </section>
 
 <h2>Passkey: idle</h2>
@@ -329,11 +330,28 @@
     --focus-color: var(--accent-color);
   }
 
-  .expression-sheet {
-    display: block;
-    width: min(100%, 28rem);
-    height: auto;
+  .pose-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+    gap: 1rem;
+  }
+
+  .pose-grid figure {
+    margin: 0;
+    padding: 0.75rem;
+    border: 1px solid var(--border-color);
     border-radius: 1rem;
     background: #fffaf3;
+    text-align: center;
+  }
+
+  .pose-grid img {
+    width: 100%;
+    height: auto;
+  }
+
+  .pose-grid figcaption {
+    color: var(--muted-text-color);
+    font-size: 0.75rem;
   }
 </style>

@@ -97,8 +97,10 @@ same word-code form as web/iOS.
 Use native Material 3 controls and platform behavior; do not build custom
 lookalikes for uniformity. Brand tokens come from
 `apps/agent-please/brand/tokens/agent-please.tokens.json`, and Agent P artwork is
-exported from `apps/agent-please/brand/agent-p/agent-p-concept.svg` into
-`app/src/main/res/drawable-nodpi/`.
+exported into `app/src/main/res/drawable-nodpi/`. The current `agent_p` image is
+the 3D welcome pose exported from
+`apps/agent-please/brand/explorations/nano-banana-3-poses-01/`; keep flat SVG for
+icons rather than screen illustrations.
 
 Every screen and component file includes `@Preview` coverage using explicit
 machine states and offline fixtures. Camera/permission lifecycle belongs to

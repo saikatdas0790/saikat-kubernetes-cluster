@@ -14,4 +14,8 @@ Read `brand/AGENTS.md` before changing product UI or creating brand assets. Clus
 
 The web app at `https://agentp.lease` is both the product and the canonical public and investor pitch. Every user-facing feature or platform change must update the relevant landing pages, capability documentation, and search/social metadata in the same change. This applies when the feature ships in a native client as well as in the web app.
 
+**Every feature gets a face (Hard Rule).** Every new feature ships with feature-specific Agent P imagery in the same change: at least one transparent 3D pose that expresses the user-facing outcome, plus a short motion/animation study when motion helps explain the state or story. Backend-only features get outcome art too; illustrate what the person gains, not the implementation internals. Treat this as part of the definition of done alongside the landing-page, capability, and metadata updates, not as a follow-up.
+
+Use Nano Banana 3 for stills and Omni 1.2 Flash for motion studies. Record prompts and provenance in `brand/explorations/`, export optimized assets to the consuming apps, and wire them into the relevant product and marketing surfaces. Do not reuse generic Agent P art when a feature-specific scene would give the addition more personality and depth.
+
 Keep claims precise: distinguish available behavior from product principles and roadmap work, and never present an unshipped capability as live. A feature is not fully documented until a visitor and a search engine can discover what changed without signing in.

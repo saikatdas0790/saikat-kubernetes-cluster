@@ -2,12 +2,12 @@
   "$description": "Prompt library for Agent P image/video exploration on Google Cloud. Keep the identity block stable across a batch and record provenance for every approved output.",
   "version": 1,
   "providers": {
-    "image": "Google Cloud Vertex AI — latest approved Imagen model",
-    "video": "Google Cloud Vertex AI — latest approved Veo model"
+    "image": "Google Cloud Gemini Enterprise Agent Platform — gemini-nano-banana-3 (Nano Banana 3)",
+    "video": "Google Cloud Gemini Enterprise Agent Platform — gemini-omni-1.2-flash (Gemini Omni 1.2 Flash)"
   },
   "identity": {
     "name": "Agent P",
-    "summary": "A chibi panda secret-agent companion in a tuxedo: spy-mask markings, oversized glossy eyes, and a warm, cuddly presence.",
+    "summary": "A chibi panda who is an AI agent, a secret agent, and your personal agent all at once. AP on the business card, PA when you turn it around: a personal assistant with spy-mask markings, a tuxedo, and a warm, cuddly presence.",
     "visual": "A round chibi panda with an oversized cream head, round black ears, rounded black eye patches that read as a spy mask, and huge glossy eyes with teal irises and bright highlights. Short black tuxedo jacket with satin lapels, white shirt front and cuffs, tiny black bow tie, coral pocket square, and one small gold P pin. Short arms, visible soft belly, small rounded paws, cute but not babyish. For vector artwork, use clean closed shapes and flat cel shading without gradients or fur texture.",
     "personality": "Capable, discreet, playful, kind, and on the user's side.",
     "palette": ["#10151A", "#17211F", "#FFFCF6", "#2A6F6B", "#F27D6D", "#D9A62E"],
@@ -31,7 +31,29 @@
       "realistic wildlife anatomy",
       "human hair or additional clothing that obscures the panda silhouette",
       "extra fingers or claws",
+      "rental or subscription jokes about the domain",
+      "direct spy-film catchphrases or trade dress",
       "text other than the P pin"
+    ]
+  },
+  "story": {
+    "nameLayers": [
+      "Agent Please is the product and the courtesy.",
+      "Agent P is an AI agent, a secret agent, and the user's agent.",
+      "P is for panda, please, and personal.",
+      "AP is Agent Please; reversed, PA is personal assistant, with Panda Assistant as an occasional secondary wink."
+    ],
+    "backstory": "Agent P is a panda who dresses like the mission matters. The black-and-white coat was already a tuxedo; the bow tie made it official. AP on the business card, PA when you turn it around: a personal assistant with a spy's timing and an agent's work ethic. P's missions are refreshingly ordinary — find the answer, fix the thing, compare the options, and keep the human in charge. The only thing P is licensed to do is help.",
+    "toneRules": [
+      "Play the joke straight; P is sincere about being a tiny courteous secret agent who is also software.",
+      "Prefer visual puns to text puns.",
+      "Use one good pun per surface or scene, not one per sentence.",
+      "Never use please as guilt, lease as rent, or PA as a second product name."
+    ],
+    "taglines": [
+      "P is for panda. P is for please. P is for personal.",
+      "AP by name. PA by nature.",
+      "Licensed to help."
     ]
   },
   "referenceAssets": [
@@ -60,6 +82,38 @@
       "prompt": "Create a simple Agent P app icon: a front-facing chibi panda head with round black ears, spy-mask eye patches, oversized glossy anime eyes, and a tiny bow tie, centered on a warm cream squircle with a small coral accent and gold glint. No text, no border, readable at 32 pixels, premium but friendly.",
       "aspectRatio": "1:1",
       "outputs": 4
+    },
+    "candidPoseLibrary": {
+      "identityPrompt": "Use the panda character in the reference images and preserve the design exactly: round black panda ears, black eye patches shaped like a subtle spy mask, oversized glossy anime eyes with teal irises and bright highlights, natural black-and-white coat, short black tuxedo jacket with satin lapels, white shirt front and cuffs, tiny black bow tie, coral pocket square, one small gold P pin, visible cream belly, short arms, and small rounded paws. Premium 3D animated-feature style, 2.5-head-tall chibi proportions, soft tactile fur, soft warm studio lighting, clean silhouette, transparent background. No text, no logos, no weapons, no existing character likeness, no extra fingers, no claws, no white outline, no outer glow, no drop shadow.",
+      "aspectRatio": "1:1",
+      "imageSize": "2K",
+      "background": "TRANSPARENT",
+      "poses": {
+        "agent-p-3d-approval": "Full-body pose holding a blank rounded cream approval card forward with both paws, calm trustworthy expression, clear pause, looking at the viewer. The card is completely blank.",
+        "agent-p-3d-building": "Full-body pose kneeling beside a small neat stack of rounded building blocks in cream, teal, and coral, placing one block on top with both paws, focused proud expression. Keep the blocks simple with no letters.",
+        "agent-p-3d-devices": "Full-body pose standing beside a small blank-screen smartphone and a small blank-screen laptop, one paw resting on the phone, friendly capable expression. The screens are plain soft teal with no interface or text.",
+        "agent-p-3d-fixing-server": "Full-body pose kneeling beside a small friendly cream-and-teal server rack, using a tiny wrench on one round bolt, focused warm expression, a small coral cable looping neatly nearby. The server has plain rounded panels with no text or logos.",
+        "agent-p-3d-listening": "Full-body pose leaning in attentively with one rounded paw cupped near an ear, curious warm expression, a tiny soft teal sound-wave glow beside the head. Keep the effect subtle.",
+        "agent-p-3d-media-orb": "Full-body pose holding a small glowing teal orb gently in both rounded paws, delighted curious expression, looking down at the orb. The orb is plain light with no symbols.",
+        "agent-p-3d-playing-bots": "Full-body pose sitting and playing with two small friendly rounded robots in cream, teal, and coral, one robot offering a small ball, joyful gentle expression. The robots are simple original shapes with no text or logos.",
+        "agent-p-3d-research": "Full-body pose holding a small magnifier over a tiny open notebook, thoughtful curious expression, one paw supporting the notebook. The notebook pages are blank.",
+        "agent-p-3d-security": "Full-body pose holding a small blank rounded shield in one paw and a small gold key in the other, calm trustworthy expression, standing upright. Keep the shield free of symbols and text.",
+        "agent-p-3d-sleeping": "Full-body peaceful sleeping pose curled into a compact rounded shape with eyes closed, paws tucked, breathing softly, tuxedo and bow tie still neat. No text or symbols.",
+        "agent-p-3d-success": "Full-body pose making a small delighted bounce with paws together and a restrained happy bow, proud warm expression, a tiny coral sparkle nearby. No confetti.",
+        "agent-p-3d-welcome": "Full-body standing pose, waving one rounded paw in a warm friendly greeting, relaxed confident stance, gentle smile, looking at the viewer. Keep the full body and both feet visible with generous clear space around the silhouette."
+      }
+    },
+    "playfulScenes": {
+      "identityPrompt": "Use candidPoseLibrary.identityPrompt unchanged.",
+      "aspectRatio": "1:1",
+      "imageSize": "2K",
+      "background": "TRANSPARENT",
+      "scenes": {
+        "pawsForApproval": "Full-body pose with both rounded paws raised in a playful 'paws for approval' gesture, then holding still with a calm trustworthy expression. A blank rounded approval card rests nearby. No text or symbols.",
+        "spyAtTheDesk": "Full-body pose in an exaggeratedly serious secret-agent stance while doing an ordinary task at a tiny laptop, one paw on the keyboard, the other holding a small notebook. The contrast is the joke. Screens and pages stay blank.",
+        "bowTieAdjustment": "Full-body pose adjusting the tiny bow tie with one paw while looking quietly proud, as if the panda markings were not already a tuxedo. Keep the gesture small and sincere.",
+        "upsideDownMap": "Full-body pose holding a small blank map upside down, then noticing and turning it with a sheepish warm smile. No roads, labels, or text on the map."
+      }
     }
   },
   "videoPrompts": {
@@ -81,6 +135,16 @@
     "success": {
       "prompt": "Agent P completes a task, gives a small delighted bounce and a restrained bow, then settles into a relaxed idle pose. Warm, sincere, not hyperactive. Warm cream background, locked camera, no confetti, no text.",
       "durationSeconds": 2,
+      "aspectRatio": "1:1"
+    },
+    "pawsForApproval": {
+      "prompt": "Agent P raises both rounded paws in a playful 'paws for approval' gesture, holds the pause with a calm trustworthy expression, then presents a blank rounded approval card. Warm cream background, locked camera, no text on the card, no captions.",
+      "durationSeconds": 3,
+      "aspectRatio": "1:1"
+    },
+    "playfulEntrance": {
+      "prompt": "Agent P enters with an overly serious secret-agent posture, stops, and softens into a warm friendly smile while adjusting the tiny bow tie. The humor comes from the contrast, not from winking or mugging. Warm cream background, locked camera, no text.",
+      "durationSeconds": 3,
       "aspectRatio": "1:1"
     }
   },

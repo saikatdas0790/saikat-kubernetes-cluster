@@ -1,0 +1,166 @@
+{
+  "batch": "omni-1.2-flash-motion-01",
+  "generatedAt": "2026-12-09T15:31:41+04:00",
+  "provider": "Google Cloud Gemini Enterprise Agent Platform (Vertex AI)",
+  "account": "saikat@atmz.ai",
+  "serviceAccount": "agent-please-live@saikat-1-510608.iam.gserviceaccount.com",
+  "project": "saikat-1-510608",
+  "location": "global",
+  "model": "Gemini Omni 1.2 Flash",
+  "modelResource": "gemini-omni-1.2-flash",
+  "api": "interactions",
+  "sourcePromptKey": "videoPrompts",
+  "referenceAssetPaths": [
+    "apps/agent-please/brand/explorations/agent-p-nano-banana-3d-01.jpg",
+    "apps/agent-please/brand/explorations/agent-p-nano-banana-3d-02.jpg"
+  ],
+  "output": {
+    "aspectRatio": "16:9",
+    "resolution": "720p",
+    "duration": "3s",
+    "format": "video/mp4",
+    "delivery": "inline",
+    "task": "reference_to_video"
+  },
+  "assets": [
+    {
+      "path": "agent-p-motion-approval.mp4",
+      "width": 1280,
+      "height": 720,
+      "frameRate": 24,
+      "durationSeconds": 3.029333,
+      "sha256": "21588d417bab9727640665bd2803c9d2a133688606dfdd5e2358b0667b1f6753",
+      "prompt": "Agent P notices something important, stops, and presents a blank rounded cream approval card toward the viewer with both rounded paws, then holds still with a calm trustworthy expression. Warm cream background, gentle cinematic lighting, no text on the card, locked camera.",
+      "interactionId": null,
+      "usage": {
+        "total_tokens": 20488,
+        "total_input_tokens": 2328,
+        "input_tokens_by_modality": [
+          {
+            "modality": "image",
+            "tokens": 2200
+          },
+          {
+            "modality": "text",
+            "tokens": 128
+          }
+        ],
+        "total_output_tokens": 17376,
+        "output_tokens_by_modality": [
+          {
+            "modality": "video",
+            "tokens": 17376
+          }
+        ],
+        "total_tool_use_tokens": 0,
+        "total_thought_tokens": 784,
+        "initial_input_tokens": 2328
+      }
+    },
+    {
+      "path": "agent-p-motion-idle.mp4",
+      "width": 1280,
+      "height": 720,
+      "frameRate": 24,
+      "durationSeconds": 3.029333,
+      "sha256": "55d0f7974efefdf6801bbcb2b9557f05fd198dab3e1aa99dad5e07b08dd17c8f",
+      "prompt": "A seamless 3-second loop of Agent P standing calmly, breathing softly and blinking once. The bow tie and P pin stay fixed. Warm cream studio background, locked camera, no cuts, no text.",
+      "interactionId": null,
+      "usage": {
+        "total_tokens": 20301,
+        "total_input_tokens": 2320,
+        "input_tokens_by_modality": [
+          {
+            "modality": "image",
+            "tokens": 2200
+          },
+          {
+            "modality": "text",
+            "tokens": 120
+          }
+        ],
+        "total_output_tokens": 17376,
+        "output_tokens_by_modality": [
+          {
+            "modality": "video",
+            "tokens": 17376
+          }
+        ],
+        "total_tool_use_tokens": 0,
+        "total_thought_tokens": 605,
+        "initial_input_tokens": 2320
+      }
+    },
+    {
+      "path": "agent-p-motion-success.mp4",
+      "width": 1280,
+      "height": 720,
+      "frameRate": 24,
+      "durationSeconds": 3.029333,
+      "sha256": "93e6199b7e1070445140332e783bdb6e09fb7d6bed50a1a00f3c71ac9da042b2",
+      "prompt": "Agent P completes a task, gives a small delighted bounce and a restrained bow, then settles into a relaxed idle pose. Warm, sincere, not hyperactive. Warm cream background, locked camera, no confetti, no text.",
+      "interactionId": null,
+      "usage": {
+        "total_tokens": 20391,
+        "total_input_tokens": 2323,
+        "input_tokens_by_modality": [
+          {
+            "modality": "image",
+            "tokens": 2200
+          },
+          {
+            "modality": "text",
+            "tokens": 123
+          }
+        ],
+        "total_output_tokens": 17376,
+        "output_tokens_by_modality": [
+          {
+            "modality": "video",
+            "tokens": 17376
+          }
+        ],
+        "total_tool_use_tokens": 0,
+        "total_thought_tokens": 692,
+        "initial_input_tokens": 2323
+      }
+    },
+    {
+      "path": "agent-p-motion-working.mp4",
+      "width": 1280,
+      "height": 720,
+      "frameRate": 24,
+      "durationSeconds": 3.029333,
+      "sha256": "649a9ae8d5b060b4cea0e429442bd86ab4538321a18dadfab57380206eb6d935",
+      "prompt": "A seamless 3-second loop of Agent P focused on a tiny blank notebook, making one small purposeful writing motion with a rounded paw and looking up attentively with oversized glossy eyes. Warm cream background, locked camera, no text.",
+      "interactionId": null,
+      "usage": {
+        "total_tokens": 20164,
+        "total_input_tokens": 2324,
+        "input_tokens_by_modality": [
+          {
+            "modality": "text",
+            "tokens": 124
+          },
+          {
+            "modality": "image",
+            "tokens": 2200
+          }
+        ],
+        "total_output_tokens": 17376,
+        "output_tokens_by_modality": [
+          {
+            "modality": "video",
+            "tokens": 17376
+          }
+        ],
+        "total_tool_use_tokens": 0,
+        "total_thought_tokens": 464,
+        "initial_input_tokens": 2324
+      }
+    }
+  ],
+  "approvalStatus": "candidate",
+  "reviewedBy": null,
+  "notes": "Motion studies for the brand state vocabulary. Raw clips include native audio and are exploration sources, not production UI chrome. Convert approved motion to a bounded production format and provide static reduced-motion alternatives before shipping."
+}

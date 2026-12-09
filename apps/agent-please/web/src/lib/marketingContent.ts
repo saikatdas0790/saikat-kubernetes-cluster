@@ -1,3 +1,5 @@
+import type { AgentPArtKey } from './agentPArt.js';
+
 export type CapabilityStatus = 'available' | 'principle';
 
 export type Capability = {
@@ -7,6 +9,7 @@ export type Capability = {
   summary: string;
   metaDescription: string;
   status: CapabilityStatus;
+  art: AgentPArtKey;
   updatedAt: string;
   highlights: {
     title: string;
@@ -27,6 +30,15 @@ export const marketingSite = {
   updatedAt: '2026-12-09'
 } as const;
 
+export const agentPStory = {
+  eyebrow: 'The name is part of the fun',
+  title: 'P is for panda. P is for please. P is for personal.',
+  paragraphs: [
+    'Agent P is an agent in every sense: an AI agent that gets things done, a secret agent with impeccable timing, and your agent—on your side.',
+    'AP on the business card. Turn it around and it reads PA: personal assistant. The tuxedo is mostly panda. The bow tie is a choice.'
+  ]
+} as const;
+
 export const capabilities: Capability[] = [
   {
     slug: 'private-by-design',
@@ -37,6 +49,7 @@ export const capabilities: Capability[] = [
     metaDescription:
       'Agent Please uses passkeys instead of passwords and has no advertising profile. See how privacy shapes the product from the first sign-in.',
     status: 'available',
+    art: 'security',
     updatedAt: '2026-12-09',
     highlights: [
       {
@@ -75,6 +88,7 @@ export const capabilities: Capability[] = [
     metaDescription:
       'Agent Please is a personal agent designed around your interests, with no engagement feed, no attention quotas, and the person firmly in control.',
     status: 'principle',
+    art: 'building',
     updatedAt: '2026-12-09',
     highlights: [
       {
@@ -113,6 +127,7 @@ export const capabilities: Capability[] = [
     metaDescription:
       'Talk with Agent P using full-duplex voice, live transcripts, mute and end controls, visible provider state, and automatic provider fallback.',
     status: 'available',
+    art: 'listening',
     updatedAt: '2026-12-09',
     highlights: [
       {
@@ -151,6 +166,7 @@ export const capabilities: Capability[] = [
     metaDescription:
       'Create an Agent Please account with a passkey and add new devices using a short-lived QR code or word code. No passwords or recovery loops.',
     status: 'available',
+    art: 'approval',
     updatedAt: '2026-12-09',
     highlights: [
       {
@@ -189,6 +205,7 @@ export const capabilities: Capability[] = [
     metaDescription:
       'Agent Please spans an installable web app and native iOS and Android apps, with shared passkeys, device linking, and live conversation contracts.',
     status: 'available',
+    art: 'devices',
     updatedAt: '2026-12-09',
     highlights: [
       {
@@ -227,6 +244,7 @@ export const capabilities: Capability[] = [
     metaDescription:
       'Agent Please uses explicit state machines, visible provider and conversation states, bounded fallback, and regression tests to make agent behavior inspectable.',
     status: 'available',
+    art: 'fixingServer',
     updatedAt: '2026-12-09',
     highlights: [
       {

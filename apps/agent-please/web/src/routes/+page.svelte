@@ -1,12 +1,16 @@
 <script lang="ts">
   import { useMachine } from "@xstate/svelte";
   import { untrack } from "svelte";
-  import agentPConcept from "#lib/assets/agent-p-concept.svg";
   import brandMark from "#lib/assets/agent-please-mark.svg";
+  import { agentPArt } from "#lib/agentPArt.js";
   import AppShell from "#lib/shared-components/organisms/AppShell.svelte";
   import MarketingShell from "#lib/shared-components/organisms/MarketingShell.svelte";
   import SeoHead from "#lib/shared-components/organisms/SeoHead.svelte";
-  import { capabilities, marketingSite } from "#lib/marketingContent.js";
+  import {
+    agentPStory,
+    capabilities,
+    marketingSite,
+  } from "#lib/marketingContent.js";
   import { homeSessionMachine } from "./_components/HomeSessionMachine.js";
   import type { PageProps } from "./$types";
 
@@ -84,10 +88,10 @@
       </div>
       <img
         class="agent-p-hero"
-        src={agentPConcept}
+        src={agentPArt.welcome.src}
         width="176"
         height="176"
-        alt="Agent P the panda"
+        alt={agentPArt.welcome.alt}
       />
     </section>
 
@@ -147,10 +151,10 @@
       </div>
       <img
         class="agent-p-hero"
-        src={agentPConcept}
+        src={agentPArt.welcome.src}
         width="176"
         height="176"
-        alt="Agent P the panda"
+        alt={agentPArt.welcome.alt}
       />
     </section>
   </main>
@@ -183,11 +187,32 @@
         </div>
         <div class="hero-art">
           <img
-            src={agentPConcept}
-            width="320"
-            height="320"
-            alt="Agent P the panda"
+            class="hero-main-art"
+            src={agentPArt.welcome.src}
+            width="420"
+            height="420"
+            alt={agentPArt.welcome.alt}
           />
+          <div class="hero-satellites" aria-label="Agent P at work and at play">
+            <img
+              src={agentPArt.fixingServer.src}
+              width="112"
+              height="112"
+              alt={agentPArt.fixingServer.alt}
+            />
+            <img
+              src={agentPArt.playingBots.src}
+              width="112"
+              height="112"
+              alt={agentPArt.playingBots.alt}
+            />
+            <img
+              src={agentPArt.pawsForApproval.src}
+              width="112"
+              height="112"
+              alt={agentPArt.pawsForApproval.alt}
+            />
+          </div>
           <p class="agent-note">Agent P is ready when you are.</p>
         </div>
       </section>
@@ -203,6 +228,14 @@
         <div>
           <p class="eyebrow">Why Agent Please</p>
           <h2 id="principles-heading">The agent works for you.</h2>
+          <img
+            class="principle-art"
+            src={agentPArt.playingBots.src}
+            width="320"
+            height="320"
+            alt={agentPArt.playingBots.alt}
+            loading="lazy"
+          />
         </div>
         <div class="principle-copy">
           <p>
@@ -214,6 +247,24 @@
             That means visible actions, clear permissions, and a personal agent
             whose loyalty is not divided by an advertising model.
           </p>
+        </div>
+      </section>
+
+      <section class="name-story" aria-labelledby="name-story-heading">
+        <img
+          class="name-story-art"
+          src={agentPArt.bowTieAdjustment.src}
+          width="288"
+          height="288"
+          alt={agentPArt.bowTieAdjustment.alt}
+          loading="lazy"
+        />
+        <div class="name-story-copy">
+          <p class="eyebrow">{agentPStory.eyebrow}</p>
+          <h2 id="name-story-heading">{agentPStory.title}</h2>
+          {#each agentPStory.paragraphs as paragraph (paragraph)}
+            <p>{paragraph}</p>
+          {/each}
         </div>
       </section>
 
@@ -236,6 +287,14 @@
         <div class="capability-grid">
           {#each capabilities as capability (capability.slug)}
             <article class="capability-card">
+              <img
+                class="capability-art"
+                src={agentPArt[capability.art].src}
+                width="160"
+                height="160"
+                alt={agentPArt[capability.art].alt}
+                loading="lazy"
+              />
               <p class="card-status">
                 {capability.status === "available"
                   ? "Available today"
@@ -261,12 +320,28 @@
             dependable agent behavior in one focused platform.
           </p>
         </div>
+        <img
+          class="investor-art"
+          src={agentPArt.research.src}
+          width="192"
+          height="192"
+          alt={agentPArt.research.alt}
+          loading="lazy"
+        />
         <a class="secondary-link" href="/investors">
           Read the investment overview
         </a>
       </section>
 
       <section class="closing-cta" aria-labelledby="closing-heading">
+        <img
+          class="closing-art"
+          src={agentPArt.success.src}
+          width="192"
+          height="192"
+          alt={agentPArt.success.alt}
+          loading="lazy"
+        />
         <p class="eyebrow">A little please goes a long way</p>
         <h2 id="closing-heading">Meet the agent on your side.</h2>
         <p>
@@ -512,6 +587,7 @@
   .marketing-home .hero,
   .marketing-home .proof-list,
   .marketing-home .principles,
+  .marketing-home .name-story,
   .marketing-home .capabilities-section,
   .marketing-home .investor-banner,
   .marketing-home .closing-cta {
@@ -588,10 +664,28 @@
     box-shadow: 0 1.5rem 4rem var(--shadow-color);
   }
 
-  .marketing-home .hero-art img {
+  .marketing-home .hero-art .hero-main-art {
     display: block;
-    width: min(100%, 20rem);
+    width: min(100%, 24rem);
     height: auto;
+  }
+
+  .marketing-home .hero-satellites {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.75rem;
+    margin-top: -1rem;
+  }
+
+  .marketing-home .hero-satellites img {
+    width: 6.5rem;
+    height: 6.5rem;
+    padding: 0.5rem;
+    border: 1px solid var(--border-color);
+    border-radius: 1.5rem;
+    background: var(--card-background);
+    box-shadow: 0 0.75rem 2rem var(--shadow-color);
   }
 
   .marketing-home .agent-note {
@@ -633,6 +727,40 @@
   }
 
   .marketing-home .principle-copy p:last-child {
+    margin-bottom: 0;
+  }
+
+  .marketing-home .principle-art {
+    display: block;
+    width: min(100%, 18rem);
+    height: auto;
+    margin-top: 1.5rem;
+  }
+
+  .marketing-home .name-story {
+    display: grid;
+    gap: 1.5rem;
+    align-items: center;
+    margin-bottom: clamp(3rem, 8vw, 6rem);
+    padding: clamp(1.5rem, 5vw, 3rem);
+    border: 1px solid var(--border-color);
+    border-radius: 1.5rem;
+    background: var(--card-background);
+  }
+
+  .marketing-home .name-story-art {
+    width: min(100%, 18rem);
+    height: auto;
+    justify-self: center;
+  }
+
+  .marketing-home .name-story-copy p:not(.eyebrow) {
+    color: var(--muted-text-color);
+    font-size: 1.0625rem;
+    line-height: 1.75;
+  }
+
+  .marketing-home .name-story-copy p:last-child {
     margin-bottom: 0;
   }
 
@@ -682,6 +810,13 @@
     font-weight: 800;
     letter-spacing: 0.08em;
     text-transform: uppercase;
+  }
+
+  .marketing-home .capability-art {
+    width: 7.5rem;
+    height: 7.5rem;
+    margin-bottom: 1rem;
+    object-fit: contain;
   }
 
   .marketing-home .capability-card h3 {
@@ -734,6 +869,12 @@
     justify-self: start;
   }
 
+  .marketing-home .investor-art {
+    width: min(100%, 12rem);
+    height: auto;
+    justify-self: center;
+  }
+
   .marketing-home .closing-cta {
     margin-bottom: clamp(3rem, 8vw, 6rem);
     padding: clamp(2rem, 6vw, 4rem);
@@ -753,6 +894,12 @@
     line-height: 1.7;
   }
 
+  .marketing-home .closing-art {
+    width: min(100%, 12rem);
+    height: auto;
+    margin: 0 auto 1rem;
+  }
+
   .marketing-home .closing-cta .primary-link {
     background: var(--accent-text-color);
     color: var(--accent-color);
@@ -765,6 +912,10 @@
 
     .marketing-home .principles {
       grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    }
+
+    .marketing-home .name-story {
+      grid-template-columns: minmax(12rem, 0.45fr) minmax(0, 1fr);
     }
 
     .marketing-home .investor-banner {

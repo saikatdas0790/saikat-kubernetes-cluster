@@ -1,0 +1,99 @@
+{
+  "batch": "nano-banana-3-playful-01",
+  "generatedAt": "2026-12-09T15:47:29+04:00",
+  "provider": "Google Cloud Gemini Enterprise Agent Platform (Vertex AI)",
+  "account": "saikat@atmz.ai",
+  "serviceAccount": "agent-please-live@saikat-1-510608.iam.gserviceaccount.com",
+  "project": "saikat-1-510608",
+  "location": "global",
+  "model": "Nano Banana 3",
+  "modelResource": "gemini-nano-banana-3",
+  "api": "generateContent",
+  "sourcePromptKey": "imagePrompts.playfulScenes",
+  "identityPrompt": "Use the panda character in the reference images and preserve the design exactly: round black panda ears, black eye patches shaped like a subtle spy mask, oversized glossy anime eyes with teal irises and bright highlights, natural black-and-white coat, short black tuxedo jacket with satin lapels, white shirt front and cuffs, tiny black bow tie, coral pocket square, one small gold P pin, visible cream belly, short arms, and small rounded paws. Premium 3D animated-feature style, 2.5-head-tall chibi proportions, soft tactile fur, soft warm studio lighting, clean silhouette, transparent background. No text, no logos, no weapons, no existing character likeness, no extra fingers, no claws, no white outline, no outer glow, no drop shadow.",
+  "referenceAssetPaths": [
+    "apps/agent-please/brand/explorations/agent-p-nano-banana-3d-01.jpg",
+    "apps/agent-please/brand/explorations/agent-p-nano-banana-3d-02.jpg"
+  ],
+  "output": {
+    "aspectRatio": "1:1",
+    "imageSize": "2K",
+    "background": "TRANSPARENT",
+    "format": "image/png"
+  },
+  "assets": [
+    {
+      "path": "agent-p-3d-bowTieAdjustment.png",
+      "width": 2048,
+      "height": 2048,
+      "hasAlpha": true,
+      "sha256": "2c01c2ede3804081967348f8c849c8a5283de2a26fa51b7e5034745c287b5eb5",
+      "scenePrompt": "Full-body pose adjusting the tiny bow tie with one paw while looking quietly proud, as if the panda markings were not already a tuxedo. Keep the gesture small and sincere.",
+      "automatedReview": {
+        "identity_match": 7,
+        "anatomy_ok": true,
+        "face_ok": true,
+        "scene_ok": true,
+        "issues": [
+          "Cream belly is mostly concealed by closed tuxedo jacket"
+        ],
+        "usable": true
+      }
+    },
+    {
+      "path": "agent-p-3d-pawsForApproval.png",
+      "width": 2048,
+      "height": 2048,
+      "hasAlpha": true,
+      "sha256": "1e22e9c6f935226eba366da25fd421d7febba399982576e1b339be87772632a7",
+      "scenePrompt": "Full-body pose with both rounded paws raised in a playful 'paws for approval' gesture, then holding still with a calm trustworthy expression. A blank rounded approval card rests nearby. No text or symbols.",
+      "automatedReview": {
+        "identity_match": 7,
+        "anatomy_ok": true,
+        "face_ok": true,
+        "scene_ok": true,
+        "issues": [],
+        "usable": true
+      }
+    },
+    {
+      "path": "agent-p-3d-spyAtTheDesk.png",
+      "width": 2048,
+      "height": 2048,
+      "hasAlpha": true,
+      "sha256": "77c9959fc7b60d6f3bcccda8a691c80bf12e431319359056004085e44a0cec60",
+      "scenePrompt": "Full-body pose in an exaggeratedly serious secret-agent stance while doing an ordinary task at a tiny laptop, one paw on the keyboard, the other holding a small notebook. The contrast is the joke. Screens and pages stay blank.",
+      "automatedReview": {
+        "identity_match": 7,
+        "anatomy_ok": true,
+        "face_ok": true,
+        "scene_ok": true,
+        "issues": [
+          "Laptop floats without a supporting surface"
+        ],
+        "usable": true
+      }
+    },
+    {
+      "path": "agent-p-3d-upsideDownMap.png",
+      "width": 2048,
+      "height": 2048,
+      "hasAlpha": true,
+      "sha256": "7748a10e3a583f1188bbf8b6a9bd3acdf78c79a4c9ef87903d3ad9d387e65c68",
+      "scenePrompt": "Full-body pose holding a small blank map upside down, then noticing and turning it with a sheepish warm smile. No roads, labels, or text on the map.",
+      "automatedReview": {
+        "identity_match": 7,
+        "anatomy_ok": true,
+        "face_ok": true,
+        "scene_ok": true,
+        "issues": [
+          "Dynamic action of turning map is hard to distinguish in a single frame"
+        ],
+        "usable": true
+      }
+    }
+  ],
+  "approvalStatus": "candidate",
+  "reviewedBy": null,
+  "notes": "Playful visual-pun studies for the AP/PA story. All four passed automated anatomy, face, and scene checks. Paws For Approval and Bow Tie Adjustment are exported to the web app; Spy At The Desk and Upside Down Map remain exploration candidates pending human review."
+}

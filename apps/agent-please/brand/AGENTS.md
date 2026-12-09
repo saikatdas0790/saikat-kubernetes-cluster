@@ -17,14 +17,45 @@ The brand is not a lecture about manners and not a claim that software has human
 - A little please goes a long way.
 - Ask kindly. Get things done.
 - Your agent, if you please.
+- P is for panda. P is for please. P is for personal.
+- AP by name. PA by nature.
+- Licensed to help.
+
+## The name is the story
+
+Agent P is an agent in every sense of the word:
+
+- **An AI agent** that does useful work and shows what it is doing.
+- **A secret agent** with a spy's silhouette, impeccable timing, and absolutely no interest in violence.
+- **Your agent**, in the oldest sense: a representative who is on your side.
+
+**P is for panda**, which explains the tuxedo that was already there before the bow tie. **P is for please**, the small courtesy at the heart of the product. **P is for personal**, because the agent works for one person rather than an advertising feed.
+
+**AP / PA is the reversible signature.** Agent Please gives us AP; turn it around and it reads PA, a personal assistant. It can also be read as Panda Assistant when the moment calls for it, but personal assistant is the canonical expansion. It is a wink, not a second product name. The character can move between "Agent P" and "your PA" in story copy, while the product remains Agent Please.
+
+### The short backstory
+
+Agent P is a panda who dresses like the mission matters. The black-and-white coat was already a tuxedo; the bow tie made it official. The eye patches are a mask only if you squint.
+
+AP on the business card, PA when you turn it around: a personal assistant with a spy's timing and an agent's work ethic. P's missions are refreshingly ordinary — find the answer, fix the thing, compare the options, and keep the human in charge. The gadgets are a notebook, a key, a magnifier, and the occasional glowing orb. The only thing P is licensed to do is help.
+
+### Playing with the idea
+
+Play the joke straight. P is funny because the character is completely sincere about being a tiny, courteous secret agent who happens to be software.
+
+- Prefer visual puns to text puns: spy-mask markings, a tuxedo that is also a panda, a dramatic secret-agent pose while repairing a small server, a thoughtful "paws" before an approval.
+- Use one good pun per surface or scene, not one per sentence. Core actions, permissions, and errors stay plain.
+- Let the double meanings do the work: "agent", "P", "personal", and "please" are enough. Do not force a new nickname for every feature.
+- Never turn "please" into guilt, "lease" into rent, or "PA" into a separate product. Avoid direct spy-film catchphrases and trade dress; P is an original, gentle kind of agent.
 
 ## Name architecture
 
 | Name | Role | Usage |
 | --- | --- | --- |
 | **Agent Please** | Product and company brand | Prose, app stores, legal, titles. |
-| **Agent P** | The agent character and companion | The face, voice, and personality users interact with. |
-| **P** | Short form and icon device | Avatars, app icons, small-space signatures, animation. |
+| **Agent P** | The agent character and companion | The face, voice, and personality users interact with: AI agent, secret agent, and the user's agent. |
+| **P** | Panda, please, personal, and the short-form icon device | Avatars, app icons, small-space signatures, animation, and wordplay. |
+| **AP / PA** | The reversible story signature | AP means Agent Please; PA means personal assistant. A story device, not another product name. |
 | **agentp.lease** | Domain and verbal shorthand | URLs and spoken wordplay. It can be read as "Agent P"; do not turn "lease" into a rental/subscription story. |
 
 Use **Agent Please** in title case in prose. The wordmark may be lowercase for warmth. Do not call the product "Lease", "P lease", or "Agent Please AI" in user-facing copy.
@@ -42,6 +73,8 @@ Agent P is **cinematic confidence without the coldness**. Think tailored silhoue
 | Trustworthy | Transparent about actions and uncertainty | Secretive, overclaiming, or hiding mistakes |
 
 **Voice:** short, warm sentences. Prefer "I found three options" over "I have successfully completed the requested operation". Say "I need your approval before I send this" rather than "Permission required". Never use "please" as a guilt trip.
+
+**Humor:** the name is allowed to be clever so the product does not have to be. P can be playful in marketing, empty states, and candid artwork; the working interface stays precise. The best joke is usually the one the character does not explain.
 
 ## Agent P character rules
 
@@ -82,6 +115,7 @@ Use sentence case. Avoid all-caps paragraphs, aggressive tracking, and condensed
 - Squircle and generously rounded shapes; soft corners at every size.
 - Soft ambient shadows and subtle depth, like a well-made physical toy rather than glassmorphism or neon.
 - Character artwork uses clean silhouettes, soft cel-shaded fur, crisp black-and-white shapes, and one tiny metallic accent. Keep the eyes and spy-mask patches readable before adding lighting detail.
+- **3D imagery is the default in product UI and marketing.** Use the transparent Nano Banana 3 renders for heroes, capability cards, empty states, and product storytelling. Reserve the flat 2D sketches and SVG artwork for favicons, app icons, and small product icons; do not use flat illustrations as the primary art on a screen.
 - Product screenshots and generated scenes should feel warm, tactile, and optimistic. Avoid dark server rooms, holographic HUD clutter, and anonymous terminal windows.
 - Leave clear space around the mark equal to at least one quarter of its width. Never stretch, bevel, or recolor it outside the token palette.
 
@@ -140,9 +174,14 @@ These are brand behaviors, not just visual rules:
 | `apps/agent-please/brand/tokens/agent-please.tokens.json` | Canonical color, typography, spacing, radius, and motion tokens. |
 | `apps/agent-please/brand/logo/agent-please-mark.svg` | Primary P mark for light backgrounds. |
 | `apps/agent-please/brand/logo/agent-please-mark-mono.svg` | Single-color mark for small sizes, engraving, and platform masks. |
-| `apps/agent-please/brand/agent-p/agent-p-concept.svg` | Editable full-body redraw of the approved Nano Banana 2.1 flat-style follow-up; used on web welcome and passkey screens. |
+| `apps/agent-please/brand/agent-p/agent-p-concept.svg` | Editable flat vector source retained for icon and future vector work; no longer the primary screen illustration. |
 | `apps/agent-please/brand/agent-p/agent-p-reference.jpg` | Provisional 3D reference for future imagery and motion. |
 | `apps/agent-please/brand/agent-p/agent-p-expressions.svg` | Four editable expressions using the same face geometry and tuxedo as the full-body vector. |
+| `apps/agent-please/brand/explorations/nano-banana-3-poses-01/` | Twelve transparent 3D pose candidates with prompts, hashes, and automated review provenance. |
+| `apps/agent-please/brand/explorations/nano-banana-3-playful-01/` | Four transparent visual-pun candidates for the AP/PA, panda, and secret-agent story. |
+| `apps/agent-please/brand/explorations/omni-1.2-flash-motion-01/` | Four Omni 1.2 Flash motion studies for the state vocabulary, with prompts and interaction provenance. |
+| `apps/agent-please/brand/explorations/omni-1.2-flash-playful-01/` | Two playful Omni 1.2 Flash motion studies: paws-for-approval and a secret-agent entrance. |
+| `apps/agent-please/web/static/agent-p/` | Optimized 1024 px WebP exports consumed by the web app; native exports come from the same masters. |
 | `apps/agent-please/brand/explorations/` | Generated candidates and their prompt/model provenance. |
 | `apps/agent-please/brand/motion/agent-p-motion.json` | State-to-animation contract shared by all platforms. |
 | `apps/agent-please/brand/prompts/agent-p-generation.json` | Imagen/Veo prompt library and provenance fields for future iterations. |
@@ -150,6 +189,8 @@ These are brand behaviors, not just visual rules:
 Source assets are concepts until a production export is recorded in the asset itself or its manifest. Keep editable source in this directory; generated PNG/WebP/Lottie/Rive exports belong beside their source or in the consuming app's asset catalog. Never overwrite the only copy of a source asset with a flattened export.
 
 ## Image and video generation workflow
+
+Every new feature needs its own Agent P still and, when motion helps explain it, its own motion study, as required by the public product narrative in `apps/agent-please/AGENTS.md`. Generate that feature-specific art through the workflow below rather than treating it as a later marketing task.
 
 Google Cloud image/video generation is for exploration and production variants, not for bypassing the character rules.
 
@@ -160,6 +201,8 @@ Google Cloud image/video generation is for exploration and production variants, 
 5. Review for silhouette consistency, hand/eye artifacts, palette drift, stereotypes, and accidental resemblance to existing film characters.
 6. Convert approved motion into production-friendly assets; do not ship raw generated video as UI chrome.
 
+`gemini-nano-banana-3` supports native alpha transparency (`imageConfig.background: "TRANSPARENT"` on the `v1beta` API), so transparent 3D assets should be generated directly rather than background-removed after the fact. `gemini-omni-1.2-flash` creates short motion studies through the Interactions API; those clips are sources for the production motion pipeline, not drop-in UI assets.
+
 ## Reference points
 
 - [How We Designed Muse](https://muse.ai/blog/how-we-designed-muse) — avatar as a status/activity entry point, transparent background work, deterministic approval controls, rich artifacts, and consumer vocabulary.
@@ -169,8 +212,9 @@ These are interaction references, not visual targets. Agent P must remain visual
 
 ## Next iterations
 
-- Choose the primary reference from the Nano Banana 2.1 candidates in `explorations/` and keep its provenance manifest current.
-- Produce a turnaround and extend the four-expression vector sheet using the approved flat design.
+- Review the Nano Banana 3 pose candidates in `explorations/nano-banana-3-poses-01/`, promote the approved set, and keep the web/native exports in sync.
+- Review the Omni 1.2 Flash motion studies, remove their audio, and convert approved loops into bounded production assets before using them as UI state indicators.
+- Produce a turnaround and extend the four-expression vector sheet using the approved flat design for icon work.
 - Validate the panda silhouette at 16, 24, 48, and 128 px before finalizing the app icon.
 - Prototype the `idle`, `working`, `needsApproval`, and `success` states in the web app before native implementation.
 - Test the character with users: "competent", "warm", and "trustworthy" should score higher than "childish", "corporate", or "creepy".

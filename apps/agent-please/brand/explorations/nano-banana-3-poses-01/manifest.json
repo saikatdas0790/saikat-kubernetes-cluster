@@ -1,0 +1,266 @@
+{
+  "batch": "nano-banana-3-poses-01",
+  "generatedAt": "2026-12-09T15:31:41+04:00",
+  "provider": "Google Cloud Gemini Enterprise Agent Platform (Vertex AI)",
+  "account": "saikat@atmz.ai",
+  "serviceAccount": "agent-please-live@saikat-1-510608.iam.gserviceaccount.com",
+  "project": "saikat-1-510608",
+  "location": "global",
+  "model": "Nano Banana 3",
+  "modelResource": "gemini-nano-banana-3",
+  "api": "generateContent",
+  "sourcePromptKey": "imagePrompts.candidPoses",
+  "identityPrompt": "Use the panda character in the reference images and preserve the design exactly: round black panda ears, black eye patches shaped like a subtle spy mask, oversized glossy anime eyes with teal irises and bright highlights, natural black-and-white coat, short black tuxedo jacket with satin lapels, white shirt front and cuffs, tiny black bow tie, coral pocket square, one small gold P pin, visible cream belly, short arms, and small rounded paws. Premium 3D animated-feature style, 2.5-head-tall chibi proportions, soft tactile fur, soft warm studio lighting, clean silhouette, transparent background. No text, no logos, no weapons, no existing character likeness, no extra fingers, no claws, no white outline, no outer glow, no drop shadow.",
+  "referenceAssetPaths": [
+    "apps/agent-please/brand/explorations/agent-p-nano-banana-3d-01.jpg",
+    "apps/agent-please/brand/explorations/agent-p-nano-banana-3d-02.jpg"
+  ],
+  "output": {
+    "aspectRatio": "1:1",
+    "imageSize": "2K",
+    "background": "TRANSPARENT",
+    "format": "image/png"
+  },
+  "assets": [
+    {
+      "path": "agent-p-3d-approval.png",
+      "width": 2048,
+      "height": 2048,
+      "hasAlpha": true,
+      "sha256": "8efb4aff8b17f1f400eb7c87daaf6a12e0ea091189a0f8ee80552bb9772b3a21",
+      "posePrompt": "Full-body pose holding a blank rounded cream approval card forward with both paws, calm trustworthy expression, clear pause, looking at the viewer. The card is completely blank.",
+      "automatedReview": {
+        "identity_match": 7,
+        "anatomy_ok": true,
+        "face_ok": true,
+        "prop_ok": true,
+        "transparent_background_ok": false,
+        "issues": [
+          "Solid off-white background instead of transparent"
+        ],
+        "usable": false
+      }
+    },
+    {
+      "path": "agent-p-3d-building.png",
+      "width": 2048,
+      "height": 2048,
+      "hasAlpha": true,
+      "sha256": "f762a763a94c363881c6366cbd957dbf2fd5b9daf7e4729ed2b2493c7e77cc34",
+      "posePrompt": "Full-body pose kneeling beside a small neat stack of rounded building blocks in cream, teal, and coral, placing one block on top with both paws, focused proud expression. Keep the blocks simple with no letters.",
+      "automatedReview": {
+        "identity_match": 7,
+        "anatomy_ok": true,
+        "face_ok": true,
+        "prop_ok": true,
+        "transparent_background_ok": false,
+        "issues": [
+          "Solid off-white background instead of transparent alpha channel",
+          "Belly visibility is minimal due to seated posture"
+        ],
+        "usable": false
+      }
+    },
+    {
+      "path": "agent-p-3d-devices.png",
+      "width": 2048,
+      "height": 2048,
+      "hasAlpha": true,
+      "sha256": "5f4f785a8a536a3ec5f8b5453424a9642bd3c5962ba1617cfc1df9452377187f",
+      "posePrompt": "Full-body pose standing beside a small blank-screen smartphone and a small blank-screen laptop, one paw resting on the phone, friendly capable expression. The screens are plain soft teal with no interface or text.",
+      "automatedReview": {
+        "identity_match": 7,
+        "anatomy_ok": true,
+        "face_ok": true,
+        "prop_ok": true,
+        "transparent_background_ok": false,
+        "issues": [
+          "Background is solid off-white instead of transparent",
+          "Extra tech props included"
+        ],
+        "usable": false
+      }
+    },
+    {
+      "path": "agent-p-3d-fixing-server.png",
+      "width": 2048,
+      "height": 2048,
+      "hasAlpha": true,
+      "sha256": "d529b0b3340ec693e8510a33b88a1ca4fcf909dd8883d5bc342003ed24f08c2f",
+      "posePrompt": "Full-body pose kneeling beside a small friendly cream-and-teal server rack, using a tiny wrench on one round bolt, focused warm expression, a small coral cable looping neatly nearby. The server has plain rounded panels with no text or logos.",
+      "automatedReview": {
+        "identity_match": 7,
+        "anatomy_ok": true,
+        "face_ok": true,
+        "prop_ok": true,
+        "transparent_background_ok": false,
+        "issues": [
+          "Solid off-white background requires removal",
+          "Cream belly mostly obscured by jacket"
+        ],
+        "usable": false
+      }
+    },
+    {
+      "path": "agent-p-3d-listening.png",
+      "width": 2048,
+      "height": 2048,
+      "hasAlpha": true,
+      "sha256": "4f19c328a71dcf91dfa08e93d63e656c01a26cdd17166aa4af911fc80c289661",
+      "posePrompt": "Full-body pose leaning in attentively with one rounded paw cupped near an ear, curious warm expression, a tiny soft teal sound-wave glow beside the head. Keep the effect subtle.",
+      "automatedReview": {
+        "identity_match": 7,
+        "anatomy_ok": true,
+        "face_ok": true,
+        "prop_ok": false,
+        "transparent_background_ok": false,
+        "issues": [
+          "Background is not transparent",
+          "Extraneous graphic effect near ear"
+        ],
+        "usable": false
+      }
+    },
+    {
+      "path": "agent-p-3d-media-orb.png",
+      "width": 2048,
+      "height": 2048,
+      "hasAlpha": true,
+      "sha256": "a86df80060ec3bb2a9b240505955c5b6a36d07060a35d7fef231264daae43118",
+      "posePrompt": "Full-body pose holding a small glowing teal orb gently in both rounded paws, delighted curious expression, looking down at the orb. The orb is plain light with no symbols.",
+      "automatedReview": {
+        "identity_match": 7,
+        "anatomy_ok": true,
+        "face_ok": true,
+        "prop_ok": true,
+        "transparent_background_ok": false,
+        "issues": [
+          "Background is solid white instead of transparent"
+        ],
+        "usable": false
+      }
+    },
+    {
+      "path": "agent-p-3d-playing-bots.png",
+      "width": 2048,
+      "height": 2048,
+      "hasAlpha": true,
+      "sha256": "ffd4801a1775acd474ce4171fb29f8ddce0b1b231c645df190768dff0ea21f63",
+      "posePrompt": "Full-body pose sitting and playing with two small friendly rounded robots in cream, teal, and coral, one robot offering a small ball, joyful gentle expression. The robots are simple original shapes with no text or logos.",
+      "automatedReview": {
+        "identity_match": 7,
+        "anatomy_ok": true,
+        "face_ok": true,
+        "prop_ok": true,
+        "transparent_background_ok": false,
+        "issues": [
+          "Non-transparent solid background",
+          "Belly mostly obscured by buttoned jacket"
+        ],
+        "usable": false
+      }
+    },
+    {
+      "path": "agent-p-3d-research.png",
+      "width": 2048,
+      "height": 2048,
+      "hasAlpha": true,
+      "sha256": "ed8ddf8681981fe42639263505b8a363cecbc732f4a22ee226fb0c9218f9736c",
+      "posePrompt": "Full-body pose holding a small magnifier over a tiny open notebook, thoughtful curious expression, one paw supporting the notebook. The notebook pages are blank.",
+      "automatedReview": {
+        "identity_match": 7,
+        "anatomy_ok": true,
+        "face_ok": true,
+        "prop_ok": true,
+        "transparent_background_ok": false,
+        "issues": [
+          "Background is solid white instead of transparent"
+        ],
+        "usable": false
+      }
+    },
+    {
+      "path": "agent-p-3d-security.png",
+      "width": 2048,
+      "height": 2048,
+      "hasAlpha": true,
+      "sha256": "5c32fe86a0bf5a1ae663fc9e75c4f1a98f2ccf059c8dec4de2c12cf122d067cb",
+      "posePrompt": "Full-body pose holding a small blank rounded shield in one paw and a small gold key in the other, calm trustworthy expression, standing upright. Keep the shield free of symbols and text.",
+      "automatedReview": {
+        "identity_match": 7,
+        "anatomy_ok": true,
+        "face_ok": true,
+        "prop_ok": true,
+        "transparent_background_ok": false,
+        "issues": [
+          "Background is solid off-white instead of transparent",
+          "Tuxedo is fully buttoned, obscuring the cream belly",
+          "Shirt cuffs are not clearly visible"
+        ],
+        "usable": false
+      }
+    },
+    {
+      "path": "agent-p-3d-sleeping.png",
+      "width": 2048,
+      "height": 2048,
+      "hasAlpha": true,
+      "sha256": "bfc450f4dcdb812b161219865107728737136b4522add1c084cfe5e43f916781",
+      "posePrompt": "Full-body peaceful sleeping pose curled into a compact rounded shape with eyes closed, paws tucked, breathing softly, tuxedo and bow tie still neat. No text or symbols.",
+      "automatedReview": {
+        "identity_match": 6,
+        "anatomy_ok": true,
+        "face_ok": true,
+        "prop_ok": true,
+        "transparent_background_ok": false,
+        "issues": [
+          "Eyes are closed, hiding the requested teal eyes",
+          "Background is solid white rather than transparent"
+        ],
+        "usable": false
+      }
+    },
+    {
+      "path": "agent-p-3d-success.png",
+      "width": 2048,
+      "height": 2048,
+      "hasAlpha": true,
+      "sha256": "b96851ee8c3be9cac949ee227270c1362746db8de702e98fc5edf738364de325",
+      "posePrompt": "Full-body pose making a small delighted bounce with paws together and a restrained happy bow, proud warm expression, a tiny coral sparkle nearby. No confetti.",
+      "automatedReview": {
+        "identity_match": 7,
+        "anatomy_ok": true,
+        "face_ok": true,
+        "prop_ok": false,
+        "transparent_background_ok": false,
+        "issues": [
+          "Background is solid off-white instead of transparent",
+          "Floating sparkle artifact next to the head"
+        ],
+        "usable": false
+      }
+    },
+    {
+      "path": "agent-p-3d-welcome.png",
+      "width": 2048,
+      "height": 2048,
+      "hasAlpha": true,
+      "sha256": "a2eae89a85c3cc3cf1b7fe44510de1f228dbe0d80848bf289e8e2e048ce6c582",
+      "posePrompt": "Full-body standing pose, waving one rounded paw in a warm friendly greeting, relaxed confident stance, gentle smile, looking at the viewer. Keep the full body and both feet visible with generous clear space around the silhouette.",
+      "automatedReview": {
+        "identity_match": 7,
+        "anatomy_ok": true,
+        "face_ok": true,
+        "prop_ok": true,
+        "transparent_background_ok": false,
+        "issues": [
+          "Background is solid off-white instead of transparent"
+        ],
+        "usable": false
+      }
+    }
+  ],
+  "approvalStatus": "candidate",
+  "reviewedBy": null,
+  "notes": "Generated for product exploration at the operator's request. Anatomy, face, prop, and identity checks were run with gemini-3.8-flash; the reviewer saw a cream-composited preview, so its transparency flags are not meaningful. All files have real alpha channels. Human visual review remains pending before promotion from candidate status."
+}

@@ -46,13 +46,19 @@ test('the associated-domain file authorizes native passkeys', async ({
 });
 
 for (const route of ['/', '/login']) {
-  test(`Agent P renders as an SVG on ${route}`, async ({ page }) => {
+  test(`Agent P renders as a 3D WebP on ${route}`, async ({ page }) => {
     await page.goto(route);
 
-    const mascot = page.getByRole('img', { name: 'Agent P the panda' });
+    const mascot = page.getByRole('img', {
+      name: 'Agent P the panda waving hello'
+    });
     await expect(mascot).toBeVisible();
-    await expect(mascot).toHaveAttribute('src', /(?:\.svg$|^data:image\/svg\+xml)/);
-    await expect.poll(() => mascot.evaluate((image: HTMLImageElement) => image.naturalWidth))
+    await expect(mascot).toHaveAttribute(
+      'src',
+      /\/agent-p\/agent-p-3d-welcome\.webp$/
+    );
+    await expect
+      .poll(() => mascot.evaluate((image: HTMLImageElement) => image.naturalWidth))
       .toBeGreaterThan(0);
   });
 }

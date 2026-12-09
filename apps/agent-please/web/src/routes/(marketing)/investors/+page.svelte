@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { agentPArt } from '#lib/agentPArt.js';
   import { investorPage, marketingSite } from '#lib/marketingContent.js';
   import SeoHead from '#lib/shared-components/organisms/SeoHead.svelte';
 
@@ -23,22 +24,31 @@
 
 <main class="investor-page">
   <header class="investor-hero">
-    <p class="eyebrow">Investment overview</p>
-    <h1>Personal AI should work for the person.</h1>
-    <p class="hero-description">
-      Agent Please is building a private, cross-platform personal agent around
-      a simple alignment: it serves your interests, not an engagement feed.
-      The opportunity is not just a better model. It is a trusted product for
-      everyday decisions and actions.
-    </p>
-    <p class="updated">
-      Last updated
-      <time datetime={investorPage.updatedAt}>{investorPage.updatedAt}</time>
-    </p>
-    <div class="hero-actions">
-      <a class="primary-link" href="/login">Try Agent Please</a>
-      <a class="secondary-link" href="/capabilities">Explore the platform</a>
+    <div class="hero-copy">
+      <p class="eyebrow">Investment overview</p>
+      <h1>Personal AI should work for the person.</h1>
+      <p class="hero-description">
+        Agent Please is building a private, cross-platform personal agent around
+        a simple alignment: it serves your interests, not an engagement feed.
+        The opportunity is not just a better model. It is a trusted product for
+        everyday decisions and actions.
+      </p>
+      <p class="updated">
+        Last updated
+        <time datetime={investorPage.updatedAt}>{investorPage.updatedAt}</time>
+      </p>
+      <div class="hero-actions">
+        <a class="primary-link" href="/login">Try Agent Please</a>
+        <a class="secondary-link" href="/capabilities">Explore the platform</a>
+      </div>
     </div>
+    <img
+      class="investor-hero-art"
+      src={agentPArt.research.src}
+      width="320"
+      height="320"
+      alt={agentPArt.research.alt}
+    />
   </header>
 
   <section class="thesis" aria-labelledby="thesis-heading">
@@ -163,7 +173,19 @@
   }
 
   .investor-hero {
+    display: grid;
+    gap: 2rem;
+    align-items: center;
+  }
+
+  .investor-hero .hero-copy {
     max-width: 52rem;
+  }
+
+  .investor-hero-art {
+    width: min(100%, 20rem);
+    height: auto;
+    justify-self: center;
   }
 
   .eyebrow {
@@ -369,6 +391,10 @@
   }
 
   @media (min-width: 56rem) {
+    .investor-hero {
+      grid-template-columns: minmax(0, 1fr) minmax(14rem, 0.45fr);
+    }
+
     .proof {
       grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
       align-items: start;

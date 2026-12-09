@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { agentPArt } from '#lib/agentPArt.js';
   import { capabilities, marketingSite } from '#lib/marketingContent.js';
   import SeoHead from '#lib/shared-components/organisms/SeoHead.svelte';
   import type { PageProps } from './$types';
@@ -60,21 +61,30 @@
   </nav>
 
   <header class="capability-hero">
-    <p class="eyebrow">
-      {capability.status === 'available'
-        ? 'Available today'
-        : 'Product principle'}
-    </p>
-    <h1>{capability.title}</h1>
-    <p class="hero-description">{capability.summary}</p>
-    <p class="updated">
-      Last updated
-      <time datetime={capability.updatedAt}>{capability.updatedAt}</time>
-    </p>
-    <div class="hero-actions">
-      <a class="primary-link" href="/login">Continue with passkey</a>
-      <a class="secondary-link" href="/capabilities">All capabilities</a>
+    <div class="hero-copy">
+      <p class="eyebrow">
+        {capability.status === 'available'
+          ? 'Available today'
+          : 'Product principle'}
+      </p>
+      <h1>{capability.title}</h1>
+      <p class="hero-description">{capability.summary}</p>
+      <p class="updated">
+        Last updated
+        <time datetime={capability.updatedAt}>{capability.updatedAt}</time>
+      </p>
+      <div class="hero-actions">
+        <a class="primary-link" href="/login">Continue with passkey</a>
+        <a class="secondary-link" href="/capabilities">All capabilities</a>
+      </div>
     </div>
+    <img
+      class="capability-hero-art"
+      src={agentPArt[capability.art].src}
+      width="320"
+      height="320"
+      alt={agentPArt[capability.art].alt}
+    />
   </header>
 
   <section class="highlights" aria-label="Highlights">
@@ -133,7 +143,19 @@
   }
 
   .capability-hero {
+    display: grid;
+    gap: 2rem;
+    align-items: center;
+  }
+
+  .capability-hero .hero-copy {
     max-width: 48rem;
+  }
+
+  .capability-hero-art {
+    width: min(100%, 20rem);
+    height: auto;
+    justify-self: center;
   }
 
   .eyebrow {
@@ -281,6 +303,10 @@
   }
 
   @media (min-width: 48rem) {
+    .capability-hero {
+      grid-template-columns: minmax(0, 1fr) minmax(14rem, 0.45fr);
+    }
+
     .related-grid {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }

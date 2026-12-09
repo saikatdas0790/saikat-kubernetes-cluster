@@ -1,0 +1,98 @@
+{
+  "batch": "omni-1.2-flash-playful-01",
+  "generatedAt": "2026-12-09T15:47:29+04:00",
+  "provider": "Google Cloud Gemini Enterprise Agent Platform (Vertex AI)",
+  "account": "saikat@atmz.ai",
+  "serviceAccount": "agent-please-live@saikat-1-510608.iam.gserviceaccount.com",
+  "project": "saikat-1-510608",
+  "location": "global",
+  "model": "Gemini Omni 1.2 Flash",
+  "modelResource": "gemini-omni-1.2-flash",
+  "api": "interactions",
+  "sourcePromptKey": "videoPrompts",
+  "referenceAssetPaths": [
+    "apps/agent-please/brand/explorations/agent-p-nano-banana-3d-01.jpg",
+    "apps/agent-please/brand/explorations/agent-p-nano-banana-3d-02.jpg"
+  ],
+  "output": {
+    "aspectRatio": "16:9",
+    "resolution": "720p",
+    "duration": "3s",
+    "format": "video/mp4",
+    "delivery": "inline",
+    "task": "reference_to_video"
+  },
+  "assets": [
+    {
+      "path": "agent-p-motion-pawsForApproval.mp4",
+      "width": 1280,
+      "height": 720,
+      "frameRate": 24,
+      "durationSeconds": 3.029333,
+      "sha256": "f4b3dc91563dec75dcb83ee821040d869a3cea1d0055c87d5a5f73c9be40e017",
+      "prompt": "Agent P raises both rounded paws in a playful 'paws for approval' gesture, holds the pause with a calm trustworthy expression, then presents a blank rounded approval card. Warm cream background, locked camera, no text on the card, no captions.",
+      "interactionId": null,
+      "usage": {
+        "total_tokens": 20103,
+        "total_input_tokens": 2328,
+        "input_tokens_by_modality": [
+          {
+            "modality": "image",
+            "tokens": 2200
+          },
+          {
+            "modality": "text",
+            "tokens": 128
+          }
+        ],
+        "total_output_tokens": 17376,
+        "output_tokens_by_modality": [
+          {
+            "modality": "video",
+            "tokens": 17376
+          }
+        ],
+        "total_tool_use_tokens": 0,
+        "total_thought_tokens": 399,
+        "initial_input_tokens": 2328
+      }
+    },
+    {
+      "path": "agent-p-motion-playfulEntrance.mp4",
+      "width": 1280,
+      "height": 720,
+      "frameRate": 24,
+      "durationSeconds": 3.029333,
+      "sha256": "69f06f790a935cc883d2d2bb3383f8c8fcda4773449278f6c571e3d70fae991c",
+      "prompt": "Agent P enters with an overly serious secret-agent posture, stops, and softens into a warm friendly smile while adjusting the tiny bow tie. The humor comes from the contrast, not from winking or mugging. Warm cream background, locked camera, no text.",
+      "interactionId": null,
+      "usage": {
+        "total_tokens": 20304,
+        "total_input_tokens": 2331,
+        "input_tokens_by_modality": [
+          {
+            "modality": "image",
+            "tokens": 2200
+          },
+          {
+            "modality": "text",
+            "tokens": 131
+          }
+        ],
+        "total_output_tokens": 17376,
+        "output_tokens_by_modality": [
+          {
+            "modality": "video",
+            "tokens": 17376
+          }
+        ],
+        "total_tool_use_tokens": 0,
+        "total_thought_tokens": 597,
+        "initial_input_tokens": 2331
+      }
+    }
+  ],
+  "approvalStatus": "candidate",
+  "reviewedBy": null,
+  "notes": "Playful motion studies for the AP/PA story. Raw clips include native audio and are exploration sources, not production UI assets. Convert approved motion to a bounded production format and provide static reduced-motion alternatives before shipping."
+}
