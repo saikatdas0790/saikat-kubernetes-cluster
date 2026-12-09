@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Agent Please",
   "short_name": "Agent Please",
-  "description": "Your personal agent, secured with passkeys.",
+  "description": "Your private, cross-platform personal agent for live conversation and everyday help.",
   "lang": "en",
   "start_url": "/",
   "scope": "/",

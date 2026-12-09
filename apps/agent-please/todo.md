@@ -1,0 +1,4 @@
+- create a landing website that pitches the project at the agentp.lease page
+- stress the private and user interest serving nature of the project
+- native apps for all popular platforms
+- a public form for users to submit feedback/bug reports that create github issues on our repo directly with whatever they attach. additionally all of our apps should have inbuilt capability for users to do the same and attach screenshots/local logs/screen recordings to the github issue being created via the chat agent

@@ -1,3 +1,8 @@
-# allow crawling everything by default
 User-agent: *
-Disallow:
+Disallow: /live
+Disallow: /link-device
+Disallow: /pairing/
+Disallow: /user/
+Disallow: /previews
+
+Sitemap: https://agentp.lease/sitemap.xml

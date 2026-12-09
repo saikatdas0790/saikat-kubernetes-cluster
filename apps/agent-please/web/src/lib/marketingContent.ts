@@ -1,0 +1,266 @@
+export type CapabilityStatus = 'available' | 'principle';
+
+export type Capability = {
+  slug: string;
+  shortTitle: string;
+  title: string;
+  summary: string;
+  metaDescription: string;
+  status: CapabilityStatus;
+  updatedAt: string;
+  highlights: {
+    title: string;
+    description: string;
+  }[];
+  sections: {
+    title: string;
+    body: string;
+  }[];
+};
+
+export const marketingSite = {
+  name: 'Agent Please',
+  url: 'https://agentp.lease',
+  title: 'Agent Please — Your personal agent, on your side',
+  description:
+    'A private, cross-platform personal agent for live conversation and everyday help, designed around your interests rather than an engagement feed.',
+  updatedAt: '2026-12-09'
+} as const;
+
+export const capabilities: Capability[] = [
+  {
+    slug: 'private-by-design',
+    shortTitle: 'Private by design',
+    title: 'Private by design, from the first sign-in',
+    summary:
+      'A personal agent should not begin by asking for a reusable password or an advertising profile. Agent Please starts with passkeys and keeps the product focused on you.',
+    metaDescription:
+      'Agent Please uses passkeys instead of passwords and has no advertising profile. See how privacy shapes the product from the first sign-in.',
+    status: 'available',
+    updatedAt: '2026-12-09',
+    highlights: [
+      {
+        title: 'Passkeys, not passwords',
+        description:
+          'Your device or password manager holds the passkey. There is no reusable password for you to remember or for a phishing page to collect.'
+      },
+      {
+        title: 'No advertising profile',
+        description:
+          'Agent Please has no advertising feed or engagement-based business model. The product is designed to help you, not to profile your attention.'
+      },
+      {
+        title: 'A smaller secret surface',
+        description:
+          'Authentication uses public-key credentials. Sessions stay on the Agent Please origin, and the browser never calls the transition backend directly.'
+      }
+    ],
+    sections: [
+      {
+        title: 'Available today',
+        body: 'Passkey registration and sign-in work across the web app and native shells. Device linking uses short-lived, one-time pairing codes, so adding a device does not mean sending yourself a password.'
+      },
+      {
+        title: 'Clear boundaries',
+        body: 'Live audio is processed by the selected AI provider to deliver the conversation. We do not describe the service as end-to-end encrypted, and we will keep the privacy story as precise as the implementation.'
+      }
+    ]
+  },
+  {
+    slug: 'your-interests-first',
+    shortTitle: 'Your interests first',
+    title: 'Built around your interests, not an engagement feed',
+    summary:
+      'Agent Please is being built to help you decide, create, and get things done. It is not trying to keep you scrolling, and it never needs to manufacture outrage to be useful.',
+    metaDescription:
+      'Agent Please is a personal agent designed around your interests, with no engagement feed, no attention quotas, and the person firmly in control.',
+    status: 'principle',
+    updatedAt: '2026-12-09',
+    highlights: [
+      {
+        title: 'No feed to feed',
+        description:
+          'There is no infinite feed, advertising auction, or engagement quota shaping what Agent Please shows you.'
+      },
+      {
+        title: 'Help, not attention',
+        description:
+          'The measure of a good interaction is a useful outcome, not another minute spent in the app.'
+      },
+      {
+        title: 'You stay in the story',
+        description:
+          'Agent P helps; you decide. The product should make its actions and uncertainty visible rather than asking for blind trust.'
+      }
+    ],
+    sections: [
+      {
+        title: 'A principle with a practical test',
+        body: 'Every new capability must help a person decide, create, or complete something. If a feature depends on maximizing time in the app or hiding what the agent is doing, it does not belong.'
+      },
+      {
+        title: 'Personal context needs permission',
+        body: 'As Agent Please learns more about your goals and preferences, that context must be requested at the moment it becomes relevant, explained in plain language, and kept under your control.'
+      }
+    ]
+  },
+  {
+    slug: 'live-conversation',
+    shortTitle: 'Live conversation',
+    title: 'A live conversation, not another form to fill in',
+    summary:
+      'Speak naturally with Agent P. Agent Please supports full-duplex voice, live transcripts, explicit microphone controls, and visible connection states across web and native apps.',
+    metaDescription:
+      'Talk with Agent P using full-duplex voice, live transcripts, mute and end controls, visible provider state, and automatic provider fallback.',
+    status: 'available',
+    updatedAt: '2026-12-09',
+    highlights: [
+      {
+        title: 'Full-duplex voice',
+        description:
+          'Start a real-time conversation instead of recording a prompt, waiting, and playing back a single answer.'
+      },
+      {
+        title: 'A transcript you can inspect',
+        description:
+          'Follow what you said and what Agent P said while the conversation is happening.'
+      },
+      {
+        title: 'Controls that stay visible',
+        description:
+          'The microphone is requested only when you start. Mute and end controls remain available throughout the session.'
+      }
+    ],
+    sections: [
+      {
+        title: 'Recovery is part of the conversation',
+        body: 'Connecting, listening, thinking, speaking, and reconnecting are explicit states. The active provider is visible, and the connection machine can try another configured provider when one fails.'
+      },
+      {
+        title: 'The same capability across screens',
+        body: 'The web, iOS, and Android implementations share the same session contract for live conversation. Each client uses its native audio and connection capabilities while presenting the same understandable states.'
+      }
+    ]
+  },
+  {
+    slug: 'passkeys-and-device-linking',
+    shortTitle: 'Passkeys and device linking',
+    title: 'One account, without a password reset',
+    summary:
+      'Create an account with a passkey, then add your other devices with a short-lived QR code or word code. No password, email verification loop, or recovery maze.',
+    metaDescription:
+      'Create an Agent Please account with a passkey and add new devices using a short-lived QR code or word code. No passwords or recovery loops.',
+    status: 'available',
+    updatedAt: '2026-12-09',
+    highlights: [
+      {
+        title: 'Nothing to remember',
+        description:
+          'Use your fingerprint, face, screen lock, or security key through the platform authenticator you already trust.'
+      },
+      {
+        title: 'Link with a QR or words',
+        description:
+          'An authenticated device creates a short-lived code. Scan it or enter the words on the new device.'
+      },
+      {
+        title: 'A passkey on the new device',
+        description:
+          'Pairing creates a credential for the same account, then establishes the new session without exposing a reusable secret.'
+      }
+    ],
+    sections: [
+      {
+        title: 'How linking works',
+        body: 'The authenticated device creates a one-time pairing code. The new device claims it, completes a passkey ceremony for the same account, and receives its own session. The code expires quickly and cannot be reused after it is consumed.'
+      },
+      {
+        title: 'Built on platform security',
+        body: 'The web app uses WebAuthn. iOS uses AuthenticationServices and Android uses Credential Manager, all with agentp.lease as the relying party so the same account model works across platforms.'
+      }
+    ]
+  },
+  {
+    slug: 'web-ios-android',
+    shortTitle: 'Web, iOS, and Android',
+    title: 'One agent across web, iOS, and Android',
+    summary:
+      'Agent Please meets you on the device in front of you: an installable web app, a native iOS app, and a native Android app with a shared account and session contract.',
+    metaDescription:
+      'Agent Please spans an installable web app and native iOS and Android apps, with shared passkeys, device linking, and live conversation contracts.',
+    status: 'available',
+    updatedAt: '2026-12-09',
+    highlights: [
+      {
+        title: 'Web and installable PWA',
+        description:
+          'Use Agent Please in a current browser, install it as a standalone app, and keep a useful offline shell when the network drops.'
+      },
+      {
+        title: 'Native iOS',
+        description:
+          'SwiftUI, AuthenticationServices, AVFoundation, and native navigation bring passkeys, device linking, and live conversation to Apple devices.'
+      },
+      {
+        title: 'Native Android',
+        description:
+          'Kotlin, Jetpack Compose, Credential Manager, and native navigation bring the same product contract to Android phones and tablets.'
+      }
+    ],
+    sections: [
+      {
+        title: 'One contract, native experiences',
+        body: 'All clients use the same transition API and generated bindings. Shared behavior stays consistent while controls, navigation, media, and accessibility follow each platform rather than forcing one interface onto every screen.'
+      },
+      {
+        title: 'Continuity without lock-in',
+        body: 'A passkey can be added to another device you own, so moving between a browser, iPhone, and Android device does not mean starting over with a new account.'
+      }
+    ]
+  },
+  {
+    slug: 'visible-and-resilient',
+    shortTitle: 'Visible and resilient',
+    title: 'Visible state. Deliberate control. Resilient by design.',
+    summary:
+      'Agent Please makes the agent lifecycle explicit. You can see when it is connecting, listening, thinking, speaking, or reconnecting, with deterministic controls instead of mystery automation.',
+    metaDescription:
+      'Agent Please uses explicit state machines, visible provider and conversation states, bounded fallback, and regression tests to make agent behavior inspectable.',
+    status: 'available',
+    updatedAt: '2026-12-09',
+    highlights: [
+      {
+        title: 'See what is happening',
+        description:
+          'Connection, provider, transcript, and conversation state are visible in the interface rather than hidden behind a spinner.'
+      },
+      {
+        title: 'Recovery has a state',
+        description:
+          'Failure, cancellation, and reconnection are modeled transitions, not exceptional paths that leave the UI guessing.'
+      },
+      {
+        title: 'Deterministic at the core',
+        description:
+          'Explicit state machines own lifecycle decisions across web, iOS, and Android, with thin platform adapters for I/O.'
+      }
+    ],
+    sections: [
+      {
+        title: 'Designed for provider choice',
+        body: 'Live sessions can use configured providers and transport paths. The machine records failures, excludes a failed provider for the retry, and makes reconnection visible instead of silently pretending nothing happened.'
+      },
+      {
+        title: 'Tested where state changes',
+        body: 'Transitions, guards, and failure cases are regression-tested without requiring a live provider. That keeps recovery behavior reproducible when networks, credentials, or providers change.'
+      }
+    ]
+  }
+];
+
+export const investorPage = {
+  title: 'Agent Please — Investment overview',
+  description:
+    'The investment thesis for Agent Please: personal AI built around privacy, user interests, native reach, and dependable agent behavior.',
+  updatedAt: '2026-12-09'
+} as const;

@@ -10,6 +10,14 @@ The home page is the authenticated user's entry point for conversations. `src/ro
 
 When passing browser `fetch` through an actor's input, bind it to `globalThis`. Chrome rejects calls made with the input object as the receiver; Node-based mocks do not enforce that requirement.
 
+## Public marketing and search
+
+`/` renders the public landing page for signed-out visitors and the authenticated home for a valid session. Do not redirect crawlers away from the public page or require authentication for the capability and investor pages. `src/lib/marketingContent.ts` is the single source for capability copy, page dates, and the investor metadata; the homepage, capability index, detail routes, and `sitemap.xml` derive from it.
+
+When a feature changes, update the relevant capability entry and its `updatedAt` value, and add a new entry when the feature is a distinct strength. Keep `status: 'available'` for shipped behavior and `status: 'principle'` for product direction. Add standalone public routes to `src/routes/(marketing)/sitemap.xml/+server.ts`; private app routes belong in `static/robots.txt`, not the sitemap.
+
+Every public page uses `SeoHead.svelte` for a unique title, description, canonical URL, Open Graph/Twitter metadata, and JSON-LD. The `(marketing)` route group prerenders public pages; the root remains server-rendered because it reads the session. `MarketingShell.svelte` owns public navigation and footer links, and `MarketingHome.svelte` owns the signed-out landing page. Keep these public pages usable without JavaScript beyond the links and content, and validate their metadata and sitemap coverage in Playwright.
+
 ## Live conversation
 
 The authenticated home screen starts a full-duplex conversation through `LiveConversationMachine`. Session creation uses the existing `/user/<uuid>/transition` proxy with `live.session.requested`; there is no separate live API. Provider order and credential vending live in the User Durable Object.
