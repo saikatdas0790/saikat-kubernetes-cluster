@@ -1,0 +1,19 @@
+[agent-please-linux-build]
+description = "Build the Agent Please Linux app"
+dir = "apps/agent-please/linux"
+run = "cargo build"
+
+[agent-please-linux-test]
+description = "Run Agent Please Linux state machine and persistence tests"
+dir = "apps/agent-please/linux"
+run = "cargo test"
+
+[agent-please-linux-checks]
+description = "Check formatting, lints, tests, and build for Agent Please Linux"
+dir = "apps/agent-please/linux"
+run = "cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test && cargo build"
+
+[agent-please-linux-run]
+description = "Run Agent Please Linux against a development data directory"
+dir = "apps/agent-please/linux"
+run = "AGENT_PLEASE_DATA_DIR={{env.HOME}}/.local/share/agent-please-development cargo run"

@@ -10,6 +10,9 @@ Application code lives in `apps/<application>/` or a product umbrella such as `a
 | [`agent-please/web`](agent-please/web/) | `agentp.lease` |
 | [`agent-please/ios`](agent-please/ios/) | Native iOS shell |
 | [`agent-please/android`](agent-please/android/) | Native Android shell |
+| [`agent-please/macos`](agent-please/macos/) | Native Swift/SwiftUI macOS app |
+| [`agent-please/windows`](agent-please/windows/) | Native Rust/WinUI Reactor app |
+| [`agent-please/linux`](agent-please/linux/) | Native Rust egui/eframe app |
 | [`agent-please/brand`](agent-please/brand/) | Shared brand and design assets |
 | `my-website` | `saikat.dev` |
 
@@ -18,10 +21,11 @@ The website and Agent Please web use SvelteKit, TypeScript, and XState. The Agen
 ## Offline-First Client Architecture
 
 Agent Please's maintained clients use a local database as their source of truth
-for UI reads: SwiftData on iOS, Room on Android, and IndexedDB on web. The server
-remains the authority for accepted remote state. Keep persistence native; share
-logical schemas, synchronization semantics, API contracts, and test fixtures
-rather than a lowest-common-denominator database abstraction.
+for UI reads: SwiftData on iOS, Room on Android, native SQLite-backed stores on
+macOS, Windows, and Linux, and IndexedDB on web. The server remains the
+authority for accepted remote state. Keep persistence native; share logical
+schemas, synchronization semantics, API contracts, and test fixtures rather
+than a lowest-common-denominator database abstraction.
 
 UI writes are local-first and optimistic when the domain permits it. A single
 local transaction records the mutation and its durable outbox entry before any

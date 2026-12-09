@@ -1,0 +1,30 @@
+[package]
+name = "agent-please-linux"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+
+[workspace]
+
+[dependencies]
+base64 = "0.23"
+directories = "6.0"
+ed25519-dalek = "3.0"
+eframe = "0.38"
+egui = "0.38"
+rusqlite = { version = "0.43", features = ["bundled"] }
+semver = "1.0"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.11"
+ureq = "3.6"
+uuid = { version = "1.29", features = ["serde", "v4"] }
+
+[dev-dependencies]
+tempfile = "3.27"
+
+[profile.release]
+codegen-units = 1
+lto = "thin"
+strip = "symbols"

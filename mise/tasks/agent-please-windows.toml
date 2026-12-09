@@ -1,0 +1,38 @@
+[agent-please-windows-build]
+description = "Build the Agent Please Windows Reactor app"
+dir = "apps/agent-please/windows"
+run = '''
+set -euo pipefail
+if [[ "${OS:-}" != "Windows_NT" ]]; then
+  echo "The Windows Reactor app must be built on Windows."
+  exit 1
+fi
+cargo build
+'''
+
+[agent-please-windows-test]
+description = "Run Agent Please Windows state machine and persistence tests"
+dir = "apps/agent-please/windows"
+run = '''
+set -euo pipefail
+if [[ "${OS:-}" != "Windows_NT" ]]; then
+  echo "The Windows Reactor app must be tested on Windows."
+  exit 1
+fi
+cargo test
+'''
+
+[agent-please-windows-checks]
+description = "Check formatting, lints, tests, and build for Agent Please Windows"
+dir = "apps/agent-please/windows"
+run = '''
+set -euo pipefail
+if [[ "${OS:-}" != "Windows_NT" ]]; then
+  echo "The Windows Reactor app must be checked on Windows."
+  exit 1
+fi
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+cargo build
+'''

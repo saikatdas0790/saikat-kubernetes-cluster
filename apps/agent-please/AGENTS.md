@@ -6,6 +6,9 @@ All Agent Please source lives in this directory so the product can move to anoth
 - `durable-object/` — Worker and Durable Object backend.
 - `ios/` — native iOS shell.
 - `android/` — native Android shell.
+- `macos/` — native Swift/SwiftUI macOS app with its own Xcode project and feature package.
+- `windows/` — native Rust/WinUI Reactor app.
+- `linux/` — native Rust egui/eframe app.
 - `brand/` — cross-platform brand strategy, design tokens, source artwork, motion contracts, and generation prompts.
 
 Read `brand/AGENTS.md` before changing product UI or creating brand assets. Cluster-specific deployment declarations remain in `kubernetes/apps/agent-please-*`; moving the product to another cluster or repository requires moving or recreating those declarations and the root tooling paths that reference them.
@@ -19,3 +22,12 @@ The web app at `https://agentp.lease` is both the product and the canonical publ
 Use Nano Banana 3 for stills and Omni 1.2 Flash for motion studies. Record prompts and provenance in `brand/explorations/`, export optimized assets to the consuming apps, and wire them into the relevant product and marketing surfaces. Do not reuse generic Agent P art when a feature-specific scene would give the addition more personality and depth.
 
 Keep claims precise: distinguish available behavior from product principles and roadmap work, and never present an unshipped capability as live. A feature is not fully documented until a visitor and a search engine can discover what changed without signing in.
+
+## Desktop updates
+
+Desktop clients provide a user-initiated, in-app update flow: check, download,
+verify, and launch or install the update without sending the user to a website.
+Updates are not silent. Platform authorization prompts, such as UAC, macOS
+administrator authorization, or polkit, are acceptable when the installation
+location requires them. Never bypass operating-system security; verify the
+publisher and signature before installing an update.

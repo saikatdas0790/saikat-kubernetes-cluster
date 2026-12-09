@@ -1,0 +1,37 @@
+[agent-please-macos-build]
+description = "Build the Agent Please macOS app"
+dir = "apps/agent-please/macos"
+run = "xcodebuild -project agent-please-macos.xcodeproj -scheme agent-please-macos -configuration Debug -derivedDataPath .build/xcode -destination 'platform=macOS' build CODE_SIGNING_ALLOWED=NO"
+
+[agent-please-macos-test]
+description = "Run Agent Please macOS state machine tests"
+dir = "apps/agent-please/macos"
+run = "swift test"
+
+[agent-please-macos-checks]
+description = "Build the macOS app and run its Swift tests"
+dir = "apps/agent-please/macos"
+run = "swift test && xcodebuild -project agent-please-macos.xcodeproj -scheme agent-please-macos -configuration Debug -derivedDataPath .build/xcode -destination 'platform=macOS' build CODE_SIGNING_ALLOWED=NO"
+
+[agent-please-macos-run]
+description = "Build and launch Agent Please macOS"
+dir = "apps/agent-please/macos"
+run = "xcodebuild -project agent-please-macos.xcodeproj -scheme agent-please-macos -configuration Debug -derivedDataPath .build/xcode -destination 'platform=macOS' build CODE_SIGNING_ALLOWED=NO && open .build/xcode/Build/Products/Debug/agent-please-macos.app"
+
+[agent-please-macos-package]
+description = "Build a release Agent Please macOS app in ~/Applications"
+dir = "apps/agent-please/macos"
+run = '''
+set -euo pipefail
+xcodebuild -project agent-please-macos.xcodeproj -scheme agent-please-macos -configuration Release -derivedDataPath .build/xcode -destination 'platform=macOS' build CODE_SIGNING_ALLOWED=NO
+APP_DIR="$HOME/Applications/agent-please-macos.app"
+rm -rf "$APP_DIR"
+ditto .build/xcode/Build/Products/Release/agent-please-macos.app "$APP_DIR"
+if [[ -n "${MACOS_SIGN_IDENTITY:-}" ]]; then
+  codesign --force --sign "$MACOS_SIGN_IDENTITY" --options runtime --timestamp "$APP_DIR"
+else
+  codesign --force --sign - --timestamp=none "$APP_DIR"
+fi
+codesign --verify --strict --verbose=2 "$APP_DIR"
+echo "Installed $APP_DIR"
+'''

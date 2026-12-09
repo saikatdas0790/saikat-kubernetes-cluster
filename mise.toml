@@ -26,6 +26,7 @@ python = "3.15.2"
 rg = "latest"
 "core:rust" = { version = "stable", targets = [
   "wasm32-unknown-unknown",
+  "x86_64-pc-windows-msvc",
   "x86_64-unknown-linux-musl",
 ], components = [
   "rustfmt",
@@ -99,7 +100,10 @@ includes = [
   "mise/tasks/agent-please-android.toml",
   "mise/tasks/agent-please-durable-object.toml",
   "mise/tasks/agent-please-ios.toml",
+  "mise/tasks/agent-please-linux.toml",
+  "mise/tasks/agent-please-macos.toml",
   "mise/tasks/agent-please-web.toml",
+  "mise/tasks/agent-please-windows.toml",
   "mise/tasks/ansible.toml",
   "mise/tasks/infrastructure.toml",
   "mise/tasks/my-website.toml",

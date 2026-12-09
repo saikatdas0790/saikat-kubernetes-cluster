@@ -15,7 +15,8 @@
 	],
 	"settings": {
 		"rust-analyzer.linkedProjects": [
-			"./Cargo.toml"
+			"./apps/agent-please/linux/Cargo.toml",
+			"./apps/agent-please/windows/Cargo.toml"
 		],
 		"better-todo-tree.tree.scanMode": "workspace",
 		"better-todo-tree.tree.showBadges": true,

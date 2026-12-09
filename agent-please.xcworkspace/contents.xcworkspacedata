@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Workspace
+   version = "1.0">
+   <FileRef
+      location = "container:apps/agent-please/ios/agent-please-ios.xcodeproj">
+   </FileRef>
+   <FileRef
+      location = "group:apps/agent-please/macos/agent-please-macos.xcodeproj">
+   </FileRef>
+</Workspace>
