@@ -57,6 +57,7 @@
         "INFOPLIST_KEY_LSApplicationCategoryType": "public.app-category.productivity",
         "INFOPLIST_KEY_NSCameraUsageDescription": "Agent Please uses the camera to scan device-linking QR codes.",
         "INFOPLIST_KEY_NSFaceIDUsageDescription": "Agent Please uses Face ID to sign in with your passkey.",
+        "INFOPLIST_KEY_NSLocalNetworkUsageDescription": "Agent Please connects directly to your enrolled desktop to run tasks.",
         "INFOPLIST_KEY_NSMicrophoneUsageDescription": "Agent Please uses the microphone for live conversations with Agent P.",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]": "YES",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]": "YES",

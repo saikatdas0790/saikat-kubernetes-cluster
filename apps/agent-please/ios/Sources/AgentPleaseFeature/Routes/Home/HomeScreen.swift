@@ -4,17 +4,20 @@ public struct HomeScreen: View {
     private let machine: HomeMachine
     private let onStartLiveConversation: @MainActor (String) -> Void
     private let onLinkDevice: @MainActor (String) -> Void
+    private let onOpenRemoteAgent: @MainActor () -> Void
     private let onSignedOut: @MainActor () -> Void
 
     public init(
         machine: HomeMachine,
         onStartLiveConversation: @escaping @MainActor (String) -> Void = { _ in },
         onLinkDevice: @escaping @MainActor (String) -> Void = { _ in },
+        onOpenRemoteAgent: @escaping @MainActor () -> Void = {},
         onSignedOut: @escaping @MainActor () -> Void = {}
     ) {
         self.machine = machine
         self.onStartLiveConversation = onStartLiveConversation
         self.onLinkDevice = onLinkDevice
+        self.onOpenRemoteAgent = onOpenRemoteAgent
         self.onSignedOut = onSignedOut
     }
 
@@ -86,6 +89,13 @@ public struct HomeScreen: View {
                 onLinkDevice(user.id)
             } label: {
                 Text("Link a device")
+            }
+            .buttonStyle(BrandSecondaryButton())
+
+            Button {
+                onOpenRemoteAgent()
+            } label: {
+                Text("Desktop agent")
             }
             .buttonStyle(BrandSecondaryButton())
 

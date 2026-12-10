@@ -48,6 +48,9 @@ public struct AgentPleaseRootView: View {
                                     .deviceEnrollmentRequested(userID: userID)
                                 )
                             },
+                            onOpenRemoteAgent: {
+                                navigationMachine.send(.remoteAgentRequested)
+                            },
                             onSignedOut: {
                                 authMachine.send(.sessionCleared)
                             }
@@ -74,6 +77,12 @@ public struct AgentPleaseRootView: View {
                                     onDismiss: {
                                         navigationMachine.send(.backRequested)
                                     }
+                                )
+                            case .remoteAgent:
+                                RemoteAgentScreen(
+                                    machine: RemoteAgentClientMachine(
+                                        actors: .live
+                                    )
                                 )
                             }
                         }

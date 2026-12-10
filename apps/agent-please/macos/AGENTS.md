@@ -101,8 +101,36 @@ of the release navigation until the remote-control feature ships.
 - Provider order is AWS Ergo, Gemini 4 Neon, then Azure GPT-6.2 Sol. Ergo is
   text-only, so image tool output is replaced with a text notice for that
   provider. Visual workflows should fall back to Neon or Sol.
-- `DesktopAgentScreen` is the local debug harness. The iOS controller and
-  WireGuard transport will use the same task protocol in the next slice.
+- `DesktopAgentScreen` is the local debug harness. `RemoteAgentControlServer`
+  exposes the task state machine over a direct TCP listener on port 47632
+  (localhost/LAN for development). `RemoteAgentControlPanel` starts and stops
+  the listener. WireGuard will supply the peer address in the next slice; the
+  transport-independent protocol does not change when it lands.
+- `RemoteAgentProtocol.swift` defines newline-delimited JSON commands
+  (`subscribe`, `start`, `stop`, `ping`) and events (`snapshot`, `error`,
+  `pong`). The control channel is separate from model inference and MCP; stop
+  commands go straight to `DesktopAgentMachine`.
+- Keep the direct control listener behind the debug surface until it is bound
+  to the WireGuard interface and enrolled-device authorization is in place.
+
+### Perception and reasoning
+
+The desktop-agent architecture should follow the robotics split of perception,
+state estimation, planning, and control. A perception model turns screenshots,
+the browser DOM, and native accessibility data into a structured, timestamped
+scene: elements, roles, labels, bounds, values, available actions, and
+confidence. A text-only reasoning model consumes that scene, chooses tool
+calls, and predicts postconditions. A verifier checks the next scene before the
+agent continues.
+
+Use DOM and accessibility data first, with visual perception filling gaps for
+canvas, custom-drawn UI, and visual-only state. Keep raw screenshots available
+to the reasoning model when perception confidence is low. This is a semantic
+world model, not a full generative video predictor: the useful prediction is
+"this action should close the dialog and save the file", not the next screen's
+pixels. Event-driven updates at action boundaries are sufficient; continuous
+frame-by-frame perception would add latency and cost without improving most
+desktop tasks.
 
 ## Build and test
 

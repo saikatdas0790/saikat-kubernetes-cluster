@@ -1,0 +1,199 @@
+import Foundation
+import Network
+import Testing
+@testable import AgentPleaseMacFeature
+
+@MainActor
+private final class RemoteAgentEventCollector {
+    var events: [RemoteAgentEvent] = []
+    var buffer = Data()
+    var isReady = false
+
+    func append(_ data: Data) throws {
+        buffer.append(data)
+        events.append(
+            contentsOf: try RemoteAgentFrameCodec.decode(
+                RemoteAgentEvent.self,
+                from: &buffer
+            )
+        )
+    }
+
+    func receive(from connection: NWConnection) {
+        connection.receive(
+            minimumIncompleteLength: 1,
+            maximumLength: 65_536
+        ) { [weak self] data, _, isComplete, _ in
+            Task { @MainActor [weak self] in
+                guard let self else {
+                    return
+                }
+                if let data, !data.isEmpty {
+                    try? append(data)
+                }
+                if !isComplete {
+                    receive(from: connection)
+                }
+            }
+        }
+    }
+}
+
+@MainActor
+private func waitForRemoteCondition(
+    timeout: Duration = .seconds(2),
+    predicate: @MainActor () -> Bool
+) async throws {
+    let clock = ContinuousClock()
+    let deadline = clock.now.advanced(by: timeout)
+    while clock.now < deadline {
+        if predicate() {
+            return
+        }
+        try await Task.sleep(for: .milliseconds(10))
+    }
+    Issue.record("Timed out waiting for remote condition")
+}
+
+@MainActor
+struct RemoteAgentProtocolTests {
+    @Test
+    func directServerAcceptsAConnectionAndAnswersCommands() async throws {
+        let machine = DesktopAgentMachine(actors: .preview)
+        let server = RemoteAgentControlServer(machine: machine)
+        server.start(port: 0)
+        defer {
+            server.stop()
+        }
+        try await waitForRemoteCondition {
+            if case .running = server.state {
+                return true
+            }
+            return false
+        }
+        guard case let .running(port, _) = server.state else {
+            Issue.record("The server did not start")
+            return
+        }
+
+        let collector = RemoteAgentEventCollector()
+        let connection = NWConnection(
+            host: "127.0.0.1",
+            port: NWEndpoint.Port(rawValue: port) ?? 47632,
+            using: .tcp
+        )
+        defer {
+            connection.cancel()
+        }
+        connection.stateUpdateHandler = { state in
+            Task { @MainActor in
+                if case .ready = state {
+                    collector.isReady = true
+                    collector.receive(from: connection)
+                }
+            }
+        }
+        connection.start(queue: .main)
+
+        try await waitForRemoteCondition {
+            collector.isReady
+        }
+        try await waitForRemoteCondition {
+            collector.events.contains { event in
+                if case .snapshot = event {
+                    return true
+                }
+                return false
+            }
+        }
+
+        let ping = try RemoteAgentFrameCodec.encode(
+            RemoteAgentCommand.ping
+        )
+        connection.send(
+            content: ping,
+            completion: .contentProcessed { _ in }
+        )
+        try await waitForRemoteCondition {
+            collector.events.contains(.pong)
+        }
+    }
+
+    @Test
+    func frameCodecRoundTripsMultipleCommandsAndKeepsPartialFrames() throws {
+        let first = RemoteAgentCommand.subscribe
+        let second = RemoteAgentCommand.start(
+            taskID: UUID(),
+            goal: "Check the deployment"
+        )
+        var encoded = try RemoteAgentFrameCodec.encode(first)
+        encoded.append(try RemoteAgentFrameCodec.encode(second))
+        let partial = encoded.prefix(encoded.count - 1)
+        var buffer = Data(partial)
+
+        let initial = try RemoteAgentFrameCodec.decode(
+            RemoteAgentCommand.self,
+            from: &buffer
+        )
+        #expect(initial == [first])
+
+        buffer.append(encoded.suffix(1))
+        let remaining = try RemoteAgentFrameCodec.decode(
+            RemoteAgentCommand.self,
+            from: &buffer
+        )
+        #expect(remaining == [second])
+        #expect(buffer.isEmpty)
+    }
+
+    @Test
+    func snapshotMapsDesktopAgentStates() {
+        let task = AgentTask(
+            id: UUID(),
+            goal: "Check the deployment",
+            messages: [.user("Check the deployment")],
+            stepCount: 2
+        )
+        let session = AgentProviderSession(
+            provider: .googleGeminiNeon,
+            transport: .google(
+                projectId: "project",
+                location: "us",
+                modelId: "gemini-4-neon",
+                accessToken: "token",
+                expiresAt: Date()
+            )
+        )
+        let snapshot = RemoteAgentTaskSnapshot(
+            state: .running(
+                task,
+                session,
+                [
+                    AgentTool(
+                        name: "chrome_devtools_click",
+                        description: "Click an element",
+                        inputSchema: .object([:])
+                    )
+                ]
+            )
+        )
+
+        #expect(snapshot.taskID == task.id)
+        #expect(snapshot.goal == "Check the deployment")
+        #expect(snapshot.state == .running)
+        #expect(snapshot.provider == "google-gemini-neon")
+        #expect(snapshot.toolCount == 1)
+        #expect(snapshot.stepCount == 2)
+    }
+
+    @Test
+    func snapshotMapsFailuresWithoutATask() {
+        let snapshot = RemoteAgentTaskSnapshot(
+            state: .failed(nil, "Enter a task first.")
+        )
+
+        #expect(snapshot.state == .failed)
+        #expect(snapshot.message == "Enter a task first.")
+        #expect(snapshot.taskID == nil)
+    }
+}

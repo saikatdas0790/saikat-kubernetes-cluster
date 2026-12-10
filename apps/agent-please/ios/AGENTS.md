@@ -10,6 +10,7 @@ Mirror the web app's route hierarchy and shared-component tiers:
 - `Routes/Auth/` — the auth route, its machine, passkey actors, and QR scanner.
 - `Routes/Home/` — the signed-in home route, its sign-out machine, and screen.
 - `Routes/DeviceEnrollment/` — the device-linking route, its machine, and QR rendering.
+- `Routes/RemoteAgent/` — the direct desktop-control route. `RemoteAgentClientMachine` owns connection and task-control state; `RemoteAgentScreen` renders it and sends events. The client uses the same newline-delimited JSON protocol as the macOS listener and connects to a direct peer address. WireGuard will provide that address in the next slice; the current development endpoint is localhost/LAN.
 - `Routes/Live/` — `LiveConversationMachine.swift` (state, actor factories, nested audio/WebRTC resource state machines, and platform resource bridges) and `LiveConversationScreen.swift`. Transport and audio resources are held in machine context; there are no manager actors or helper files.
 - `Shared/Theme/` and `Shared/Transport/` — brand tokens and the generated-client transport.
 - `SharedComponents/Atoms/`, `SharedComponents/Molecules/`, `SharedComponents/Organisms/` — reusable UI, promoted only after a second consumer exists. Route-specific UI stays in its route folder.

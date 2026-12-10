@@ -2,10 +2,14 @@ import SwiftUI
 
 public struct DesktopAgentScreen: View {
     @State private var machine: DesktopAgentMachine
+    @State private var remoteControlServer: RemoteAgentControlServer
     @State private var goal = ""
 
     public init(machine: DesktopAgentMachine) {
         _machine = State(initialValue: machine)
+        _remoteControlServer = State(
+            initialValue: RemoteAgentControlServer(machine: machine)
+        )
     }
 
     public var body: some View {
@@ -52,6 +56,7 @@ public struct DesktopAgentScreen: View {
             }
 
             stateContent
+            RemoteAgentControlPanel(server: remoteControlServer)
             Spacer()
         }
         .padding(28)
