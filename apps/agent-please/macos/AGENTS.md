@@ -104,15 +104,16 @@ of the release navigation until the remote-control feature ships.
 - `DesktopAgentScreen` is the local debug harness. `RemoteAgentServerMachine`
   exposes the task state machine over a direct TCP listener on port 47632
   (localhost/LAN for development). `RemoteAgentControlComponent` starts and
-  stops the listener. WireGuard will supply the peer address in the next slice;
-  the transport-independent protocol does not change when it lands.
+  stops the listener. WebRTC DataChannels are the primary direct transport; the
+  TCP listener remains a development fallback until WebRTC is validated end to
+  end. The transport-independent protocol does not change when it lands.
 - `RemoteAgentServerMachine.swift` owns the newline-delimited JSON commands
   (`subscribe`, `start`, `stop`, `ping`) and events (`snapshot`, `error`,
   `pong`) alongside its listener state machine. The control channel is separate
   from model inference and MCP; stop commands go straight to
   `DesktopAgentMachine`.
 - Keep the direct control listener behind the debug surface until it is bound
-  to the WireGuard interface and enrolled-device authorization is in place.
+  to the WebRTC transport and enrolled-device authorization is in place.
 
 ### Perception and reasoning
 

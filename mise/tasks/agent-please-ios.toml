@@ -12,3 +12,8 @@ run = "swift test"
 description = "Build and test the Agent Please Swift package"
 dir = "apps/agent-please/ios"
 run = "swift build && swift test"
+
+[agent-please-apple-transport-test]
+description = "Run the shared Apple WebRTC transport tests"
+dir = "apps/agent-please/apple-transport"
+run = "swift test"

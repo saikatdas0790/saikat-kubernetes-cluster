@@ -7,6 +7,7 @@ All Agent Please source lives in this directory so the product can move to anoth
 - `ios/` — native iOS shell.
 - `android/` — native Android shell.
 - `macos/` — native Swift/SwiftUI macOS app with its own Xcode project and feature package.
+- `apple-transport/` — shared Apple WebRTC transport package for direct app-to-app control and media.
 - `windows/` — native Rust/WinUI Reactor app.
 - `linux/` — native Rust egui/eframe app.
 - `brand/` — cross-platform brand strategy, design tokens, source artwork, motion contracts, and generation prompts.
@@ -22,6 +23,23 @@ The web app at `https://agentp.lease` is both the product and the canonical publ
 Use Nano Banana 3 for stills and Omni 1.2 Flash for motion studies. Record prompts and provenance in `brand/explorations/`, export optimized assets to the consuming apps, and wire them into the relevant product and marketing surfaces. Do not reuse generic Agent P art when a feature-specific scene would give the addition more personality and depth.
 
 Keep claims precise: distinguish available behavior from product principles and roadmap work, and never present an unshipped capability as live. A feature is not fully documented until a visitor and a search engine can discover what changed without signing in.
+
+## Direct device transport
+
+Use WebRTC for direct mobile-to-desktop control first. It provides the NAT
+traversal, encrypted peer connection, data channels, and media tracks without a
+custom transport. The Durable Object is limited to identity, enrollment, and
+batched signaling; prompts, tool calls, screen media, and audio stay direct
+between devices. Keep the existing newline-delimited control protocol over a
+reliable ordered data channel until the WebRTC path is validated end to end.
+
+Revisit WireGuard only if WebRTC cannot meet a concrete requirement. If that
+fallback is needed, language boundaries must remain compile-time typed: use a
+C ABI with a generated header and Swift C interop, explicit JNI declarations in
+Kotlin, or typed versioned messages over a local IPC socket. Do not use runtime
+reflection, dynamic dispatch, or stringly-typed function invocation. UniFFI is
+typed, but its generated-binding and build complexity is not justified for the
+small transport API.
 
 ## Desktop authentication
 

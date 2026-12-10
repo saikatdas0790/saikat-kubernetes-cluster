@@ -9,6 +9,7 @@ let package = Package(
         .library(name: "AgentPleaseFeature", targets: ["AgentPleaseFeature"]),
     ],
     dependencies: [
+        .package(path: "../apple-transport"),
         .package(url: "https://github.com/apple/swift-openapi-generator", from: "1.14.4"),
         .package(url: "https://github.com/apple/swift-openapi-runtime", from: "1.13.4"),
         .package(url: "https://github.com/apple/swift-openapi-urlsession", from: "1.4.0"),
@@ -24,6 +25,7 @@ let package = Package(
                 .product(name: "AWSBedrockRuntime", package: "aws-sdk-swift"),
                 .product(name: "AWSSDKIdentity", package: "aws-sdk-swift"),
                 .product(name: "WebRTC", package: "WebRTC"),
+                .product(name: "WebRTCTransport", package: "apple-transport"),
             ],
             exclude: [
                 "Routes/Auth/Tests",
