@@ -68,3 +68,6 @@ From the repository root, use the `agent-please-ios-*` mise tasks when available
   fails with "The calling process does not have an application identifier."
 - `mise run agent-please-ios-app-run` installs and launches on the booted
   simulator. Boot a simulator first and open Device Hub to interact with it.
+  The task sets `AGENT_PLEASE_API_BASE_URL` (default `http://localhost:8787`)
+  through `SIMCTL_CHILD_*`; DEBUG builds read it so pairing uses the local
+  Durable Object instead of production. Release builds ignore it.

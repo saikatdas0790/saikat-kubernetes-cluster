@@ -2,6 +2,7 @@
 description = "Build the Agent Please Android debug APK"
 dir = "apps/agent-please/android"
 run = '''
+#!/usr/bin/env bash
 set -euo pipefail
 if [[ -z "${ANDROID_HOME:-}" ]]; then
   if [[ -d "$HOME/Library/Android/sdk" ]]; then
@@ -20,6 +21,7 @@ fi
 description = "Run Agent Please Android state machine and transport tests"
 dir = "apps/agent-please/android"
 run = '''
+#!/usr/bin/env bash
 set -euo pipefail
 if [[ -z "${ANDROID_HOME:-}" ]]; then
   if [[ -d "$HOME/Library/Android/sdk" ]]; then
@@ -38,6 +40,7 @@ fi
 description = "Build and test the Agent Please Android app"
 dir = "apps/agent-please/android"
 run = '''
+#!/usr/bin/env bash
 set -euo pipefail
 if [[ -z "${ANDROID_HOME:-}" ]]; then
   if [[ -d "$HOME/Library/Android/sdk" ]]; then

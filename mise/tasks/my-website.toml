@@ -63,6 +63,7 @@ run = "mise daemons stop my-website my-website-container"
 description = "Validate my-website on prod (read-only kubectl checks)"
 depends = ["my-website-install"]
 run = '''
+#!/usr/bin/env bash
 set -euo pipefail
 echo "=== Pods ==="
 kubectl -n my-website get pods -l app=my-website -o wide

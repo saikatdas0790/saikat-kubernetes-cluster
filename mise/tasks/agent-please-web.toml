@@ -24,7 +24,7 @@ run = "mise daemons restart agent-please-web"
 description = "Run Agent Please with SvelteKit hot reload on port 5173"
 depends = ["agent-please-web-install"]
 daemons = ["agent-please-web-dev"]
-run = "echo 'Agent Please dev server is running at http://127.0.0.1:5173'"
+run = "echo \"Agent Please dev server is running at http://127.0.0.1:5173\""
 
 [agent-please-web-test]
 description = "Run Agent Please unit tests"
@@ -62,6 +62,7 @@ run = "mise daemons stop agent-please-web agent-please-web-container"
 description = "Validate Agent Please on prod (read-only kubectl checks)"
 depends = ["agent-please-web-install"]
 run = '''
+#!/usr/bin/env bash
 set -euo pipefail
 echo "=== Pods ==="
 kubectl -n agent-please-web get pods -l app.kubernetes.io/name=agent-please-web -o wide

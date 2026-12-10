@@ -2,6 +2,7 @@
 description = "Build the Agent Please Windows Reactor app"
 dir = "apps/agent-please/windows"
 run = '''
+#!/usr/bin/env bash
 set -euo pipefail
 if [[ "${OS:-}" != "Windows_NT" ]]; then
   echo "The Windows Reactor app must be built on Windows."
@@ -14,6 +15,7 @@ cargo build
 description = "Run the Agent Please Windows Reactor app locally"
 dir = "apps/agent-please/windows"
 run = '''
+#!/usr/bin/env bash
 set -euo pipefail
 if [[ "${OS:-}" != "Windows_NT" ]]; then
   echo "The Windows Reactor app must be run on Windows."
@@ -31,6 +33,7 @@ run = "cargo test"
 description = "Check Agent Please Windows portable code and build the Reactor UI on Windows"
 dir = "apps/agent-please/windows"
 run = '''
+#!/usr/bin/env bash
 set -euo pipefail
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings

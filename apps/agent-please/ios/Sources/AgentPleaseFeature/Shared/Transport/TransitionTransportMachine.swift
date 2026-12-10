@@ -174,11 +174,28 @@ public nonisolated struct TransitionTransportMachine: TransitionTransport {
     private let client: Client
 
     public init(
-        baseURL: URL = URL(string: "https://api.agentp.lease")!,
+        baseURL: URL? = nil,
         session: URLSession = .shared
     ) {
+        let resolvedBaseURL: URL
+        #if DEBUG
+        if let baseURL {
+            resolvedBaseURL = baseURL
+        } else if let value = ProcessInfo.processInfo.environment[
+            "AGENT_PLEASE_API_BASE_URL"
+        ],
+            let environmentURL = URL(string: value)
+        {
+            resolvedBaseURL = environmentURL
+        } else {
+            resolvedBaseURL = URL(string: "https://api.agentp.lease")!
+        }
+        #else
+        resolvedBaseURL = baseURL
+            ?? URL(string: "https://api.agentp.lease")!
+        #endif
         client = Client(
-            serverURL: baseURL,
+            serverURL: resolvedBaseURL,
             transport: URLSessionTransport(
                 configuration: .init(session: session)
             )

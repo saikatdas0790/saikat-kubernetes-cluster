@@ -16,13 +16,14 @@ run = "swift build && swift test"
 [agent-please-ios-app-build]
 description = "Build the Agent Please iOS app for the simulator"
 dir = "apps/agent-please/ios"
-run = "xcodebuild -project agent-please-ios.xcodeproj -scheme agent-please-ios -configuration Debug -derivedDataPath .build/xcode -destination 'generic/platform=iOS Simulator' -skipPackagePluginValidation -skipMacroValidation -allowProvisioningUpdates build CODE_SIGNING_ALLOWED=YES"
+run = "xcodebuild -project agent-please-ios.xcodeproj -scheme agent-please-ios -configuration Debug -derivedDataPath .build/xcode -destination \"generic/platform=iOS Simulator\" -skipPackagePluginValidation -skipMacroValidation -allowProvisioningUpdates build CODE_SIGNING_ALLOWED=YES"
 
 [agent-please-ios-app-run]
 description = "Build, install, and launch the Agent Please iOS app on the booted simulator"
 depends = ["agent-please-ios-app-build"]
 dir = "apps/agent-please/ios"
 run = '''
+#!/usr/bin/env bash
 set -euo pipefail
 DEVICE_ID=$(xcrun simctl list devices booted -j | jq -r '.devices[][] | select(.state == "Booted") | .udid' | head -1)
 if [[ -z "$DEVICE_ID" ]]; then
@@ -30,7 +31,8 @@ if [[ -z "$DEVICE_ID" ]]; then
   exit 1
 fi
 xcrun simctl install "$DEVICE_ID" .build/xcode/Build/Products/Debug-iphonesimulator/agent-please-ios.app
-xcrun simctl launch "$DEVICE_ID" com.atmzaiinformationtechnologyltd.agentpleaseios
+SIMCTL_CHILD_AGENT_PLEASE_API_BASE_URL="${AGENT_PLEASE_API_BASE_URL:-http://localhost:8787}" \
+  xcrun simctl launch "$DEVICE_ID" com.atmzaiinformationtechnologyltd.agentpleaseios
 '''
 
 [agent-please-apple-transport-test]

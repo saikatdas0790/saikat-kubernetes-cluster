@@ -157,7 +157,7 @@ print("PASS: retired tooling is absent and shared bootstrap retains pinned GitHu
 
 [setup]
 description = "Install system packages, repo toolchain, and Python tooling"
-run = "mise bootstrap packages apply --yes && mise install && mise run bootstrap && echo 'Environment is ready'"
+run = "mise bootstrap packages apply --yes && mise install && mise run bootstrap && echo \"Environment is ready\""
 
 [secrets-check]
 description = "Verify requested age secrets are available without printing their values"
