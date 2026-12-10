@@ -34,12 +34,12 @@ between devices. Keep the existing newline-delimited control protocol over a
 reliable ordered data channel until the WebRTC path is validated end to end.
 
 Revisit WireGuard only if WebRTC cannot meet a concrete requirement. If that
-fallback is needed, language boundaries must remain compile-time typed: use a
-C ABI with a generated header and Swift C interop, explicit JNI declarations in
-Kotlin, or typed versioned messages over a local IPC socket. Do not use runtime
-reflection, dynamic dispatch, or stringly-typed function invocation. UniFFI is
-typed, but its generated-binding and build complexity is not justified for the
-small transport API.
+fallback is needed, use UniFFI or an equivalent maintained binding generator
+that produces compile-time-typed Swift and Kotlin APIs from an IDL/schema.
+Generated bindings must preserve argument, return, event, and error types; do
+not hand-write an untyped C/JNI boundary, use runtime reflection, or dynamically
+invoke functions. The C ABI may exist only as an implementation detail beneath
+the generated bindings.
 
 ## Desktop authentication
 

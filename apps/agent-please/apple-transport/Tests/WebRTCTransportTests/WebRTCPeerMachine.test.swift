@@ -102,4 +102,73 @@ struct WebRTCPeerMachineTests {
         )
         #expect(receiving.effect == .deliver(payload))
     }
+
+    @Test
+    func twoPeersConnectAndExchangeData() async throws {
+        let offerer = WebRTCPeerMachine()
+        let answerer = WebRTCPeerMachine()
+        var receivedData: Data?
+        answerer.dataHandler = { receivedData = $0 }
+        offerer.start(role: .offerer)
+        answerer.start(role: .answerer)
+        defer {
+            offerer.stop()
+            answerer.stop()
+        }
+
+        var offer: String?
+        for _ in 0..<600 {
+            if case let .awaitingAnswer(value) = offerer.state {
+                offer = value
+                break
+            }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        guard let offer else {
+            Issue.record("The offerer did not finish gathering its SDP offer.")
+            return
+        }
+
+        answerer.send(.offerReceived(offer))
+        var answer: String?
+        for _ in 0..<600 {
+            if case let .connecting(localSDP, _) = answerer.state {
+                answer = localSDP
+                break
+            }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        guard let answer else {
+            Issue.record("The answerer did not finish gathering its SDP answer.")
+            return
+        }
+
+        offerer.send(.answerReceived(answer))
+        var connected = false
+        for _ in 0..<600 {
+            if case .connected = offerer.state,
+               case .connected = answerer.state
+            {
+                connected = true
+                break
+            }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        guard connected else {
+            Issue.record(
+                "The peers did not connect. Offerer: \(offerer.state); answerer: \(answerer.state)"
+            )
+            return
+        }
+
+        let payload = Data("ping".utf8)
+        offerer.send(.sendRequested(payload))
+        for _ in 0..<600 {
+            if receivedData != nil {
+                break
+            }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        #expect(receivedData == payload)
+    }
 }
