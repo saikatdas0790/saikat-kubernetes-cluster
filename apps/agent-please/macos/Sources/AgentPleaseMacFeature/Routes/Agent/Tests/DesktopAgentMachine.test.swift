@@ -102,12 +102,15 @@ struct DesktopAgentMachineTests {
                     isError: false
                 )
             },
+        perceive: @escaping @Sendable ([AgentToolResult]) async throws
+            -> [AgentToolResult] = { $0 },
         stop: @escaping @Sendable () async -> Void = {}
     ) -> DesktopAgentMachine.Actors {
         DesktopAgentMachine.Actors(
             prepare: prepare,
             nextTurn: nextTurn,
             callTool: callTool,
+            perceive: perceive,
             stop: stop
         )
     }
@@ -260,6 +263,132 @@ struct DesktopAgentMachineTests {
         #expect(
             transition.effect == .requestTurn(expectedTask, session, tools)
         )
+    }
+
+    @Test
+    func imageResultsUsePerceptionForTextOnlyPlanner() {
+        let result = AgentToolResult(
+            callID: "call-1",
+            name: "computer_screenshot",
+            content: [
+                .text("Screenshot captured"),
+                .image(base64: "aW1hZ2U=", mimeType: "image/png")
+            ],
+            isError: false
+        )
+        let transition = DesktopAgentMachine.transition(
+            from: .running(task(), session, tools),
+            on: .toolResultsReceived(
+                taskID: taskID,
+                generation: 0,
+                results: [result]
+            )
+        )
+
+        #expect(
+            transition.state == .running(task(), session, tools)
+        )
+        #expect(
+            transition.effect == .perceive(
+                task(),
+                session,
+                tools,
+                [result]
+            )
+        )
+    }
+
+    @Test
+    func imageResultsGoDirectlyToAVisionPlanner() {
+        let visionSession = AgentProviderSession(
+            provider: .googleGeminiNeon,
+            transport: .google(
+                projectId: "project",
+                location: "us",
+                modelId: "gemini-4-neon",
+                accessToken: "token",
+                expiresAt: Date(timeIntervalSince1970: 1_800_000_000)
+            )
+        )
+        let result = AgentToolResult(
+            callID: "call-1",
+            name: "computer_screenshot",
+            content: [
+                .image(base64: "aW1hZ2U=", mimeType: "image/png")
+            ],
+            isError: false
+        )
+        let transition = DesktopAgentMachine.transition(
+            from: .running(task(), visionSession, tools),
+            on: .toolResultsReceived(
+                taskID: taskID,
+                generation: 0,
+                results: [result]
+            )
+        )
+        var expectedTask = task()
+        expectedTask.messages.append(.toolResults([result]))
+
+        #expect(
+            transition.state == .running(
+                expectedTask,
+                visionSession,
+                tools
+            )
+        )
+        #expect(
+            transition.effect == .requestTurn(
+                expectedTask,
+                visionSession,
+                tools
+            )
+        )
+    }
+
+    @Test
+    func perceptionResultsAreAddedBeforeTheNextTurn() {
+        let result = AgentToolResult(
+            callID: "call-1",
+            name: "computer_screenshot",
+            content: [.text("Screen perception (JSON): {}")],
+            isError: false
+        )
+        let transition = DesktopAgentMachine.transition(
+            from: .running(task(), session, tools),
+            on: .perceptionCompleted(
+                taskID: taskID,
+                generation: 0,
+                results: [result]
+            )
+        )
+        var expectedTask = task()
+        expectedTask.messages.append(.toolResults([result]))
+
+        #expect(
+            transition.state == .running(expectedTask, session, tools)
+        )
+        #expect(
+            transition.effect == .requestTurn(
+                expectedTask,
+                session,
+                tools
+            )
+        )
+    }
+
+    @Test
+    func perceptionObservationParsesCodeFencedJSON() {
+        let observation = AgentPerceptionObservation.parse(
+            """
+            ```json
+            {"summary":"A save dialog","visibleText":["Save"],"elements":[{"id":"save","role":"button","label":"Save","bounds":[10,20,100,40],"confidence":0.98}],"confidence":0.95,"requiresVisualReasoning":false}
+            ```
+            """
+        )
+
+        #expect(observation?.summary == "A save dialog")
+        #expect(observation?.elements.first?.id == "save")
+        #expect(observation?.requiresVisualReasoning == false)
     }
 
     @Test

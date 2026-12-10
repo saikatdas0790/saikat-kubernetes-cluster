@@ -2,12 +2,14 @@ import SwiftUI
 
 public struct RemoteAgentScreen: View {
     @State private var machine: RemoteAgentClientMachine
+    @State private var webRTC: RemoteAgentWebRTCMachine
     @State private var host = "127.0.0.1"
-    @State private var port = "47632"
+    @State private var port = String(RemoteAgentWebRTCMachine.clientPort)
     @State private var goal = ""
 
     public init(machine: RemoteAgentClientMachine) {
         _machine = State(initialValue: machine)
+        _webRTC = State(initialValue: RemoteAgentWebRTCMachine())
     }
 
     public var body: some View {
@@ -18,6 +20,7 @@ public struct RemoteAgentScreen: View {
                     imageSize: 110
                 )
 
+                RemoteAgentWebRTCComponent(webRTC: webRTC)
                 connectionCard
                 taskCard
                 stateContent
@@ -32,6 +35,16 @@ public struct RemoteAgentScreen: View {
             if case let .connected(host, port, _) = state {
                 self.host = host
                 self.port = String(port)
+            }
+        }
+        .onChange(of: webRTC.state) { _, state in
+            if case .connected = state {
+                machine.send(
+                    .connectRequested(
+                        host: "127.0.0.1",
+                        port: RemoteAgentWebRTCMachine.clientPort
+                    )
+                )
             }
         }
     }

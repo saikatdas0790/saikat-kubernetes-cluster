@@ -1,6 +1,7 @@
 import Foundation
 import Network
 import Testing
+import WebRTCTransport
 @testable import AgentPleaseMacFeature
 
 @MainActor
@@ -271,5 +272,106 @@ struct RemoteAgentServerMachineTests {
         #expect(snapshot.state == .failed)
         #expect(snapshot.message == "Enter a task first.")
         #expect(snapshot.taskID == nil)
+    }
+
+    @Test
+    func connectedPeerDoesNotRestartThePipe() {
+        let peerConnected = WebRTCPeerMachine.State.connected(
+            localSDP: "local",
+            remoteSDP: "remote"
+        )
+        let transition = RemoteAgentWebRTCMachine.transition(
+            from: .connected,
+            on: .peerStateChanged(peerConnected)
+        )
+
+        #expect(transition.state == .connected)
+        #expect(transition.effect == nil)
+    }
+
+    @Test
+    func webRTCServerDeliversSnapshotsAndAnswersCommands() async throws {
+        let machine = DesktopAgentMachine(actors: .preview)
+        let server = RemoteAgentServerMachine(machine: machine)
+        server.start(port: 0)
+        defer {
+            server.stop()
+        }
+        try await waitForRemoteCondition {
+            if case .running = server.state {
+                return true
+            }
+            return false
+        }
+        guard case let .running(serverPort, _) = server.state else {
+            Issue.record("The server did not start")
+            return
+        }
+
+        let answerer = WebRTCPeerMachine()
+        let webRTC = RemoteAgentWebRTCMachine(serverPort: serverPort)
+        var receiveBuffer = Data()
+        var events: [RemoteAgentEvent] = []
+        answerer.dataHandler = { data in
+            receiveBuffer.append(data)
+            events.append(
+                contentsOf: (try? RemoteAgentFrameCodec.decode(
+                    RemoteAgentEvent.self,
+                    from: &receiveBuffer
+                )) ?? []
+            )
+        }
+        answerer.start(role: .answerer)
+        webRTC.start()
+        defer {
+            webRTC.stop()
+            answerer.stop()
+        }
+
+        try await waitForRemoteCondition {
+            if case .awaitingAnswer = webRTC.state {
+                return true
+            }
+            return false
+        }
+        guard case let .awaitingAnswer(offer) = webRTC.state else {
+            Issue.record("The WebRTC offer was not created")
+            return
+        }
+        answerer.send(.offerReceived(offer))
+
+        var answer: String?
+        for _ in 0..<1000 {
+            if case let .connecting(localSDP, _) = answerer.state {
+                answer = localSDP
+                break
+            }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        guard let answer else {
+            Issue.record("The WebRTC answer was not created")
+            return
+        }
+        webRTC.acceptAnswer(answer)
+
+        try await waitForRemoteCondition(timeout: .seconds(10)) {
+            webRTC.state == .connected
+        }
+        try await waitForRemoteCondition(timeout: .seconds(10)) {
+            events.contains { event in
+                if case .snapshot = event {
+                    return true
+                }
+                return false
+            }
+        }
+
+        let ping = try RemoteAgentFrameCodec.encode(
+            RemoteAgentCommand.ping
+        )
+        answerer.send(.sendRequested(ping))
+        try await waitForRemoteCondition(timeout: .seconds(10)) {
+            events.contains(.pong)
+        }
     }
 }

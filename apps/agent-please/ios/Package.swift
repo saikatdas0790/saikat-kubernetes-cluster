@@ -52,7 +52,10 @@ let package = Package(
         ),
         .testTarget(
             name: "AgentPleaseFeatureRemoteAgentTests",
-            dependencies: ["AgentPleaseFeature"],
+            dependencies: [
+                "AgentPleaseFeature",
+                .product(name: "WebRTCTransport", package: "apple-transport"),
+            ],
             path: "Sources/AgentPleaseFeature/Routes/RemoteAgent/Tests"
         ),
     ]

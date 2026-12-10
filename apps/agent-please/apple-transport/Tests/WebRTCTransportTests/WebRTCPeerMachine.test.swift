@@ -83,6 +83,17 @@ struct WebRTCPeerMachineTests {
     }
 
     @Test
+    func failedPeerCanRestart() {
+        let restarted = WebRTCPeerMachine.transition(
+            from: .failed(message: "Unavailable"),
+            on: .start(role: .offerer)
+        )
+
+        #expect(restarted.state == .creatingOffer)
+        #expect(restarted.effect == .createOffer)
+    }
+
+    @Test
     func connectedDataChannelSendsAndDeliversMessages() {
         let connected = WebRTCPeerMachine.State.connected(
             localSDP: "local",

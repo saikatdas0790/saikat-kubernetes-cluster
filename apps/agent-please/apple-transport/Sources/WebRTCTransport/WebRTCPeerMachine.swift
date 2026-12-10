@@ -54,6 +54,7 @@ public final class WebRTCPeerMachine {
     }
 
     public private(set) var state: State = .idle
+    public var stateHandler: ((State) -> Void)?
     public var dataHandler: ((Data) -> Void)?
 
     private let iceServers: [String]
@@ -74,15 +75,18 @@ public final class WebRTCPeerMachine {
     public func send(_ event: Event) {
         let transition = Self.transition(from: state, on: event)
         state = transition.state
+        stateHandler?(state)
         run(transition.effect)
     }
 
     public static func transition(from state: State, on event: Event) -> Transition {
         switch (state, event) {
-        case (.idle, .start(.offerer)):
+        case (.idle, .start(.offerer)),
+             (.failed, .start(.offerer)):
             return Transition(state: .creatingOffer, effect: .createOffer)
 
-        case (.idle, .start(.answerer)):
+        case (.idle, .start(.answerer)),
+             (.failed, .start(.answerer)):
             return Transition(state: .awaitingOffer, effect: .prepareAnswerer)
 
         case (.creatingOffer, .localDescriptionGathered(let offer)):

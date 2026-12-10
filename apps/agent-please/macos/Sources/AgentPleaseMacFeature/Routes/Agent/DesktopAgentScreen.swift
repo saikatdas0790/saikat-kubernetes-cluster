@@ -3,12 +3,16 @@ import SwiftUI
 public struct DesktopAgentScreen: View {
     @State private var machine: DesktopAgentMachine
     @State private var remoteAgentServer: RemoteAgentServerMachine
+    @State private var remoteAgentWebRTC: RemoteAgentWebRTCMachine
     @State private var goal = ""
 
     public init(machine: DesktopAgentMachine) {
         _machine = State(initialValue: machine)
         _remoteAgentServer = State(
             initialValue: RemoteAgentServerMachine(machine: machine)
+        )
+        _remoteAgentWebRTC = State(
+            initialValue: RemoteAgentWebRTCMachine()
         )
     }
 
@@ -57,6 +61,10 @@ public struct DesktopAgentScreen: View {
 
             stateContent
             RemoteAgentControlComponent(server: remoteAgentServer)
+            RemoteAgentWebRTCComponent(
+                server: remoteAgentServer,
+                webRTC: remoteAgentWebRTC
+            )
             Spacer()
         }
         .padding(28)

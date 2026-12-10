@@ -38,7 +38,10 @@ let package = Package(
         ),
         .testTarget(
             name: "AgentPleaseMacFeatureAgentTests",
-            dependencies: ["AgentPleaseMacFeature"],
+            dependencies: [
+                "AgentPleaseMacFeature",
+                .product(name: "WebRTCTransport", package: "apple-transport"),
+            ],
             path: "Sources/AgentPleaseMacFeature/Routes/Agent/Tests"
         ),
         .testTarget(

@@ -12,6 +12,12 @@ private let desktopAgentSystemPrompt = """
 You are Agent Please, a desktop automation agent. Complete the user's task with the available tools. Prefer browser DOM and accessibility tools over raw coordinates. Never ask for or type passwords, OTPs, or payment credentials; stop and explain when the user must enter them. When the task is complete, respond with a concise summary of what happened.
 """
 
+private let desktopAgentPerceptionPrompt = """
+You are the perception system for a desktop automation agent. Analyze the provided screenshot and tool context. Return only JSON with this shape:
+{"summary":"what is visible","visibleText":["important text"],"elements":[{"id":"stable-id","role":"button","label":"Save","bounds":[0,0,100,40],"confidence":0.95}],"confidence":0.9,"requiresVisualReasoning":false}
+Use pixel coordinates relative to the image for bounds. Include only elements relevant to the current task. Set requiresVisualReasoning to true when the next action depends on visual details that cannot be represented confidently in this JSON.
+"""
+
 private struct DesktopAgentMCPServerConfiguration: Codable, Sendable {
     let name: String
     let command: String
@@ -273,7 +279,8 @@ private struct DesktopAgentThinkingSessionClient: Sendable {
     let configuration: DesktopAuthConfiguration
 
     func createSession(
-        provider: AgentProvider? = nil
+        provider: AgentProvider? = nil,
+        excludedProviders: [AgentProvider] = []
     ) async throws -> AgentProviderSession {
         guard let credentials = try DesktopKeychainStore().read() else {
             throw DesktopAgentError(
@@ -291,14 +298,21 @@ private struct DesktopAgentThinkingSessionClient: Sendable {
                 )
             ]
         )
-        let excludedProviders = provider.map { selectedProvider in
-            Components.Schemas.ThinkingProvider.allCases.filter {
-                $0.rawValue != selectedProvider.rawValue
+        let excluded: [Components.Schemas.ThinkingProvider]?
+        if let provider {
+            excluded = Components.Schemas.ThinkingProvider.allCases.filter {
+                $0.rawValue != provider.rawValue
             }
+        } else if !excludedProviders.isEmpty {
+            excluded = excludedProviders.compactMap {
+                Components.Schemas.ThinkingProvider(rawValue: $0.rawValue)
+            }
+        } else {
+            excluded = nil
         }
         let request = Components.Schemas.ThinkingSessionRequestedRequest(
             _type: .thinking_period_session_period_requested,
-            payload: .init(excludedProviders: excludedProviders)
+            payload: .init(excludedProviders: excluded)
         )
         let output = try await client.postUserTransition(
             Operations.postUserTransition.Input(
@@ -406,58 +420,96 @@ extension DesktopAgentMachine.Actors {
                 return (session, tools)
             },
             nextTurn: { session, messages, tools in
+                func respond(
+                    using activeSession: AgentProviderSession
+                ) async throws -> AgentModelTurn {
+                    switch activeSession.transport {
+                    case let .aws(
+                        region,
+                        modelId,
+                        accessKeyId,
+                        secretAccessKey,
+                        sessionToken,
+                        _
+                    ):
+                        return try await DesktopAgentAWSProviderClient(
+                            region: region,
+                            modelId: modelId,
+                            accessKeyId: accessKeyId,
+                            secretAccessKey: secretAccessKey,
+                            sessionToken: sessionToken
+                        ).respond(messages: messages, tools: tools)
+                    case let .google(
+                        projectId,
+                        location,
+                        modelId,
+                        accessToken,
+                        _
+                    ):
+                        return try await DesktopAgentGoogleProviderClient(
+                            projectId: projectId,
+                            location: location,
+                            modelId: modelId,
+                            accessToken: accessToken
+                        ).respond(messages: messages, tools: tools)
+                    case let .azure(
+                        endpoint,
+                        deployment,
+                        accessToken,
+                        _
+                    ):
+                        return try await DesktopAgentAzureProviderClient(
+                            endpoint: endpoint,
+                            deployment: deployment,
+                            accessToken: accessToken
+                        ).respond(messages: messages, tools: tools)
+                    }
+                }
+
                 var activeSession = session
                 if activeSession.expiresAt.timeIntervalSinceNow < 60 {
                     activeSession = try await sessionClient.createSession(
                         provider: activeSession.provider
                     )
                 }
-                let turn: AgentModelTurn
-                switch activeSession.transport {
-                case let .aws(
-                    region,
-                    modelId,
-                    accessKeyId,
-                    secretAccessKey,
-                    sessionToken,
-                    _
-                ):
-                    turn = try await DesktopAgentAWSProviderClient(
-                        region: region,
-                        modelId: modelId,
-                        accessKeyId: accessKeyId,
-                        secretAccessKey: secretAccessKey,
-                        sessionToken: sessionToken
-                    ).respond(messages: messages, tools: tools)
-                case let .google(
-                    projectId,
-                    location,
-                    modelId,
-                    accessToken,
-                    _
-                ):
-                    turn = try await DesktopAgentGoogleProviderClient(
-                        projectId: projectId,
-                        location: location,
-                        modelId: modelId,
-                        accessToken: accessToken
-                    ).respond(messages: messages, tools: tools)
-                case let .azure(
-                    endpoint,
-                    deployment,
-                    accessToken,
-                    _
-                ):
-                    turn = try await DesktopAgentAzureProviderClient(
-                        endpoint: endpoint,
-                        deployment: deployment,
-                        accessToken: accessToken
-                    ).respond(messages: messages, tools: tools)
+                do {
+                    let turn = try await respond(using: activeSession)
+                    return (activeSession, turn)
+                } catch is CancellationError {
+                    throw CancellationError()
+                } catch {
+                    let fallbackSession = try await sessionClient.createSession(
+                        excludedProviders: [activeSession.provider]
+                    )
+                    let turn = try await respond(using: fallbackSession)
+                    return (fallbackSession, turn)
                 }
-                return (activeSession, turn)
             },
             callTool: { call in
                 try await DesktopAgentMCPHost.shared.callTool(call)
+            },
+            perceive: { results in
+                let perceptionSession = try await sessionClient.createSession(
+                    excludedProviders: [.amazonErgo]
+                )
+                let client = DesktopAgentPerceptionClient(
+                    session: perceptionSession
+                )
+                var perceivedResults: [AgentToolResult] = []
+                for result in results {
+                    let hasImages = result.content.contains { content in
+                        if case .image = content {
+                            return true
+                        }
+                        return false
+                    }
+                    if hasImages {
+                        perceivedResults.append(try await client.perceive(result))
+                    } else {
+                        perceivedResults.append(result)
+                    }
+                }
+                return perceivedResults
             },
             stop: {
                 await DesktopAgentMCPHost.shared.stop()
@@ -507,11 +559,12 @@ struct DesktopAgentAWSProviderClient: Sendable {
 
     func respond(
         messages: [AgentMessage],
-        tools: [AgentTool]
+        tools: [AgentTool],
+        systemPrompt: String = desktopAgentSystemPrompt
     ) async throws -> AgentModelTurn {
         var body: [String: AgentJSONValue] = [
             "system": .array([
-                .object(["text": .string(desktopAgentSystemPrompt)])
+                .object(["text": .string(systemPrompt)])
             ]),
             "messages": .array(messages.map(converseMessage))
         ]
@@ -762,12 +815,13 @@ struct DesktopAgentGoogleProviderClient: Sendable {
 
     func respond(
         messages: [AgentMessage],
-        tools: [AgentTool]
+        tools: [AgentTool],
+        systemPrompt: String = desktopAgentSystemPrompt
     ) async throws -> AgentModelTurn {
         var body: [String: AgentJSONValue] = [
             "systemInstruction": .object([
                 "parts": .array([
-                    .object(["text": .string(desktopAgentSystemPrompt)])
+                    .object(["text": .string(systemPrompt)])
                 ])
             ]),
             "contents": .array(messages.map(geminiContent))
@@ -947,11 +1001,12 @@ struct DesktopAgentAzureProviderClient: Sendable {
 
     func respond(
         messages: [AgentMessage],
-        tools: [AgentTool]
+        tools: [AgentTool],
+        systemPrompt: String = desktopAgentSystemPrompt
     ) async throws -> AgentModelTurn {
         var body: [String: AgentJSONValue] = [
             "model": .string(deployment),
-            "instructions": .string(desktopAgentSystemPrompt),
+            "instructions": .string(systemPrompt),
             "input": .array(messages.flatMap(responseInputItems))
         ]
         if !tools.isEmpty {
@@ -1144,6 +1199,98 @@ struct DesktopAgentAzureProviderClient: Sendable {
     }
 }
 
+struct DesktopAgentPerceptionClient: Sendable {
+    let session: AgentProviderSession
+
+    func perceive(_ result: AgentToolResult) async throws -> AgentToolResult {
+        let textContext = result.content.compactMap { content -> String? in
+            guard case let .text(text) = content else {
+                return nil
+            }
+            return text
+        }.joined(separator: "\n")
+        let images = result.content.filter { content in
+            if case .image = content {
+                return true
+            }
+            return false
+        }
+        let prompt = """
+        Analyze the screenshot attached to tool result \(result.name).
+        Tool context:
+        \(textContext)
+        """
+        let request = AgentToolResult(
+            callID: result.callID,
+            name: result.name,
+            content: [.text(prompt)] + images,
+            isError: result.isError
+        )
+        let turn: AgentModelTurn
+        switch session.transport {
+        case .aws:
+            throw DesktopAgentError(
+                message: "Perception requires a multimodal provider."
+            )
+        case let .google(
+            projectId,
+            location,
+            modelId,
+            accessToken,
+            _
+        ):
+            turn = try await DesktopAgentGoogleProviderClient(
+                projectId: projectId,
+                location: location,
+                modelId: modelId,
+                accessToken: accessToken
+            ).respond(
+                messages: [.toolResults([request])],
+                tools: [],
+                systemPrompt: desktopAgentPerceptionPrompt
+            )
+        case let .azure(
+            endpoint,
+            deployment,
+            accessToken,
+            _
+        ):
+            turn = try await DesktopAgentAzureProviderClient(
+                endpoint: endpoint,
+                deployment: deployment,
+                accessToken: accessToken
+            ).respond(
+                messages: [.toolResults([request])],
+                tools: [],
+                systemPrompt: desktopAgentPerceptionPrompt
+            )
+        }
+        guard case let .message(text) = turn else {
+            throw DesktopAgentError(
+                message: "The perception provider returned an unexpected response."
+            )
+        }
+        let perceptionText: String
+        if let observation = AgentPerceptionObservation.parse(text) {
+            perceptionText = "Screen perception (JSON):\n\(observation.plannerText)"
+        } else {
+            perceptionText = "Screen perception:\n\(text)"
+        }
+        let preservedText = result.content.filter { content in
+            if case .text = content {
+                return true
+            }
+            return false
+        }
+        return AgentToolResult(
+            callID: result.callID,
+            name: result.name,
+            content: preservedText + [.text(perceptionText)],
+            isError: result.isError
+        )
+    }
+}
+
 public indirect enum AgentJSONValue: Codable, Equatable, Sendable {
     case null
     case bool(Bool)
@@ -1260,6 +1407,47 @@ public enum AgentToolContent: Equatable, Sendable {
     case image(base64: String, mimeType: String)
 }
 
+public struct AgentPerceptionObservation: Codable, Equatable, Sendable {
+    public struct Element: Codable, Equatable, Sendable {
+        public let id: String
+        public let role: String
+        public let label: String
+        public let bounds: [Double]
+        public let confidence: Double
+    }
+
+    public let summary: String
+    public let visibleText: [String]
+    public let elements: [Element]
+    public let confidence: Double
+    public let requiresVisualReasoning: Bool
+
+    public static func parse(_ text: String) -> AgentPerceptionObservation? {
+        var json = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if json.hasPrefix("```"), let firstNewline = json.firstIndex(of: "\n") {
+            json = String(json[json.index(after: firstNewline)...])
+            if let closingFence = json.range(of: "```", options: .backwards) {
+                json = String(json[..<closingFence.lowerBound])
+            }
+        }
+        return try? JSONDecoder().decode(
+            AgentPerceptionObservation.self,
+            from: Data(json.utf8)
+        )
+    }
+
+    public var plannerText: String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        guard let data = try? encoder.encode(self),
+              let json = String(data: data, encoding: .utf8)
+        else {
+            return summary
+        }
+        return json
+    }
+}
+
 public struct AgentToolResult: Equatable, Sendable {
     public let callID: String
     public let name: String
@@ -1338,6 +1526,15 @@ public struct AgentProviderSession: Equatable, Sendable {
             expiresAt
         }
     }
+
+    public var supportsVision: Bool {
+        switch transport {
+        case .aws:
+            false
+        case .google, .azure:
+            true
+        }
+    }
 }
 
 public struct AgentTask: Equatable, Identifiable, Sendable {
@@ -1413,6 +1610,11 @@ public final class DesktopAgentMachine {
             generation: Int,
             results: [AgentToolResult]
         )
+        case perceptionCompleted(
+            taskID: UUID,
+            generation: Int,
+            results: [AgentToolResult]
+        )
         case stopRequested
         case stopFinished(taskID: UUID, generation: Int)
         case failed(taskID: UUID?, generation: Int?, message: String)
@@ -1427,6 +1629,12 @@ public final class DesktopAgentMachine {
             AgentProviderSession,
             [AgentTool],
             [AgentToolCall]
+        )
+        case perceive(
+            AgentTask,
+            AgentProviderSession,
+            [AgentTool],
+            [AgentToolResult]
         )
         case stop(AgentTask)
     }
@@ -1453,6 +1661,8 @@ public final class DesktopAgentMachine {
         ) async throws -> (AgentProviderSession, AgentModelTurn)
         public var callTool: @Sendable (AgentToolCall) async throws
             -> AgentToolResult
+        public var perceive: @Sendable ([AgentToolResult]) async throws
+            -> [AgentToolResult]
         public var stop: @Sendable () async -> Void
 
         public init(
@@ -1467,11 +1677,14 @@ public final class DesktopAgentMachine {
             ) async throws -> (AgentProviderSession, AgentModelTurn),
             callTool: @escaping @Sendable (AgentToolCall) async throws
                 -> AgentToolResult,
+            perceive: @escaping @Sendable ([AgentToolResult]) async throws
+                -> [AgentToolResult] = { $0 },
             stop: @escaping @Sendable () async -> Void
         ) {
             self.prepare = prepare
             self.nextTurn = nextTurn
             self.callTool = callTool
+            self.perceive = perceive
             self.stop = stop
         }
     }
@@ -1561,6 +1774,35 @@ public final class DesktopAgentMachine {
             }
 
         case let (.running(task, session, tools), .toolResultsReceived(
+            taskID,
+            generation,
+            results
+        )):
+            guard task.id == taskID, task.generation == generation else {
+                return Transition(state: state)
+            }
+            let hasImages = results.contains { result in
+                result.content.contains { content in
+                    if case .image = content {
+                        return true
+                    }
+                    return false
+                }
+            }
+            if !session.supportsVision && hasImages {
+                return Transition(
+                    state: state,
+                    effect: .perceive(task, session, tools, results)
+                )
+            }
+            var runningTask = task
+            runningTask.messages.append(.toolResults(results))
+            return Transition(
+                state: .running(runningTask, session, tools),
+                effect: .requestTurn(runningTask, session, tools)
+            )
+
+        case let (.running(task, session, tools), .perceptionCompleted(
             taskID,
             generation,
             results
@@ -1699,6 +1941,29 @@ public final class DesktopAgentMachine {
                             taskID: task.id,
                             generation: task.generation,
                             results: results
+                        )
+                    )
+                } catch is CancellationError {
+                    return
+                } catch {
+                    send(
+                        .failed(
+                            taskID: task.id,
+                            generation: task.generation,
+                            message: error.localizedDescription
+                        )
+                    )
+                }
+
+            case let .perceive(task, _, _, results):
+                do {
+                    let perceivedResults = try await actors.perceive(results)
+                    try Task.checkCancellation()
+                    send(
+                        .perceptionCompleted(
+                            taskID: task.id,
+                            generation: task.generation,
+                            results: perceivedResults
                         )
                     )
                 } catch is CancellationError {
