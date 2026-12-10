@@ -59,3 +59,12 @@ From this directory:
 - `swift test`
 
 From the repository root, use the `agent-please-ios-*` mise tasks when available. The app target can also be built from `agent-please-ios.xcodeproj`.
+
+- `mise run agent-please-ios-app-build` builds a signed simulator app. It passes
+  `-skipPackagePluginValidation -skipMacroValidation` because Xcode 27 rejects
+  the AWS Smithy build-tool plugin before compiling the app; the package itself
+  builds and tests successfully. Keep `CODE_SIGNING_ALLOWED=YES`: a
+  `CODE_SIGNING_ALLOWED=NO` build has no application identifier and WebAuthn
+  fails with "The calling process does not have an application identifier."
+- `mise run agent-please-ios-app-run` installs and launches on the booted
+  simulator. Boot a simulator first and open Device Hub to interact with it.

@@ -16,7 +16,7 @@ run = "swift test && xcodebuild -project agent-please-macos.xcodeproj -scheme ag
 [agent-please-macos-run]
 description = "Build and launch Agent Please macOS"
 dir = "apps/agent-please/macos"
-demons = ["agent-please-web-dev", "agent-please-durable-object"]
+daemons = ["agent-please-web-dev", "agent-please-durable-object"]
 run = "xcodebuild -project agent-please-macos.xcodeproj -scheme agent-please-macos -configuration Debug -derivedDataPath .build/xcode -destination 'platform=macOS' build CODE_SIGNING_ALLOWED=NO && open .build/xcode/Build/Products/Debug/agent-please-macos.app"
 
 [agent-please-macos-package]

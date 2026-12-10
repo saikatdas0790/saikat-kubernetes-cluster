@@ -9,7 +9,7 @@ struct RemoteAgentControlComponent: View {
             Text("Direct remote control")
                 .font(.headline)
             Text(
-                "Starts a direct control listener for the iOS controller. WireGuard will supply the peer address in the next slice."
+                "Starts a direct TCP listener for local development. Use the WebRTC transport below for the iOS controller."
             )
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
