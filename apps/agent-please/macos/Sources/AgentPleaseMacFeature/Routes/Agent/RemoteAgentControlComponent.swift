@@ -1,8 +1,8 @@
 import SwiftUI
 
-struct RemoteAgentControlPanel: View {
-    let server: RemoteAgentControlServer
-    @State private var port = String(RemoteAgentControlServer.defaultPort)
+struct RemoteAgentControlComponent: View {
+    let server: RemoteAgentServerMachine
+    @State private var port = String(RemoteAgentServerMachine.defaultPort)
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -25,7 +25,7 @@ struct RemoteAgentControlPanel: View {
                     } else {
                         server.start(
                             port: UInt16(port)
-                                ?? RemoteAgentControlServer.defaultPort
+                                ?? RemoteAgentServerMachine.defaultPort
                         )
                     }
                 }
@@ -72,8 +72,8 @@ struct RemoteAgentControlPanel: View {
 }
 
 #Preview {
-    RemoteAgentControlPanel(
-        server: RemoteAgentControlServer(
+    RemoteAgentControlComponent(
+        server: RemoteAgentServerMachine(
             machine: DesktopAgentMachine(actors: .preview)
         )
     )

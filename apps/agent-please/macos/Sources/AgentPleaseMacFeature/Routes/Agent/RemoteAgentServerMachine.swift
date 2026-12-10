@@ -3,7 +3,7 @@ import Network
 
 @MainActor
 @Observable
-public final class RemoteAgentControlServer {
+public final class RemoteAgentServerMachine {
     public enum State: Equatable {
         case stopped
         case starting(port: UInt16)
@@ -61,7 +61,7 @@ public final class RemoteAgentControlServer {
     }
 
     public func start(
-        port: UInt16 = RemoteAgentControlServer.defaultPort
+        port: UInt16 = RemoteAgentServerMachine.defaultPort
     ) {
         send(.startRequested(port: port))
     }

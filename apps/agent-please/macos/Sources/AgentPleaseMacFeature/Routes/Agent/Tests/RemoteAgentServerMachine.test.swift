@@ -56,11 +56,11 @@ private func waitForRemoteCondition(
 }
 
 @MainActor
-struct RemoteAgentProtocolTests {
+struct RemoteAgentServerMachineTests {
     @Test
     func directServerAcceptsAConnectionAndAnswersCommands() async throws {
         let machine = DesktopAgentMachine(actors: .preview)
-        let server = RemoteAgentControlServer(machine: machine)
+        let server = RemoteAgentServerMachine(machine: machine)
         server.start(port: 0)
         defer {
             server.stop()
@@ -121,7 +121,7 @@ struct RemoteAgentProtocolTests {
 
     @Test
     func serverTransitionsStartTheListener() {
-        let transition = RemoteAgentControlServer.transition(
+        let transition = RemoteAgentServerMachine.transition(
             from: .stopped,
             on: .startRequested(port: 47632)
         )
@@ -145,7 +145,7 @@ struct RemoteAgentProtocolTests {
         defer {
             connection.cancel()
         }
-        let opened = RemoteAgentControlServer.transition(
+        let opened = RemoteAgentServerMachine.transition(
             from: .running(port: 47632, connectionIDs: []),
             on: .connectionOpened(identifier, connection)
         )
@@ -160,7 +160,7 @@ struct RemoteAgentProtocolTests {
             return
         }
 
-        let closed = RemoteAgentControlServer.transition(
+        let closed = RemoteAgentServerMachine.transition(
             from: opened.state,
             on: .connectionClosed(identifier)
         )
@@ -178,7 +178,7 @@ struct RemoteAgentProtocolTests {
 
     @Test
     func serverTransitionsStopFromAnyActiveState() {
-        let starting = RemoteAgentControlServer.transition(
+        let starting = RemoteAgentServerMachine.transition(
             from: .starting(port: 47632),
             on: .stopRequested
         )
@@ -188,7 +188,7 @@ struct RemoteAgentProtocolTests {
             return
         }
 
-        let failed = RemoteAgentControlServer.transition(
+        let failed = RemoteAgentServerMachine.transition(
             from: .failed(port: 47632, message: "Unavailable"),
             on: .stopRequested
         )

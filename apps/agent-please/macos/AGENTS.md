@@ -101,12 +101,12 @@ of the release navigation until the remote-control feature ships.
 - Provider order is AWS Ergo, Gemini 4 Neon, then Azure GPT-6.2 Sol. Ergo is
   text-only, so image tool output is replaced with a text notice for that
   provider. Visual workflows should fall back to Neon or Sol.
-- `DesktopAgentScreen` is the local debug harness. `RemoteAgentControlServer`
+- `DesktopAgentScreen` is the local debug harness. `RemoteAgentServerMachine`
   exposes the task state machine over a direct TCP listener on port 47632
-  (localhost/LAN for development). `RemoteAgentControlPanel` starts and stops
-  the listener. WireGuard will supply the peer address in the next slice; the
-  transport-independent protocol does not change when it lands.
-- `RemoteAgentControlServer.swift` owns the newline-delimited JSON commands
+  (localhost/LAN for development). `RemoteAgentControlComponent` starts and
+  stops the listener. WireGuard will supply the peer address in the next slice;
+  the transport-independent protocol does not change when it lands.
+- `RemoteAgentServerMachine.swift` owns the newline-delimited JSON commands
   (`subscribe`, `start`, `stop`, `ping`) and events (`snapshot`, `error`,
   `pong`) alongside its listener state machine. The control channel is separate
   from model inference and MCP; stop commands go straight to
