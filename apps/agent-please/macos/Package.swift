@@ -22,6 +22,11 @@ let package = Package(
                 .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
                 .product(name: "OpenAPIURLSession", package: "swift-openapi-urlsession"),
             ],
+            exclude: [
+                "App/Tests",
+                "Routes/Agent/Tests",
+                "Routes/Auth/Tests",
+            ],
             swiftSettings: [
                 .enableUpcomingFeature("ApproachableConcurrency"),
             ],
@@ -29,6 +34,20 @@ let package = Package(
                 .plugin(name: "OpenAPIGenerator", package: "swift-openapi-generator"),
             ]
         ),
-        .testTarget(name: "AgentPleaseMacFeatureTests", dependencies: ["AgentPleaseMacFeature"]),
+        .testTarget(
+            name: "AgentPleaseMacFeatureAgentTests",
+            dependencies: ["AgentPleaseMacFeature"],
+            path: "Sources/AgentPleaseMacFeature/Routes/Agent/Tests"
+        ),
+        .testTarget(
+            name: "AgentPleaseMacFeatureAuthTests",
+            dependencies: ["AgentPleaseMacFeature"],
+            path: "Sources/AgentPleaseMacFeature/Routes/Auth/Tests"
+        ),
+        .testTarget(
+            name: "AgentPleaseMacFeatureAppTests",
+            dependencies: ["AgentPleaseMacFeature"],
+            path: "Sources/AgentPleaseMacFeature/App/Tests"
+        ),
     ]
 )

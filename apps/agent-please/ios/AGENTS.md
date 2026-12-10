@@ -14,6 +14,7 @@ Mirror the web app's route hierarchy and shared-component tiers:
 - `Routes/Live/` — `LiveConversationMachine.swift` (state, actor factories, nested audio/WebRTC resource state machines, and platform resource bridges) and `LiveConversationScreen.swift`. Transport and audio resources are held in machine context; there are no manager actors or helper files.
 - `Shared/Theme/` and `Shared/Transport/` — brand tokens and the generated-client transport.
 - `SharedComponents/Atoms/`, `SharedComponents/Molecules/`, `SharedComponents/Organisms/` — reusable UI, promoted only after a second consumer exists. Route-specific UI stays in its route folder.
+- Tests are colocated in each feature's `Tests/` directory with `.test.swift` names. Package.swift gives each test directory its own test target and excludes it from the production target.
 
 ## State machines
 

@@ -30,7 +30,7 @@ is not the chosen baseline for this new app.
   sign-in (`DesktopAuthMachine`), the auth gate, and the sign-in screen.
 - `Sources/AgentPleaseMacFeature/Shared/` — macOS-local transport, theme, and
   persistence. Do not move code here from iOS.
-- `Tests/AgentPleaseMacFeatureTests/` — machine tests.
+- Tests are colocated in each feature's `Tests/` directory with `.test.swift` names. Package.swift gives each test directory its own test target and excludes it from the production target.
 
 ## Desktop authentication
 
@@ -106,10 +106,11 @@ of the release navigation until the remote-control feature ships.
   (localhost/LAN for development). `RemoteAgentControlPanel` starts and stops
   the listener. WireGuard will supply the peer address in the next slice; the
   transport-independent protocol does not change when it lands.
-- `RemoteAgentProtocol.swift` defines newline-delimited JSON commands
+- `RemoteAgentControlServer.swift` owns the newline-delimited JSON commands
   (`subscribe`, `start`, `stop`, `ping`) and events (`snapshot`, `error`,
-  `pong`). The control channel is separate from model inference and MCP; stop
-  commands go straight to `DesktopAgentMachine`.
+  `pong`) alongside its listener state machine. The control channel is separate
+  from model inference and MCP; stop commands go straight to
+  `DesktopAgentMachine`.
 - Keep the direct control listener behind the debug surface until it is bound
   to the WireGuard interface and enrolled-device authorization is in place.
 

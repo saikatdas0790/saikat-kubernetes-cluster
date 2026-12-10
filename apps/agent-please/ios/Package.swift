@@ -25,6 +25,11 @@ let package = Package(
                 .product(name: "AWSSDKIdentity", package: "aws-sdk-swift"),
                 .product(name: "WebRTC", package: "WebRTC"),
             ],
+            exclude: [
+                "Routes/Auth/Tests",
+                "Routes/Live/Tests",
+                "Routes/RemoteAgent/Tests",
+            ],
             resources: [.process("Resources")],
             swiftSettings: [
                 .enableUpcomingFeature("ApproachableConcurrency"),
@@ -33,6 +38,20 @@ let package = Package(
                 .plugin(name: "OpenAPIGenerator", package: "swift-openapi-generator"),
             ]
         ),
-        .testTarget(name: "AgentPleaseFeatureTests", dependencies: ["AgentPleaseFeature"]),
+        .testTarget(
+            name: "AgentPleaseFeatureAuthTests",
+            dependencies: ["AgentPleaseFeature"],
+            path: "Sources/AgentPleaseFeature/Routes/Auth/Tests"
+        ),
+        .testTarget(
+            name: "AgentPleaseFeatureLiveTests",
+            dependencies: ["AgentPleaseFeature"],
+            path: "Sources/AgentPleaseFeature/Routes/Live/Tests"
+        ),
+        .testTarget(
+            name: "AgentPleaseFeatureRemoteAgentTests",
+            dependencies: ["AgentPleaseFeature"],
+            path: "Sources/AgentPleaseFeature/Routes/RemoteAgent/Tests"
+        ),
     ]
 )
