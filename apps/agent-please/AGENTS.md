@@ -33,6 +33,12 @@ batched signaling; prompts, tool calls, screen media, and audio stay direct
 between devices. Keep the existing newline-delimited control protocol over a
 reliable ordered data channel until the WebRTC path is validated end to end.
 
+Remote task lifetime is independent of transport lifetime. Losing WebRTC,
+signaling, or voice connectivity must never stop a desktop task; only an
+explicit authenticated stop command may do so. Reconnect and resubscribe to the
+current task state. Treat stop as a request until the desktop acknowledges it,
+and never imply that a stop succeeded while the transport is unavailable.
+
 Revisit WireGuard only if WebRTC cannot meet a concrete requirement. If that
 fallback is needed, use UniFFI or an equivalent maintained binding generator
 that produces compile-time-typed Swift and Kotlin APIs from an IDL/schema.

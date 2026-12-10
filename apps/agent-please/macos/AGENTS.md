@@ -126,13 +126,21 @@ calls, and predicts postconditions. A verifier checks the next scene before the
 agent continues.
 
 Use DOM and accessibility data first, with visual perception filling gaps for
-canvas, custom-drawn UI, and visual-only state. Keep raw screenshots available
-to the reasoning model when perception confidence is low. This is a semantic
-world model, not a full generative video predictor: the useful prediction is
-"this action should close the dialog and save the file", not the next screen's
-pixels. Event-driven updates at action boundaries are sufficient; continuous
-frame-by-frame perception would add latency and cost without improving most
-desktop tasks.
+canvas, custom-drawn UI, and visual-only state. An omni-modal model is the
+perception adapter that turns screenshots into structured observations; it is
+not a replacement for world state or verification. Keep Ergo as the text-only
+planner by default, and escalate to omni-modal reasoning when visual confidence
+is low, observations conflict, or the task is inherently visual. Keep raw
+screenshots available to that escalation path rather than discarding information
+during perception.
+
+This is a semantic world model, not a full generative video predictor: the
+useful prediction is "this action should close the dialog and save the file",
+not the next screen's pixels. A world model predicts action-conditioned state
+transitions; it cannot replace perception of the current screen, and its
+predictions are never a substitute for observing the result. Event-driven
+updates at action boundaries are sufficient; continuous frame-by-frame
+perception would add latency and cost without improving most desktop tasks.
 
 ## Build and test
 
