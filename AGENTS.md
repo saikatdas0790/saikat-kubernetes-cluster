@@ -692,6 +692,8 @@ Use `mise exec pypi:vastai -- vastai ...` for the [official Vast.ai CLI](https:/
 
 **Start daemons per task, not all at once.** A task declares what it needs with `daemons = ["<name>"]` (or `daemons = true` for every project daemon); mise starts them, waits for readiness, then runs the task body, and reuses anything already running. `auto = ["start", "stop"]` and `pitchfork activate` are gone — **nothing starts merely by entering the repo.** Prefer `mise run <app>-run` (which adds the `depends = ["<app>-build"]` it needs) over calling `mise daemons start` directly. Stop with `mise run <app>-stop` or `mise daemons stop`.
 
+**Removing a daemon from `[daemons]` leaves two stale entries behind (measured 2026-12-10):** mise's `$MISE_STATE_DIR/daemons/<hash>/state.json` keeps the removed ids "so they can still be queried and stopped" (only a namespace change drops them; `mise daemons prune` keeps state for existing projects by design), and pitchfork's state keeps the stopped entry. Clear both: `pitchfork clean` for the stopped registrations, then trim the stale ids from `state.json` (no running process behind them — verify with `ps` first). Also run `pitchfork clean --prune` and `mise daemons prune` after deleting a worktree or a renamed checkout; without it the VS Code Daemons panel lists ghosts forever, and `mise daemons status` errors on the unresolvable ids.
+
 **Mise version locking:** Request `"latest"` for local tools and keep exact resolved versions, checksums, and provenance in the committed `mise.lock`. Use `mise lock --bump <tool>` to update the resolution without pinning the request.
 
 For Aqua recipes that publish SLSA provenance but omit the signer, set both

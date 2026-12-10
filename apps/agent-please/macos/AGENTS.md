@@ -151,7 +151,9 @@ From the repository root:
 - `mise run agent-please-macos-build`
 - `mise run agent-please-macos-test`
 - `mise run agent-please-macos-checks`
-- `mise run agent-please-macos-run`
+- `mise run agent-please-macos-run` (starts the web dev server on port 5173
+  and the local Durable Object on port 8787; the app's default auth base URLs
+  depend on both)
 - `mise run agent-please-macos-package`
 
 `AgentPleaseMacFeature` can also be built directly with `swift build` and
