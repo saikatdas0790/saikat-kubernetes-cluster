@@ -56,9 +56,9 @@ struct RemoteAgentControlPanel: View {
             "Listener is off."
         case let .starting(port):
             "Starting on port \(port)…"
-        case let .running(port, connectionCount):
-            "Listening on port \(port) · \(connectionCount) connection\(connectionCount == 1 ? "" : "s")"
-        case let .failed(message):
+        case let .running(port, connectionIDs):
+            "Listening on port \(port) · \(connectionIDs.count) connection\(connectionIDs.count == 1 ? "" : "s")"
+        case let .failed(_, message):
             message
         }
     }

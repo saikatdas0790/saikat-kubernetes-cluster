@@ -120,6 +120,82 @@ struct RemoteAgentProtocolTests {
     }
 
     @Test
+    func serverTransitionsStartTheListener() {
+        let transition = RemoteAgentControlServer.transition(
+            from: .stopped,
+            on: .startRequested(port: 47632)
+        )
+
+        #expect(transition.state == .starting(port: 47632))
+        guard case let .startListener(port) = transition.effect else {
+            Issue.record("Expected a listener-start effect")
+            return
+        }
+        #expect(port == 47632)
+    }
+
+    @Test
+    func serverTransitionsTrackConnectionLifecycle() {
+        let identifier = UUID()
+        let connection = NWConnection(
+            host: "127.0.0.1",
+            port: 47632,
+            using: .tcp
+        )
+        defer {
+            connection.cancel()
+        }
+        let opened = RemoteAgentControlServer.transition(
+            from: .running(port: 47632, connectionIDs: []),
+            on: .connectionOpened(identifier, connection)
+        )
+        #expect(
+            opened.state == .running(
+                port: 47632,
+                connectionIDs: [identifier]
+            )
+        )
+        guard case .acceptConnection = opened.effect else {
+            Issue.record("Expected an accept-connection effect")
+            return
+        }
+
+        let closed = RemoteAgentControlServer.transition(
+            from: opened.state,
+            on: .connectionClosed(identifier)
+        )
+        #expect(
+            closed.state == .running(
+                port: 47632,
+                connectionIDs: []
+            )
+        )
+        guard case .closeConnection = closed.effect else {
+            Issue.record("Expected a close-connection effect")
+            return
+        }
+    }
+
+    @Test
+    func serverTransitionsStopFromAnyActiveState() {
+        let starting = RemoteAgentControlServer.transition(
+            from: .starting(port: 47632),
+            on: .stopRequested
+        )
+        #expect(starting.state == .stopped)
+        guard case .stopListener = starting.effect else {
+            Issue.record("Expected a stop-listener effect")
+            return
+        }
+
+        let failed = RemoteAgentControlServer.transition(
+            from: .failed(port: 47632, message: "Unavailable"),
+            on: .stopRequested
+        )
+        #expect(failed.state == .stopped)
+    }
+
+    @Test
     func frameCodecRoundTripsMultipleCommandsAndKeepsPartialFrames() throws {
         let first = RemoteAgentCommand.subscribe
         let second = RemoteAgentCommand.start(
