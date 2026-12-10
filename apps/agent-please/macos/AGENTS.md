@@ -80,6 +80,30 @@ installer or use a native updater, verify its signature, and let macOS handle
 any administrator authorization. Never bypass Gatekeeper or silently replace
 the running bundle.
 
+## Desktop agent preview
+
+`Routes/Agent/` is the DEBUG-only desktop agent execution core. It is not part
+of the release navigation until the remote-control feature ships.
+
+- `DesktopAgentMachine` owns one task at a time through the explicit
+  `(state, event) -> (state, effect)` model. Stop invalidates the task
+  generation, cancels the active model request, and terminates MCP tool
+  processes; late completions cannot resume the task.
+- `DesktopAgentMCPHost` launches local MCP servers over stdio. The default
+  configuration starts `chrome-devtools-mcp@latest`; an optional
+  `~/Library/Application Support/agent-please/mcp-servers.json` array can add
+  servers with `name`, `command`, `arguments`, and optional `environment`.
+- Provider sessions come from `thinking.session.requested` through the
+  generated API client. The app calls AWS, Vertex, or Azure directly with the
+  vended credential; prompts, screenshots, and tool results do not pass through
+  the Durable Object. A session within 60 seconds of expiry is refreshed before
+  the next model turn and carried forward in the machine state.
+- Provider order is AWS Ergo, Gemini 4 Neon, then Azure GPT-6.2 Sol. Ergo is
+  text-only, so image tool output is replaced with a text notice for that
+  provider. Visual workflows should fall back to Neon or Sol.
+- `DesktopAgentScreen` is the local debug harness. The iOS controller and
+  WireGuard transport will use the same task protocol in the next slice.
+
 ## Build and test
 
 From the repository root:

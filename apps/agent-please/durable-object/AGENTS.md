@@ -28,6 +28,7 @@ Durable Objects are organized by their route, with their state machines colocate
 - `src/routes/user/_components/userMachine.ts` — registration, login, sessions, desktop handoff, pairing, and live-provider session/ticket lifecycle. It also exports `userFetchMachine`, which owns relay WebSocket request validation, user lookup, socket-pair creation, and relay startup.
 - `src/routes/user/_components/live/` — provider selection and adapters for Vertex Live, Amazon Nova Sonic, and Azure GPT Live. `providerSelectionMachine.ts` owns configured-provider resolution, session creation, and fallback; adapters only perform provider I/O. Vertex uses a relay WebSocket because it is server-to-server authenticated; AWS and Azure use direct client transports with backend-vended credentials/session setup. `protocolMachine.ts` owns `protocolMachine`: shared byte/text encoding, Vertex PCM16 audio conversion, and normalized client-message parsing. Callers use its pure `protocolTransition`; do not split these into separate encoding/audio helper modules. `vertexMachine.ts` owns Vertex authentication, relay session creation, relay lifecycle, and Vertex protocol mapping. Configuration resolution and protocol mapping are actions inside the machine; service-account signing/token exchange, socket creation, and relay event subscription are actors. Exported functions are thin machine entry points, not helper layers. `awsMachine.ts` owns AWS SigV4 signing, AssumeRole session creation, request construction, and STS XML parsing; its actors and pure transition logic stay in that file. `azureMachine.ts` owns Azure session creation and sideband lifecycle; its HTTP and WebSocket effects are actors in that file. Provider configuration is colocated with its consumer: provider order and resolution in `providerSelectionMachine.ts`, and Vertex/AWS/Azure defaults in their respective machine files.
 - Keep shared provider error construction on the live protocol's `LiveProviderError` type. Keep lifecycle-specific retry decisions beside the state that drives them, not in an error helper module.
+- `src/routes/user/_components/thinking/` — direct-to-provider thinking sessions for the desktop agent. `thinkingProviderMachine.ts` owns provider selection and short-lived credential vending; prompts, screenshots, and tool results never transit the Worker.
 - `src/routes/pairing/pairing.ts` — the per-code rendezvous Durable Object.
 - `src/routes/pairing/_components/pairingMachine.ts` — the rendezvous lifecycle.
 - `src/routes/pairing/_components/pairingCodeMachine.ts` — word-code generation and hashing.
@@ -57,6 +58,7 @@ Current transitions:
 - `POST /desktop/handoff` with `{ code_challenge, code_challenge_method: "S256", redirect_uri }` creates a two-minute, one-time desktop handoff bound to the authenticated session and returns `desktop.handoff.created` with a code. The redirect URI must be `agentplease://auth/callback` or an exact loopback callback on ports 1024–65535.
 - `POST /desktop/session/exchange` with `{ code, code_verifier, redirect_uri }` consumes the handoff, validates PKCE and expiry, and returns `desktop.session.created` with the user, a sealed bearer token, and its expiry.
 - `live.session.requested` with `{ sdpOffer?, excludedProviders? }` returns `live.session.created` with the selected provider and transport, or `live.session.failed`. It requires a valid session cookie or bearer token. Provider order is `vertex-gemini`, `amazon-nova-sonic`, `azure-gpt-live` unless `LIVE_PROVIDER_ORDER` overrides it. The User DO persists a single-use relay ticket for Vertex sessions. The AWS transport includes `systemInstructions`; clients must send the Nova Sonic `SYSTEM` content block before any user audio or text.
+- `thinking.session.requested` with `{ excludedProviders? }` returns `thinking.session.created` with a short-lived provider session, or `thinking.session.failed`. It requires a valid session cookie or bearer token. Provider order defaults to `amazon-ergo`, `google-gemini-neon`, `azure-gpt-sol` unless `THINKING_PROVIDER_ORDER` overrides it.
 - `GET /user/<uuid>/ws?ticket=<ticket>` upgrades the Vertex relay. The Worker consumes the ticket through the same User DO before forwarding the WebSocket; the DO attaches the provider relay. The ticket is the only credential on this route.
 - `pairing.started` creates a short-lived pairing grant and returns the word code. It requires a valid session cookie or bearer token.
 - `pairing.status.requested` with `{ pairingId }` returns the pairing status for the authenticated user.
@@ -66,6 +68,42 @@ Current transitions:
 - `pairing.registration.submitted` with `{ credential, pairingId, claimId, claimSecret }` adds the passkey and returns `pairing.completed` with a session cookie.
 
 Responses use `{ type, payload }` envelopes. HTTP status codes still describe transport and server failures. The Worker never exposes raw Durable Object IDs. Cookies are `HttpOnly`, `SameSite=Lax`, and `Secure` when `WEBAUTHN_ORIGIN` is HTTPS.
+
+## WebSocket message batching
+
+Batch logical messages into fewer Durable Object WebSocket frames, using a
+simple envelope with a timestamp and message list. Flush when either a bounded
+message-count threshold or a short time threshold is reached, whichever comes
+first. This reduces runtime/system context-switch overhead and prevents many
+small frames from overwhelming a single Durable Object. Keep thresholds
+explicit per protocol so latency-sensitive streams do not inherit a bulk-data
+batch size. See Cloudflare's [WebSocket batching guidance](https://developers.cloudflare.com/durable-objects/best-practices/websockets/#batch-messages-to-reduce-overhead).
+
+## Thinking provider sessions
+
+The desktop agent calls the selected provider directly after the Worker vends a
+short-lived credential. The Worker never proxies prompts, screenshots, model
+responses, or tool results.
+
+- **AWS:** `us.amazon.ergo-1.0` through Bedrock Converse. The backend uses the
+  existing `LIVE_AWS_*` caller and role (or `THINKING_AWS_*` overrides), assumes
+  the role for 15 minutes, and attaches an inline policy scoped to the Ergo
+  inference profile and its destination foundation models.
+- **Google:** `gemini-4-neon` through `v1beta1` `generateContent`. The backend
+  uses `THINKING_VERTEX_SERVICE_ACCOUNT_JSON` for a service account limited to
+  `aiplatform.endpoints.predict` (or `THINKING_VERTEX_ACCESS_TOKEN` locally),
+  with the live Vertex identity as a compatibility fallback. The default
+  location is `us`; `THINKING_VERTEX_LOCATION` can select `eu` or a regional
+  location.
+- **Azure:** `gpt-6.2-sol` through the Responses API at
+  `https://saikat-1984-resource.services.ai.azure.com/openai/v1`. The backend
+  exchanges `THINKING_AZURE_TENANT_ID`, `THINKING_AZURE_CLIENT_ID`, and
+  `THINKING_AZURE_CLIENT_SECRET` for an Entra token scoped to
+  `https://ai.azure.com/.default`.
+
+Ergo 1.0 is text-only. The macOS provider adapter replaces image tool output
+with a text notice so visual workflows can fall back to Neon or Sol instead of
+sending unsupported image input to Bedrock.
 
 ## State machines
 

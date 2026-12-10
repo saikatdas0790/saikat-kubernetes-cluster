@@ -35,6 +35,40 @@
       - --format=json
   changed_when: false
 
+- name: Create the thinking Vertex AI service account
+  google.cloud.gcp_iam_service_account:
+    name: "{{ agent_please_live_thinking_gcp_service_account_email }}"
+    display_name: Agent Please thinking provider
+    project: "{{ agent_please_live_gcp_project_id }}"
+    auth_kind: accesstoken
+    access_token: "{{ lookup('ansible.builtin.env', 'GCP_ACCESS_TOKEN') }}"
+    state: present
+  register: agent_please_live_thinking_gcp_service_account
+
+- name: Create the thinking Vertex inference role
+  google.cloud.gcp_iam_role:
+    name: "{{ agent_please_live_thinking_gcp_role_id }}"
+    title: Agent Please thinking inference
+    description: Invoke Gemini models for the desktop agent
+    included_permissions:
+      - aiplatform.endpoints.predict
+    project: "{{ agent_please_live_gcp_project_id }}"
+    auth_kind: accesstoken
+    access_token: "{{ lookup('ansible.builtin.env', 'GCP_ACCESS_TOKEN') }}"
+    state: present
+
+- name: Grant the thinking service account inference access
+  ansible.builtin.command:
+    argv:
+      - gcloud
+      - projects
+      - add-iam-policy-binding
+      - "{{ agent_please_live_gcp_project_id }}"
+      - "--member=serviceAccount:{{ agent_please_live_thinking_gcp_service_account_email }}"
+      - "--role=projects/{{ agent_please_live_gcp_project_id }}/roles/{{ agent_please_live_thinking_gcp_role_id }}"
+      - --format=json
+  changed_when: false
+
 - name: Enable the Org Policy API
   ansible.builtin.command:
     argv:
@@ -85,6 +119,20 @@
       retries: 12
       delay: 10
       until: agent_please_live_vertex_key is succeeded
+
+    - name: Create the thinking Vertex AI service account key
+      google.cloud.gcp_iam_service_account_key:
+        service_account: "{{ agent_please_live_thinking_gcp_service_account }}"
+        private_key_type: TYPE_GOOGLE_CREDENTIALS_FILE
+        path: "{{ agent_please_live_credentials_directory }}/thinking-vertex-service-account.json"
+        project: "{{ agent_please_live_gcp_project_id }}"
+        auth_kind: accesstoken
+        access_token: "{{ lookup('ansible.builtin.env', 'GCP_ACCESS_TOKEN') }}"
+        state: present
+      register: agent_please_live_thinking_vertex_key
+      retries: 12
+      delay: 10
+      until: agent_please_live_thinking_vertex_key is succeeded
   always:
     - name: Restore the inherited service account key policy
       ansible.builtin.command:
@@ -138,15 +186,35 @@
   delay: 5
   until: agent_please_live_aws_role is succeeded
 
-- name: Allow the Bedrock role to invoke Nova Sonic
+- name: Remove the superseded Nova-only Bedrock policy
   amazon.aws.iam_policy:
     iam_type: role
     iam_name: "{{ agent_please_live_aws_role_name }}"
     policy_name: invoke-nova-sonic
-    policy_json: "{{ {'Version': '2012-10-17',
-      'Statement': [{'Effect': 'Allow',
-        'Action': 'bedrock:InvokeModel',
-        'Resource': 'arn:aws:bedrock:' ~ agent_please_live_aws_region ~ '::foundation-model/' ~ agent_please_live_aws_model_id}]} | to_json }}"
+    state: absent
+
+- name: Allow the Bedrock role to invoke the live and thinking models
+  amazon.aws.iam_policy:
+    iam_type: role
+    iam_name: "{{ agent_please_live_aws_role_name }}"
+    policy_name: invoke-bedrock-models
+    policy_json: >-
+      {{ {'Version': '2012-10-17',
+          'Statement': [{'Effect': 'Allow',
+            'Action': ['bedrock:InvokeModel', 'bedrock:InvokeModelWithResponseStream'],
+            'Resource': [
+              'arn:aws:bedrock:' ~ agent_please_live_aws_region ~
+                '::foundation-model/' ~ agent_please_live_aws_model_id,
+              'arn:aws:bedrock:' ~ agent_please_live_thinking_aws_region ~ ':' ~
+                agent_please_live_aws_account_id ~ ':inference-profile/' ~
+                agent_please_live_thinking_aws_model_id,
+              'arn:aws:bedrock:' ~ agent_please_live_thinking_aws_region ~ ':' ~
+                agent_please_live_aws_account_id ~ ':project/default',
+              'arn:aws:bedrock:us-east-1::foundation-model/' ~ agent_please_live_thinking_aws_base_model_id,
+              'arn:aws:bedrock:us-east-2::foundation-model/' ~ agent_please_live_thinking_aws_base_model_id,
+              'arn:aws:bedrock:us-west-1::foundation-model/' ~ agent_please_live_thinking_aws_base_model_id,
+              'arn:aws:bedrock:us-west-2::foundation-model/' ~ agent_please_live_thinking_aws_base_model_id
+            ]}]} | to_json }}
     state: present
   register: agent_please_live_bedrock_role_policy
   retries: 12
@@ -207,6 +275,190 @@
     dest: "{{ agent_please_live_credentials_directory }}/aws.json"
     mode: "0600"
   when: agent_please_live_aws_access_key is not skipped
+  no_log: true
+
+- name: Read the Azure subscription and tenant
+  ansible.builtin.command:
+    argv:
+      - az
+      - account
+      - show
+      - --query
+      - "{tenantId:tenantId, subscriptionId:id}"
+      - --output
+      - json
+  register: agent_please_live_thinking_azure_account
+  changed_when: false
+
+- name: Set the thinking Azure resource scope
+  ansible.builtin.set_fact:
+    agent_please_live_thinking_azure_resource_scope: >-
+      {{ '/subscriptions/' ~
+         (agent_please_live_thinking_azure_account.stdout | from_json).subscriptionId ~
+         '/resourceGroups/' ~ agent_please_live_thinking_azure_resource_group ~
+         '/providers/Microsoft.CognitiveServices/accounts/' ~
+         agent_please_live_thinking_azure_resource_name }}
+
+- name: Read the existing thinking app registration
+  ansible.builtin.command:
+    argv:
+      - az
+      - ad
+      - app
+      - list
+      - --display-name
+      - "{{ agent_please_live_thinking_azure_app_name }}"
+      - --query
+      - "[0].appId"
+      - --output
+      - tsv
+  register: agent_please_live_thinking_azure_existing_app
+  changed_when: false
+
+- name: Create the thinking app registration
+  ansible.builtin.command:
+    argv:
+      - az
+      - ad
+      - app
+      - create
+      - --display-name
+      - "{{ agent_please_live_thinking_azure_app_name }}"
+      - --query
+      - appId
+      - --output
+      - tsv
+  register: agent_please_live_thinking_azure_created_app
+  when: agent_please_live_thinking_azure_existing_app.stdout | trim | length == 0
+  changed_when: true
+
+- name: Set the thinking Azure client id
+  ansible.builtin.set_fact:
+    agent_please_live_thinking_azure_client_id: "{{ (agent_please_live_thinking_azure_created_app.stdout
+      if agent_please_live_thinking_azure_created_app is not skipped
+      else agent_please_live_thinking_azure_existing_app.stdout) | trim }}"
+
+- name: Check the thinking service principal
+  ansible.builtin.command:
+    argv:
+      - az
+      - ad
+      - sp
+      - show
+      - --id
+      - "{{ agent_please_live_thinking_azure_client_id }}"
+      - --query
+      - id
+      - --output
+      - tsv
+  register: agent_please_live_thinking_azure_service_principal
+  failed_when: false
+  changed_when: false
+
+- name: Create the thinking service principal
+  ansible.builtin.command:
+    argv:
+      - az
+      - ad
+      - sp
+      - create
+      - --id
+      - "{{ agent_please_live_thinking_azure_client_id }}"
+  when: agent_please_live_thinking_azure_service_principal.rc != 0
+  changed_when: true
+
+- name: Check the thinking inference role assignment
+  ansible.builtin.command:
+    argv:
+      - az
+      - role
+      - assignment
+      - list
+      - --assignee
+      - "{{ agent_please_live_thinking_azure_client_id }}"
+      - --role
+      - Cognitive Services OpenAI User
+      - --scope
+      - "{{ agent_please_live_thinking_azure_resource_scope }}"
+      - --query
+      - "[0].id"
+      - --output
+      - tsv
+  register: agent_please_live_thinking_azure_role_assignment
+  changed_when: false
+
+- name: Assign the thinking inference role
+  ansible.builtin.command:
+    argv:
+      - az
+      - role
+      - assignment
+      - create
+      - --assignee
+      - "{{ agent_please_live_thinking_azure_client_id }}"
+      - --role
+      - Cognitive Services OpenAI User
+      - --scope
+      - "{{ agent_please_live_thinking_azure_resource_scope }}"
+  when: agent_please_live_thinking_azure_role_assignment.stdout | trim | length == 0
+  changed_when: true
+
+- name: Check the thinking Azure credential file
+  ansible.builtin.stat:
+    path: "{{ agent_please_live_credentials_directory }}/thinking-azure.json"
+  register: agent_please_live_thinking_azure_file
+
+- name: Read the existing thinking Azure credentials
+  ansible.builtin.slurp:
+    src: "{{ agent_please_live_credentials_directory }}/thinking-azure.json"
+  register: agent_please_live_thinking_azure_existing_credentials
+  when: agent_please_live_thinking_azure_file.stat.exists
+  no_log: true
+
+- name: Restore the existing thinking Azure credentials
+  ansible.builtin.set_fact:
+    agent_please_live_thinking_azure_credentials: "{{ agent_please_live_thinking_azure_existing_credentials.content | b64decode | from_json }}"
+  when: agent_please_live_thinking_azure_file.stat.exists
+  no_log: true
+
+- name: Create the thinking Azure client secret
+  ansible.builtin.command:
+    argv:
+      - az
+      - ad
+      - app
+      - credential
+      - reset
+      - --id
+      - "{{ agent_please_live_thinking_azure_client_id }}"
+      - --append
+      - --query
+      - password
+      - --output
+      - tsv
+  register: agent_please_live_thinking_azure_client_secret
+  when: not agent_please_live_thinking_azure_file.stat.exists
+  changed_when: true
+  no_log: true
+
+- name: Build the thinking Azure credentials
+  ansible.builtin.set_fact:
+    agent_please_live_thinking_azure_credentials: >-
+      {{ {'tenant_id': (agent_please_live_thinking_azure_account.stdout | from_json).tenantId,
+          'client_id': agent_please_live_thinking_azure_client_id,
+          'client_secret': agent_please_live_thinking_azure_client_secret.stdout,
+          'endpoint': agent_please_live_thinking_azure_endpoint,
+          'deployment': agent_please_live_thinking_azure_deployment,
+          'scope': agent_please_live_thinking_azure_scope} }}
+  when: not agent_please_live_thinking_azure_file.stat.exists
+  no_log: true
+
+- name: Write the thinking Azure configuration
+  ansible.builtin.copy:
+    content: "{{ agent_please_live_thinking_azure_credentials | to_json }}"
+    dest: "{{ agent_please_live_credentials_directory }}/thinking-azure.json"
+    mode: "0600"
+  when: not agent_please_live_thinking_azure_file.stat.exists
   no_log: true
 
 - name: Report the transient credential location

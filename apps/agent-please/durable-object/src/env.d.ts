@@ -21,6 +21,24 @@ declare global {
       LIVE_AZURE_API_KEY?: string;
       LIVE_AZURE_ACCESS_TOKEN?: string;
       LIVE_AZURE_DEPLOYMENT?: string;
+      THINKING_PROVIDER_ORDER?: string;
+      THINKING_AWS_REGION?: string;
+      THINKING_AWS_MODEL_ID?: string;
+      THINKING_AWS_ROLE_ARN?: string;
+      THINKING_AWS_ROLE_SESSION_NAME?: string;
+      THINKING_AWS_ACCESS_KEY_ID?: string;
+      THINKING_AWS_SECRET_ACCESS_KEY?: string;
+      THINKING_VERTEX_LOCATION?: string;
+      THINKING_VERTEX_MODEL?: string;
+      THINKING_VERTEX_SERVICE_ACCOUNT_JSON?: string;
+      THINKING_VERTEX_ACCESS_TOKEN?: string;
+      THINKING_AZURE_ENDPOINT?: string;
+      THINKING_AZURE_DEPLOYMENT?: string;
+      THINKING_AZURE_ACCESS_TOKEN?: string;
+      THINKING_AZURE_TENANT_ID?: string;
+      THINKING_AZURE_CLIENT_ID?: string;
+      THINKING_AZURE_CLIENT_SECRET?: string;
+      THINKING_AZURE_SCOPE?: string;
     }
   }
 }

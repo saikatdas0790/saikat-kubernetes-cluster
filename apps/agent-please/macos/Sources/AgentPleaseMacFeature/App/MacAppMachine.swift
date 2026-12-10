@@ -5,6 +5,9 @@ import Foundation
 public final class MacAppMachine {
     public enum Destination: String, CaseIterable, Hashable {
         case home
+        #if DEBUG
+        case agent
+        #endif
     }
 
     public enum State: Equatable {
@@ -43,6 +46,10 @@ extension MacAppMachine.Destination {
         switch self {
         case .home:
             "Home"
+        #if DEBUG
+        case .agent:
+            "Agent"
+        #endif
         }
     }
 
@@ -50,6 +57,10 @@ extension MacAppMachine.Destination {
         switch self {
         case .home:
             "house"
+        #if DEBUG
+        case .agent:
+            "sparkles"
+        #endif
         }
     }
 }

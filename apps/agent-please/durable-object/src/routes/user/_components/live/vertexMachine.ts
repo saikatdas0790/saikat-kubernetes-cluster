@@ -143,7 +143,7 @@ type VertexResult =
   | { type: 'endpoint'; endpoint: string }
   | { type: 'modelPath'; modelPath: string }
   | { type: 'setup'; setup: Record<string, unknown> }
-  | { type: 'token'; token: string }
+  | { type: 'token'; token: string; expiresAt: number }
   | { type: 'serverMessages'; messages: NormalizedServerMessage[] }
   | { type: 'clientMessage'; message: Record<string, unknown> | null };
 
@@ -180,15 +180,22 @@ export const vertexMachine = setup({
   },
   actors: {
     acquireAccessToken: fromPromise<
-      string,
+      { token: string; expiresAt: number },
       {
         environment: WorkerEnvironment;
         options: LiveProviderRuntimeOptions;
       }
     >(async ({ input }) => {
+      const directTokenExpiresAt =
+        (typeof input.options.now === 'function'
+          ? input.options.now()
+          : input.options.now ?? Date.now()) + 3600_000;
       const directToken = input.environment.VERTEX_ACCESS_TOKEN;
       if (typeof directToken === 'string' && directToken.trim().length > 0) {
-        return directToken.trim();
+        return {
+          token: directToken.trim(),
+          expiresAt: directTokenExpiresAt
+        };
       }
 
       const serviceAccountJson =
@@ -252,7 +259,10 @@ export const vertexMachine = setup({
         vertexAccessTokenCache.expiresAt >
           nowMilliseconds + TOKEN_EXPIRY_SKEW_MILLISECONDS
       ) {
-        return vertexAccessTokenCache.accessToken;
+        return {
+          token: vertexAccessTokenCache.accessToken,
+          expiresAt: vertexAccessTokenCache.expiresAt
+        };
       }
 
       const issuedAt = Math.floor(nowMilliseconds / 1000);
@@ -376,12 +386,13 @@ export const vertexMachine = setup({
         Number.isFinite(expiresInValue) && expiresInValue > 0
           ? expiresInValue
           : 3600;
+      const expiresAt = nowMilliseconds + expiresInSeconds * 1000;
       vertexAccessTokenCache = {
         cacheKey,
         accessToken,
-        expiresAt: nowMilliseconds + expiresInSeconds * 1000
+        expiresAt
       };
-      return accessToken;
+      return { token: accessToken, expiresAt };
     }),
     createSocket: fromPromise<
       WebSocket,
@@ -1110,7 +1121,8 @@ export const vertexMachine = setup({
           actions: assign({
             result: ({ event }) => ({
               type: 'token',
-              token: event.output
+              token: event.output.token,
+              expiresAt: event.output.expiresAt
             })
           })
         },
@@ -1145,7 +1157,7 @@ export const vertexMachine = setup({
         onDone: {
           target: 'relayConnecting',
           actions: assign({
-            accessToken: ({ event }) => event.output
+            accessToken: ({ event }) => event.output.token
           })
         },
         onError: {
@@ -1368,10 +1380,10 @@ export function createVertexRelaySession(
   return result.session;
 }
 
-export async function getVertexAccessToken(
+export async function getVertexAccessTokenGrant(
   environment: WorkerEnvironment,
   options: LiveProviderRuntimeOptions = {}
-): Promise<string> {
+): Promise<{ accessToken: string; expiresAt: number }> {
   const actor = createActor(vertexMachine).start();
   actor.send({ type: 'token.get', environment, options });
   const snapshot = await waitFor(
@@ -1385,7 +1397,14 @@ export async function getVertexAccessToken(
   if (result?.type !== 'token') {
     throw new Error('The Vertex token operation returned an invalid result.');
   }
-  return result.token;
+  return { accessToken: result.token, expiresAt: result.expiresAt };
+}
+
+export async function getVertexAccessToken(
+  environment: WorkerEnvironment,
+  options: LiveProviderRuntimeOptions = {}
+): Promise<string> {
+  return (await getVertexAccessTokenGrant(environment, options)).accessToken;
 }
 
 export function mapVertexServerMessage(

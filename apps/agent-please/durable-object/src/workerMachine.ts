@@ -16,6 +16,7 @@ import type {
   PasskeyUser,
   UserResult
 } from './routes/user/_components/userMachine.js';
+import type { ThinkingProvider } from './routes/user/_components/thinking/thinkingProviderMachine.js';
 import type { WorkerEnvironment } from './lib/types.js';
 import {
   pairingTransitionRequestMachine,
@@ -230,6 +231,10 @@ type SessionInput = {
 type LiveSessionInput = SessionInput & {
   sdpOffer?: string;
   excludedProviders?: ('vertex-gemini' | 'amazon-nova-sonic' | 'azure-gpt-live')[];
+};
+
+type ThinkingSessionInput = SessionInput & {
+  excludedProviders?: ThinkingProvider[];
 };
 
 type PairingStartInput = {
@@ -726,6 +731,20 @@ export const workerMachine = setup({
           userId: input.userId,
           sessionId: input.sessionId,
           ...(input.sdpOffer ? { sdpOffer: input.sdpOffer } : {}),
+          ...(input.excludedProviders
+            ? { excludedProviders: input.excludedProviders }
+            : {})
+        });
+      }
+    ),
+    requestThinkingSession: fromPromise<UserResult, ThinkingSessionInput>(
+      async ({ input }) => {
+        const user = input.environment.USER.getByName(input.userId);
+        return user.transition({
+          type: 'thinking.session.requested',
+          commandId: crypto.randomUUID(),
+          userId: input.userId,
+          sessionId: input.sessionId,
           ...(input.excludedProviders
             ? { excludedProviders: input.excludedProviders }
             : {})
@@ -1327,6 +1346,7 @@ export const workerMachine = setup({
           guard: ({ context }) =>
             (context.transition?.type === 'session.read' ||
               context.transition?.type === 'live.session.requested' ||
+              context.transition?.type === 'thinking.session.requested' ||
               context.transition?.type === 'session.ended') &&
             context.userId !== null &&
             (context.userId === 'anonymous' ||
@@ -2735,6 +2755,11 @@ export const workerMachine = setup({
           target: 'requestingLiveSession'
         },
         {
+          guard: ({ context }) =>
+            context.transition?.type === 'thinking.session.requested',
+          target: 'requestingThinkingSession'
+        },
+        {
           guard: ({ context }) => context.transition?.type === 'session.ended',
           target: 'revokingSession'
         },
@@ -3116,6 +3141,88 @@ export const workerMachine = setup({
                         event.error instanceof Error
                           ? event.error.message
                           : 'The live session could not be created.',
+                      retryable: true
+                    }
+                  }
+                },
+                { status: 500, headers: jsonHeaders }
+              )
+          })
+        }
+      }
+    },
+    requestingThinkingSession: {
+      invoke: {
+        src: 'requestThinkingSession',
+        input: ({ context }) => {
+          if (
+            !context.sessionCookie ||
+            context.transition?.type !== 'thinking.session.requested'
+          ) {
+            throw new Error(
+              'A session and thinking session request are required.'
+            );
+          }
+          return {
+            environment: context.environment,
+            userId: context.sessionCookie.userId,
+            sessionId: context.sessionCookie.sessionId,
+            excludedProviders: context.transition.payload.excludedProviders
+          };
+        },
+        onDone: {
+          target: 'responding',
+          actions: assign({
+            response: ({ event }) => {
+              const result = event.output;
+              if (result.ok && result.kind === 'thinkingSession') {
+                return Response.json(
+                  {
+                    type: 'thinking.session.created',
+                    payload: {
+                      sessionId: result.sessionId,
+                      provider: result.provider,
+                      transport: result.transport
+                    }
+                  },
+                  { headers: jsonHeaders }
+                );
+              }
+              const error = result.ok
+                ? {
+                    code: 'unexpected_result',
+                    message:
+                      'The thinking session request returned an unexpected result.',
+                    retryable: false
+                  }
+                : result.error;
+              return Response.json(
+                {
+                  type: 'thinking.session.failed',
+                  payload: { error }
+                },
+                {
+                  status: result.ok ? 500 : result.error.retryable ? 503 : 400,
+                  headers: jsonHeaders
+                }
+              );
+            }
+          })
+        },
+        onError: {
+          target: 'responding',
+          actions: assign({
+            response: ({ event }) =>
+              Response.json(
+                {
+                  type: 'thinking.session.failed',
+                  payload: {
+                    error: {
+                      code: 'thinking_session_failed',
+                      message:
+                        event.error instanceof Error
+                          ? event.error.message
+                          : 'The thinking session could not be created.',
                       retryable: true
                     }
                   }

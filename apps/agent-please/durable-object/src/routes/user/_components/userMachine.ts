@@ -20,6 +20,10 @@ import {
 } from './live/protocolMachine.js';
 import { createLiveProviderSession } from './live/providerSelectionMachine.js';
 import { attachVertexRelay } from './live/vertexMachine.js';
+import {
+  createThinkingProviderSession,
+  type ThinkingProviderSession
+} from './thinking/thinkingProviderMachine.js';
 
 export interface PasskeyUser {
   id: string;
@@ -63,6 +67,14 @@ export interface LiveSessionRequestedCommand {
   sessionId: string;
   sdpOffer?: string;
   excludedProviders?: LiveProvider[];
+}
+
+export interface ThinkingSessionRequestedCommand {
+  type: 'thinking.session.requested';
+  commandId: string;
+  userId: string;
+  sessionId: string;
+  excludedProviders?: ThinkingProviderSession['provider'][];
 }
 
 export interface LiveTicketConsumeCommand {
@@ -166,6 +178,7 @@ export type UserCommand =
   | LoginCommand
   | SessionReadCommand
   | LiveSessionRequestedCommand
+  | ThinkingSessionRequestedCommand
   | LiveTicketConsumeCommand
   | SessionRevokeCommand
   | PairingStartCommand
@@ -222,6 +235,14 @@ export type LiveSessionResult =
       provider: LiveProvider;
       transport: LiveTransport;
     }
+  | { ok: false; error: { code: string; message: string; retryable: boolean } };
+
+export type ThinkingSessionResult =
+  | ({
+      ok: true;
+      kind: 'thinkingSession';
+      sessionId: string;
+    } & ThinkingProviderSession)
   | { ok: false; error: { code: string; message: string; retryable: boolean } };
 
 export type LiveTicketConsumeResult =
@@ -284,6 +305,7 @@ export type UserResult =
   | LoginResult
   | SessionResult
   | LiveSessionResult
+  | ThinkingSessionResult
   | LiveTicketConsumeResult
   | PairingStartResult
   | PairingStatusResult
@@ -368,6 +390,12 @@ type LiveSessionInput = {
   storage: DurableObjectStorage;
   environment: WorkerEnvironment;
   command: LiveSessionRequestedCommand;
+};
+
+export type ThinkingSessionInput = {
+  storage: DurableObjectStorage;
+  environment: WorkerEnvironment;
+  command: ThinkingSessionRequestedCommand;
 };
 
 type LiveTicketConsumeInput = {
@@ -888,6 +916,59 @@ export const userMachine = setup({
         };
       }
     ),
+    requestThinkingSession: fromPromise<
+      ThinkingSessionResult,
+      ThinkingSessionInput
+    >(async ({ input }) => {
+      const session = input.storage.sql
+        .exec<{ user_id: string; expires_at: number }>(
+          'SELECT user_id, expires_at FROM sessions WHERE id = ?',
+          input.command.sessionId
+        )
+        .toArray()[0];
+      if (
+        !session ||
+        session.user_id !== input.command.userId ||
+        session.expires_at <= Date.now()
+      ) {
+        return {
+          ok: false,
+          error: {
+            code: 'session_invalid',
+            message: 'The session is invalid or has expired.',
+            retryable: false
+          }
+        };
+      }
+      const userRow = input.storage.sql
+        .exec<{ id: string; name: string; display_name: string }>(
+          'SELECT id, name, display_name FROM user_profile WHERE id = ?',
+          input.command.userId
+        )
+        .toArray()[0];
+      if (!userRow) {
+        return {
+          ok: false,
+          error: {
+            code: 'user_not_found',
+            message: 'The user is not registered.',
+            retryable: false
+          }
+        };
+      }
+      const providerSession = await createThinkingProviderSession(
+        input.environment,
+        {
+          excludedProviders: input.command.excludedProviders ?? []
+        }
+      );
+      return {
+        ok: true,
+        kind: 'thinkingSession',
+        sessionId: crypto.randomUUID(),
+        ...providerSession
+      };
+    }),
     consumeLiveTicket: fromPromise<
       LiveTicketConsumeResult,
       LiveTicketConsumeInput
@@ -1848,6 +1929,12 @@ export const userMachine = setup({
         },
         {
           guard: ({ context }) =>
+            context.queuedCommands[0]?.type === 'thinking.session.requested',
+          target: 'requestingThinkingSession',
+          actions: 'dequeueCommand'
+        },
+        {
+          guard: ({ context }) =>
             context.queuedCommands[0]?.type === 'live.ticket.consume',
           target: 'consumingLiveTicket',
           actions: 'dequeueCommand'
@@ -1916,6 +2003,10 @@ export const userMachine = setup({
         },
         'live.session.requested': {
           target: 'requestingLiveSession',
+          actions: 'activateCommand'
+        },
+        'thinking.session.requested': {
+          target: 'requestingThinkingSession',
           actions: 'activateCommand'
         },
         'live.ticket.consume': {
@@ -2199,6 +2290,53 @@ export const userMachine = setup({
                   event.error instanceof Error
                     ? event.error.message
                     : 'The live session could not be created.',
+                retryable: true
+              }
+            })
+          })
+        }
+      }
+    },
+    requestingThinkingSession: {
+      on: {
+        '*': { actions: 'queueCommand' }
+      },
+      invoke: {
+        src: 'requestThinkingSession',
+        input: ({ context }) => {
+          if (
+            context.activeCommand?.type !== 'thinking.session.requested'
+          ) {
+            throw new Error('A thinking session command is required.');
+          }
+          return {
+            storage: context.storage,
+            environment: context.environment,
+            command: context.activeCommand
+          };
+        },
+        onDone: [
+          {
+            guard: ({ event }) => event.output.ok,
+            target: 'completed',
+            actions: assign({ result: ({ event }) => event.output })
+          },
+          {
+            target: 'failed',
+            actions: assign({ result: ({ event }) => event.output })
+          }
+        ],
+        onError: {
+          target: 'failed',
+          actions: assign({
+            result: ({ event }) => ({
+              ok: false,
+              error: {
+                code: 'thinking_session_failed',
+                message:
+                  event.error instanceof Error
+                    ? event.error.message
+                    : 'The thinking session could not be created.',
                 retryable: true
               }
             })

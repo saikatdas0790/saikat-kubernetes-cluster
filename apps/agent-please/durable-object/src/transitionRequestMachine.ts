@@ -4,6 +4,10 @@ import type {
 } from '@simplewebauthn/server';
 import { assign, fromPromise, setup } from 'xstate';
 import type { LiveProvider } from './routes/user/_components/live/protocolMachine.js';
+import {
+  THINKING_PROVIDERS,
+  type ThinkingProvider
+} from './routes/user/_components/thinking/thinkingProviderMachine.js';
 
 export type TransitionRequest =
   | {
@@ -22,6 +26,12 @@ export type TransitionRequest =
       payload: {
         sdpOffer?: string;
         excludedProviders?: LiveProvider[];
+      };
+    }
+  | {
+      type: 'thinking.session.requested';
+      payload: {
+        excludedProviders?: ThinkingProvider[];
       };
     }
   | { type: 'session.ended'; payload: Record<string, unknown> }
@@ -182,6 +192,11 @@ export const transitionRequestMachine = setup({
           guard: ({ context }) =>
             context.envelope?.type === 'live.session.requested',
           target: 'validatingLiveSession'
+        },
+        {
+          guard: ({ context }) =>
+            context.envelope?.type === 'thinking.session.requested',
+          target: 'validatingThinkingSession'
         },
         {
           guard: ({ context }) => context.envelope?.type === 'session.read',
@@ -363,6 +378,44 @@ export const transitionRequestMachine = setup({
                     ? {
                         excludedProviders:
                           excludedProviders as LiveProvider[]
+                      }
+                    : {})
+                }
+              };
+            }
+          })
+        },
+        { target: 'invalid' }
+      ]
+    },
+    validatingThinkingSession: {
+      always: [
+        {
+          guard: ({ context }) => {
+            const excludedProviders =
+              context.envelope?.payload.excludedProviders;
+            return !(
+              excludedProviders !== undefined &&
+              (!Array.isArray(excludedProviders) ||
+                excludedProviders.some(
+                  (provider) =>
+                    typeof provider !== 'string' ||
+                    !THINKING_PROVIDERS.includes(provider as ThinkingProvider)
+                ))
+            );
+          },
+          target: 'valid',
+          actions: assign({
+            result: ({ context }): TransitionRequest => {
+              const excludedProviders =
+                context.envelope?.payload.excludedProviders;
+              return {
+                type: 'thinking.session.requested',
+                payload: {
+                  ...(Array.isArray(excludedProviders)
+                    ? {
+                        excludedProviders:
+                          excludedProviders as ThinkingProvider[]
                       }
                     : {})
                 }

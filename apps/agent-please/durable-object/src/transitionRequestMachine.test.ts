@@ -59,6 +59,27 @@ describe('transition request machine', () => {
     ).resolves.toBeNull();
   });
 
+  test('parses a thinking session request with exclusions', async () => {
+    await expect(
+      parseTransition({
+        type: 'thinking.session.requested',
+        payload: { excludedProviders: ['amazon-ergo'] }
+      })
+    ).resolves.toEqual({
+      type: 'thinking.session.requested',
+      payload: { excludedProviders: ['amazon-ergo'] }
+    });
+  });
+
+  test('rejects an unknown thinking provider exclusion', async () => {
+    await expect(
+      parseTransition({
+        type: 'thinking.session.requested',
+        payload: { excludedProviders: ['unknown-provider'] }
+      })
+    ).resolves.toBeNull();
+  });
+
   test('rejects malformed JSON and unknown transition types', async () => {
     await expect(parseTransition('{')).resolves.toBeNull();
     await expect(

@@ -398,6 +398,13 @@ public nonisolated struct TransitionTransportMachine: TransitionTransport {
             )
         case let .pairing_period_completed(value):
             .pairingCompleted(user(from: value.payload.user))
+        case .thinking_period_session_period_created,
+             .thinking_period_session_period_failed:
+            throw AgentPleaseAPIError(
+                statusCode: 200,
+                body: nil,
+                message: "Thinking sessions are not supported by this client yet."
+            )
         }
     }
 

@@ -10,6 +10,8 @@ import {
   type PasskeyUser,
   type RegistrationCommand,
   type RegistrationResult,
+  type ThinkingSessionInput,
+  type ThinkingSessionResult,
   type UserCommand,
   type UserResult,
   type VerifiedRegistration
@@ -755,6 +757,65 @@ describe('user machine', () => {
           }
         });
         expect(accepted).toMatchObject({ ok: true, kind: 'desktopSession', user });
+      } finally {
+        actor.stop();
+      }
+    });
+  });
+
+  test('creates a thinking session through the provider actor', async () => {
+    const stub = env.USER.getByName('thinking-session-user');
+    await runInDurableObject(stub, async (_instance: User, state) => {
+      const actor = createActor(
+        userMachine.provide({
+          actors: {
+            verifyRegistration: fromPromise(async () => verification),
+            requestThinkingSession: fromPromise<
+                ThinkingSessionResult,
+                ThinkingSessionInput
+              >(async () => ({
+                ok: true,
+                kind: 'thinkingSession',
+                sessionId: 'thinking-session',
+                provider: 'amazon-ergo',
+                transport: {
+                  type: 'aws.bedrock',
+                  region: 'us-east-1',
+                  modelId: 'us.amazon.ergo-1.0',
+                  credentials: {
+                    accessKeyId: 'temporary-access-key',
+                    secretAccessKey: 'temporary-secret-key',
+                    sessionToken: 'temporary-session-token',
+                    expiresAt: '2026-12-09T20:45:00Z'
+                  }
+                }
+              })
+            )
+          }
+        }),
+        {
+          input: {
+            storage: state.storage,
+            environment: env,
+            pairing: env.PAIRING
+          }
+        }
+      ).start();
+      try {
+        const registration = await registerDesktopUser(actor);
+        const result = await finishCommand(actor, {
+          type: 'thinking.session.requested',
+          commandId: 'thinking:1',
+          userId: user.id,
+          sessionId: registration.sessionId
+        });
+
+        expect(result).toMatchObject({
+          ok: true,
+          kind: 'thinkingSession',
+          sessionId: 'thinking-session',
+          provider: 'amazon-ergo'
+        });
       } finally {
         actor.stop();
       }

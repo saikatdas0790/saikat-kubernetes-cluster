@@ -94,6 +94,23 @@ Only `yaml.compose_all` (which walks the node graph) or ansible-lint's own check
   `ansible-vault view` through `grep` — see the root `AGENTS.md`.
 - Never edit a SOPS file outside `sops`; a stray edit breaks the MAC.
 
+## Agent Please provider credentials
+
+`agent_please_live` provisions both voice and desktop-thinking identities.
+AWS reuses the live caller and Bedrock role; its policy includes the Nova Sonic
+model and the Ergo inference profile with its destination foundation models.
+Vertex creates a separate `agent-please-thinking` service account and a custom
+role limited to `aiplatform.endpoints.predict`, then writes its key for the
+backend. Azure creates the `agent-please-thinking` app/service principal,
+assigns `Cognitive Services OpenAI User` on `saikat-1984-resource`, and writes
+the client secret to the transient credential directory. The resulting
+`thinking-vertex-service-account.json` and `thinking-azure.json` files must be
+encrypted into the backend SOPS config before the Worker can use those
+providers.
+The role requires authenticated `gcloud`, `aws`, and `az` CLIs; run it through
+`mise run agent-please-live-credentials` and encrypt the resulting files before
+deploying the Worker.
+
 ## Running things
 
 For Vast inference, declare the desired placement, runtime image and model

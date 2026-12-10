@@ -194,6 +194,25 @@ function createDesktopEnvironment(user: PasskeyUser) {
                 (command.currentTime as number) + 30 * 24 * 60 * 60 * 1000
             };
           }
+          if (command.type === 'thinking.session.requested') {
+            return {
+              ok: true,
+              kind: 'thinkingSession',
+              sessionId: 'thinking-session-id',
+              provider: 'amazon-ergo',
+              transport: {
+                type: 'aws.bedrock',
+                region: 'us-east-1',
+                modelId: 'us.amazon.ergo-1.0',
+                credentials: {
+                  accessKeyId: 'temporary-access-key',
+                  secretAccessKey: 'temporary-secret-key',
+                  sessionToken: 'temporary-session-token',
+                  expiresAt: '2026-12-09T20:45:00Z'
+                }
+              }
+            };
+          }
           throw new Error(`Unexpected command: ${command.type}`);
         }
       })
@@ -689,6 +708,90 @@ describe('worker transition endpoint', () => {
     }>();
     expect(exchangeBody.type).toBe('desktop.session.failed');
     expect(exchangeBody.payload.error.code).toBe('invalid_desktop_exchange');
+    expect(commands).toHaveLength(0);
+  });
+
+  test('creates a thinking session for an authenticated user', async () => {
+    const userId = crypto.randomUUID();
+    const user: PasskeyUser = {
+      id: userId,
+      name: 'ada@example.com',
+      displayName: 'Ada Lovelace'
+    };
+    const currentTime = Date.now();
+    const sessionId = crypto.randomUUID();
+    const { commands, environment } = createDesktopEnvironment(user);
+    const sessionValue = await sealSessionValue(env, {
+      sessionId,
+      userId,
+      expiresAt: currentTime + 3_600_000
+    });
+
+    const response = await runWorker(
+      new Request(`https://agentp.lease/user/${userId}/transition`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          cookie: `agent_please_session=${sessionValue}`
+        },
+        body: JSON.stringify({
+          type: 'thinking.session.requested',
+          payload: {}
+        })
+      }),
+      environment,
+      currentTime
+    );
+    expect(response.status).toBe(200);
+    const body = await response.json<{
+      type: string;
+      payload: {
+        sessionId: string;
+        provider: string;
+        transport: { type: string; modelId: string };
+      };
+    }>();
+    expect(body.type).toBe('thinking.session.created');
+    expect(body.payload.sessionId).toBe('thinking-session-id');
+    expect(body.payload.provider).toBe('amazon-ergo');
+    expect(body.payload.transport).toMatchObject({
+      type: 'aws.bedrock',
+      modelId: 'us.amazon.ergo-1.0'
+    });
+    expect(commands).toContainEqual(
+      expect.objectContaining({
+        type: 'thinking.session.requested',
+        userId,
+        sessionId
+      })
+    );
+  });
+
+  test('requires a session for thinking session creation', async () => {
+    const { commands, environment } = createDesktopEnvironment({
+      id: crypto.randomUUID(),
+      name: 'ada@example.com',
+      displayName: 'Ada Lovelace'
+    });
+    const response = await runWorker(
+      new Request('https://agentp.lease/user/anonymous/transition', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          type: 'thinking.session.requested',
+          payload: {}
+        })
+      }),
+      environment,
+      Date.now()
+    );
+    expect(response.status).toBe(401);
+    const body = await response.json<{
+      type: string;
+      payload: { error: { code: string } };
+    }>();
+    expect(body.type).toBe('session.invalid');
+    expect(body.payload.error.code).toBe('session_missing');
     expect(commands).toHaveLength(0);
   });
 

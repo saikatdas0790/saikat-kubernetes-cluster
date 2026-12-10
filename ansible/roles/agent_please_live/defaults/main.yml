@@ -14,3 +14,19 @@ agent_please_live_azure_resource_group: saikat-resource-group
 agent_please_live_azure_resource_name: saikat-0646-resource
 agent_please_live_azure_endpoint: https://saikat-0646-resource.cognitiveservices.azure.com
 agent_please_live_azure_deployment: gpt-live-1
+agent_please_live_thinking_aws_region: us-east-1
+agent_please_live_thinking_aws_model_id: us.amazon.ergo-1.0
+agent_please_live_thinking_aws_base_model_id: amazon.ergo-1.0
+agent_please_live_thinking_vertex_location: us
+agent_please_live_thinking_vertex_model: gemini-4-neon
+agent_please_live_thinking_gcp_service_account_id: agent-please-thinking
+agent_please_live_thinking_gcp_service_account_email: >-
+  {{ agent_please_live_thinking_gcp_service_account_id ~ '@' ~
+     agent_please_live_gcp_project_id ~ '.iam.gserviceaccount.com' }}
+agent_please_live_thinking_gcp_role_id: agentPleaseThinkingInference
+agent_please_live_thinking_azure_resource_group: saikat-resource-group
+agent_please_live_thinking_azure_resource_name: saikat-1984-resource
+agent_please_live_thinking_azure_endpoint: https://saikat-1984-resource.services.ai.azure.com/openai/v1
+agent_please_live_thinking_azure_deployment: gpt-6.2-sol
+agent_please_live_thinking_azure_scope: https://ai.azure.com/.default
+agent_please_live_thinking_azure_app_name: agent-please-thinking

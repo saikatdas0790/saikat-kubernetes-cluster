@@ -238,6 +238,128 @@ components:
           properties:
             error:
               $ref: "#/components/schemas/ErrorDetail"
+    ThinkingProvider:
+      type: string
+      enum: [amazon-ergo, google-gemini-neon, azure-gpt-sol]
+    ThinkingSessionRequestPayload:
+      type: object
+      properties:
+        excludedProviders:
+          type: array
+          items:
+            $ref: "#/components/schemas/ThinkingProvider"
+    ThinkingAwsCredentials:
+      type: object
+      required: [accessKeyId, secretAccessKey, sessionToken, expiresAt]
+      properties:
+        accessKeyId:
+          type: string
+        secretAccessKey:
+          type: string
+        sessionToken:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+    ThinkingAwsTransport:
+      type: object
+      required: [type, region, modelId, credentials]
+      properties:
+        type:
+          type: string
+          enum: [aws.bedrock]
+        region:
+          type: string
+        modelId:
+          type: string
+        credentials:
+          $ref: "#/components/schemas/ThinkingAwsCredentials"
+    ThinkingGoogleTransport:
+      type: object
+      required: [type, projectId, location, modelId, accessToken, expiresAt]
+      properties:
+        type:
+          type: string
+          enum: [google.vertex]
+        projectId:
+          type: string
+        location:
+          type: string
+        modelId:
+          type: string
+        accessToken:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+    ThinkingAzureTransport:
+      type: object
+      required: [type, endpoint, deployment, accessToken, expiresAt]
+      properties:
+        type:
+          type: string
+          enum: [azure.responses]
+        endpoint:
+          type: string
+        deployment:
+          type: string
+        accessToken:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+    ThinkingTransport:
+      oneOf:
+        - $ref: "#/components/schemas/ThinkingAwsTransport"
+        - $ref: "#/components/schemas/ThinkingGoogleTransport"
+        - $ref: "#/components/schemas/ThinkingAzureTransport"
+      discriminator:
+        propertyName: type
+        mapping:
+          aws.bedrock: "#/components/schemas/ThinkingAwsTransport"
+          google.vertex: "#/components/schemas/ThinkingGoogleTransport"
+          azure.responses: "#/components/schemas/ThinkingAzureTransport"
+    ThinkingSessionResponse:
+      type: object
+      required: [sessionId, provider, transport]
+      properties:
+        sessionId:
+          type: string
+        provider:
+          $ref: "#/components/schemas/ThinkingProvider"
+        transport:
+          $ref: "#/components/schemas/ThinkingTransport"
+    ThinkingSessionRequestedRequest:
+      type: object
+      required: [type, payload]
+      properties:
+        type:
+          type: string
+          enum: [thinking.session.requested]
+        payload:
+          $ref: "#/components/schemas/ThinkingSessionRequestPayload"
+    ThinkingSessionCreatedResponse:
+      type: object
+      required: [type, payload]
+      properties:
+        type:
+          type: string
+          enum: [thinking.session.created]
+        payload:
+          $ref: "#/components/schemas/ThinkingSessionResponse"
+    ThinkingSessionFailedResponse:
+      type: object
+      required: [type, payload]
+      properties:
+        type:
+          type: string
+          enum: [thinking.session.failed]
+        payload:
+          type: object
+          required: [error]
+          properties:
+            error:
+              $ref: "#/components/schemas/ErrorDetail"
     DesktopHandoffRequest:
       type: object
       required: [code_challenge, code_challenge_method, redirect_uri]
@@ -623,6 +745,7 @@ components:
         - $ref: "#/components/schemas/SessionReadRequest"
         - $ref: "#/components/schemas/SessionEndedRequest"
         - $ref: "#/components/schemas/LiveSessionRequestedRequest"
+        - $ref: "#/components/schemas/ThinkingSessionRequestedRequest"
         - $ref: "#/components/schemas/PairingStartedRequest"
         - $ref: "#/components/schemas/PairingStatusRequest"
         - $ref: "#/components/schemas/PairingCancelledRequest"
@@ -638,6 +761,7 @@ components:
           session.read: "#/components/schemas/SessionReadRequest"
           session.ended: "#/components/schemas/SessionEndedRequest"
           live.session.requested: "#/components/schemas/LiveSessionRequestedRequest"
+          thinking.session.requested: "#/components/schemas/ThinkingSessionRequestedRequest"
           pairing.started: "#/components/schemas/PairingStartedRequest"
           pairing.status.requested: "#/components/schemas/PairingStatusRequest"
           pairing.cancelled: "#/components/schemas/PairingCancelledRequest"
@@ -818,6 +942,8 @@ components:
         - $ref: "#/components/schemas/SessionEndedResponse"
         - $ref: "#/components/schemas/LiveSessionCreatedResponse"
         - $ref: "#/components/schemas/LiveSessionFailedResponse"
+        - $ref: "#/components/schemas/ThinkingSessionCreatedResponse"
+        - $ref: "#/components/schemas/ThinkingSessionFailedResponse"
         - $ref: "#/components/schemas/PairingStartedResponse"
         - $ref: "#/components/schemas/PairingStatusResponse"
         - $ref: "#/components/schemas/PairingCancelledResponse"
@@ -834,6 +960,8 @@ components:
           session.ended: "#/components/schemas/SessionEndedResponse"
           live.session.created: "#/components/schemas/LiveSessionCreatedResponse"
           live.session.failed: "#/components/schemas/LiveSessionFailedResponse"
+          thinking.session.created: "#/components/schemas/ThinkingSessionCreatedResponse"
+          thinking.session.failed: "#/components/schemas/ThinkingSessionFailedResponse"
           pairing.started: "#/components/schemas/PairingStartedResponse"
           pairing.status: "#/components/schemas/PairingStatusResponse"
           pairing.cancelled: "#/components/schemas/PairingCancelledResponse"

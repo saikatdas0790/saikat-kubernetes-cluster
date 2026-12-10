@@ -6,6 +6,9 @@ public struct MacRootView: View {
     private var webAuthenticationSession
 
     @State private var machine: MacAppMachine
+    #if DEBUG
+    @State private var agentMachine: DesktopAgentMachine
+    #endif
     private let authMachine: DesktopAuthMachine?
 
     public init(
@@ -13,6 +16,11 @@ public struct MacRootView: View {
         authMachine: DesktopAuthMachine? = nil
     ) {
         _machine = State(initialValue: machine)
+        #if DEBUG
+        _agentMachine = State(
+            initialValue: DesktopAgentMachine(actors: .live())
+        )
+        #endif
         self.authMachine = authMachine
     }
 
@@ -78,6 +86,10 @@ public struct MacRootView: View {
             switch machine.state {
             case .browsing(.home):
                 HomeScreen()
+            #if DEBUG
+            case .browsing(.agent):
+                DesktopAgentScreen(machine: agentMachine)
+            #endif
             }
         }
     }
