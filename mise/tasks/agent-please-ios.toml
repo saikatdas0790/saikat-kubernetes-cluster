@@ -35,6 +35,21 @@ SIMCTL_CHILD_AGENT_PLEASE_API_BASE_URL="${AGENT_PLEASE_API_BASE_URL:-http://loca
   xcrun simctl launch "$DEVICE_ID" com.atmzaiinformationtechnologyltd.agentpleaseios
 '''
 
+[agent-please-ios-app-test]
+description = "Run Agent Please iOS UI tests on the booted simulator"
+dir = "apps/agent-please/ios"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+DEVICE_ID=$(xcrun simctl list devices booted -j | jq -r '[.devices[][] | select(.state == "Booted") | .udid][0] // empty')
+if [[ -z "$DEVICE_ID" ]]; then
+  echo "Boot an iOS simulator first." >&2
+  exit 1
+fi
+xcrun simctl privacy "$DEVICE_ID" grant microphone com.atmzaiinformationtechnologyltd.agentpleaseios
+xcodebuild test -project agent-please-ios.xcodeproj -scheme AgentPleaseUITests -configuration Debug -derivedDataPath .build/xcode -destination "id=$DEVICE_ID" -skipPackagePluginValidation -skipMacroValidation -allowProvisioningUpdates CODE_SIGNING_ALLOWED=YES
+'''
+
 [agent-please-apple-transport-test]
 description = "Run the shared Apple WebRTC transport tests"
 dir = "apps/agent-please/apple-transport"

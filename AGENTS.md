@@ -333,6 +333,8 @@ When `#[cfg]` feature gates cause a variable/function/import to be unused in som
 
 This is stricter than ordinary "extract a helper" advice. Do not add a helper just because a function is long; split the state/event model instead, or keep the transition cases explicit. Apply it to new code and refactor touched code that violates it.
 
+**No race-masking timeouts or lifecycle if/else (Hard Rule).** Never add sleeps, timeouts, or polling loops to make a race disappear; model the missing event or state instead. Tests may wait on an observable state change, not a guessed delay. Do not write large if/else blocks over lifecycle modes — those modes belong in the state enum and transition table. Keep platform or API-availability differences in small actor methods, not control flow that duplicates the machine.
+
 In scope (non-exhaustive):
 - **UI/screen lifecycle** — a sheet, form, wizard, or flow (which screen/step/phase are we in).
 - **Application/service lifecycle** — sign-in/session state, account creation or deletion, upload/generation jobs, ETL or migration progress, retry/backoff cycles.

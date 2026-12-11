@@ -94,14 +94,24 @@ public final class LiveConversationMachine {
         }
 
         private struct State {
+            enum Session {
+                case inactive
+                case activating
+                case active
+                case deactivating
+            }
+
             enum Engine {
                 case idle
                 case configured
+                case starting
+                case waitingForConfiguration
                 case running
             }
 
             enum Capture {
                 case idle
+                case waiting
                 case capturing
             }
 
@@ -115,6 +125,7 @@ public final class LiveConversationMachine {
                 case interrupted
             }
 
+            var session: Session = .inactive
             var engine: Engine = .idle
             var capture: Capture = .idle
             var playback: Playback = .idle
@@ -130,14 +141,23 @@ public final class LiveConversationMachine {
             case interruptionEnded(shouldResume: Bool)
             case routeChanged
             case mediaServicesReset
-            case engineStarted
+            case engineConfigurationChanged
+            case engineStartCompleted(isRunning: Bool)
+            case activationRequested
+            case activationCompleted
+            case activationFailed
+            case deactivationCompleted
+            case captureStarted
+            case captureDeferred
             case startFailed
         }
 
         private enum Effect {
+            case configureSession
             case configureEngine
+            case activateSession
+            case deactivateSession
             case startEngine
-            case startCapture
             case stopCapture
             case startPlayback
             case schedulePlayback(Data)
@@ -146,9 +166,7 @@ public final class LiveConversationMachine {
             case startNotifications
             case stopNotifications
             case pauseEngine
-            case resumeEngine
             case stopEngine
-            case setAudioSessionActive(Bool)
         }
 
         public init() {}
@@ -171,7 +189,6 @@ public final class LiveConversationMachine {
         )!
         private var state = State()
         private var captureContinuation: AsyncStream<Data>.Continuation?
-        private var captureConverter: PCMConverter?
         private var playbackConverter: PCMConverter?
         private var notificationTasks: [Task<Void, Never>] = []
 
@@ -184,65 +201,173 @@ public final class LiveConversationMachine {
 
             switch event {
             case .startRequested:
-                let shouldStartEngine = next.engine != .running
                 if next.engine == .idle {
                     next.engine = .configured
                     effects.append(.configureEngine)
                 }
-                if shouldStartEngine {
-                    effects.append(.startEngine)
-                }
-                next.capture = .capturing
+                next.capture = .waiting
                 next.playback = .playing
-                effects.append(.startCapture)
-                effects.append(.startPlayback)
                 effects.append(.startNotifications)
+                switch next.session {
+                case .active:
+                    if next.engine == .configured
+                        || next.engine == .running
+                    {
+                        next.engine = .starting
+                        effects.append(.startEngine)
+                    }
+                case .inactive:
+                    next.session = .activating
+                    effects.append(.activateSession)
+                case .activating, .deactivating:
+                    break
+                }
             case let .playRequested(audio):
-                let shouldStartEngine = next.engine != .running
                 if next.engine == .idle {
                     next.engine = .configured
                     effects.append(.configureEngine)
                 }
-                if shouldStartEngine {
-                    effects.append(.startEngine)
-                }
                 next.playback = .playing
+                effects.append(.startNotifications)
+                switch next.session {
+                case .active:
+                    if next.engine == .configured {
+                        next.engine = .starting
+                        effects.append(.startEngine)
+                    } else if next.engine == .running {
+                        effects.append(.startPlayback)
+                    }
+                case .inactive:
+                    next.session = .activating
+                    effects.append(.activateSession)
+                case .activating, .deactivating:
+                    break
+                }
                 effects.append(.schedulePlayback(audio))
             case .flushRequested:
                 next.playback = .idle
                 effects.append(.flushPlayback)
             case .stopRequested:
+                let session = next.session
                 next = State()
                 effects = [
                     .stopNotifications,
                     .stopCapture,
                     .stopPlayback,
                     .stopEngine,
-                    .setAudioSessionActive(false),
                 ]
+                switch session {
+                case .active:
+                    next.session = .deactivating
+                    effects.append(.deactivateSession)
+                case .activating:
+                    next.session = .deactivating
+                case .inactive, .deactivating:
+                    break
+                }
             case .interruptionBegan:
                 next.interruption = .interrupted
                 effects.append(.pauseEngine)
             case let .interruptionEnded(shouldResume):
                 next.interruption = .active
-                if shouldResume {
-                    effects.append(.resumeEngine)
+                guard shouldResume else {
+                    break
+                }
+                switch next.session {
+                case .active:
+                    next.engine = .starting
+                    effects.append(.startEngine)
+                case .inactive:
+                    next.session = .activating
+                    effects.append(.activateSession)
+                case .activating, .deactivating:
+                    break
                 }
             case .routeChanged:
                 next.playback = .idle
                 effects.append(.flushPlayback)
             case .mediaServicesReset:
                 next = State()
+                next.session = .activating
                 effects = [
                     .stopCapture,
                     .stopPlayback,
                     .stopEngine,
-                    .setAudioSessionActive(true),
+                    .configureSession,
+                    .activateSession,
                 ]
-            case .engineStarted:
-                next.engine = .running
+            case .engineConfigurationChanged:
+                switch next.engine {
+                case .starting, .waitingForConfiguration, .running:
+                    next.engine = .configured
+                    if next.capture == .capturing {
+                        next.capture = .waiting
+                    }
+                    effects.append(.startEngine)
+                case .idle, .configured:
+                    break
+                }
+            case let .engineStartCompleted(isRunning):
+                guard next.engine == .starting
+                    || next.engine == .waitingForConfiguration
+                else {
+                    break
+                }
+                if isRunning {
+                    next.engine = .running
+                    if next.playback == .playing {
+                        effects.append(.startPlayback)
+                    }
+                } else {
+                    next.engine = .waitingForConfiguration
+                }
+            case .activationRequested:
+                if next.session == .inactive {
+                    next.session = .activating
+                    effects.append(.activateSession)
+                }
+            case .activationCompleted:
+                switch next.session {
+                case .activating:
+                    next.session = .active
+                    if next.engine == .configured
+                        || next.engine == .running
+                    {
+                        next.engine = .starting
+                        effects.append(.startEngine)
+                    }
+                case .deactivating:
+                    effects.append(.deactivateSession)
+                case .inactive, .active:
+                    break
+                }
+            case .activationFailed:
+                next.session = .inactive
+                next.capture = .idle
+                next.playback = .idle
+            case .deactivationCompleted:
+                next.session = .inactive
+                if next.capture == .waiting
+                    || next.playback == .playing
+                {
+                    next.session = .activating
+                    effects.append(.activateSession)
+                }
+            case .captureStarted:
+                if next.capture == .waiting {
+                    next.capture = .capturing
+                }
+            case .captureDeferred:
+                if next.capture == .waiting {
+                    next.engine = .waitingForConfiguration
+                }
             case .startFailed:
                 next.capture = .idle
+                if next.engine == .starting
+                    || next.engine == .waitingForConfiguration
+                {
+                    next.engine = .configured
+                }
             }
 
             return (next, effects)
@@ -254,19 +379,54 @@ public final class LiveConversationMachine {
             return transition.effects
         }
 
-        private func run(_ effects: [Effect]) async throws -> AsyncStream<Data>? {
-            var stream: AsyncStream<Data>?
-            for effect in effects {
+        private func run(_ effects: [Effect]) async throws {
+            var pending = effects
+            while !pending.isEmpty {
+                let effect = pending.removeFirst()
                 switch effect {
+                case .configureSession:
+                    try configureSession()
                 case .configureEngine:
                     try configureEngine()
-                case .startEngine:
-                    if !engine.isRunning {
-                        engine.prepare()
-                        try engine.start()
+                case .activateSession:
+                    do {
+                        try await activateSession()
+                        pending.append(
+                            contentsOf: transition(.activationCompleted)
+                        )
+                    } catch {
+                        pending.append(
+                            contentsOf: transition(.activationFailed)
+                        )
+                        throw error
                     }
-                case .startCapture:
-                    stream = try startCapture()
+                case .deactivateSession:
+                    await deactivateSession()
+                    pending.append(
+                        contentsOf: transition(.deactivationCompleted)
+                    )
+                case .startEngine:
+                    if engine.isRunning {
+                        engine.stop()
+                    }
+                    engine.prepare()
+                    if state.capture == .waiting {
+                        if startCapture() {
+                            pending.append(
+                                contentsOf: transition(.captureStarted)
+                            )
+                        } else {
+                            pending.append(
+                                contentsOf: transition(.captureDeferred)
+                            )
+                        }
+                    }
+                    try engine.start()
+                    pending.append(
+                        contentsOf: transition(
+                            .engineStartCompleted(isRunning: engine.isRunning)
+                        )
+                    )
                 case .stopCapture:
                     stopCapture()
                 case .startPlayback:
@@ -286,24 +446,49 @@ public final class LiveConversationMachine {
                 case .pauseEngine:
                     player.stop()
                     engine.pause()
-                case .resumeEngine:
-                    try? AVAudioSession.sharedInstance().setActive(true)
-                    try? engine.start()
-                    player.play()
                 case .stopEngine:
                     engine.stop()
-                case let .setAudioSessionActive(active):
-                    if active {
-                        try? AVAudioSession.sharedInstance().setActive(true)
-                    } else {
-                        try? AVAudioSession.sharedInstance().setActive(
-                            false,
-                            options: .notifyOthersOnDeactivation
-                        )
+                }
+            }
+        }
+
+        private func configureSession() throws {
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(
+                .playAndRecord,
+                mode: .voiceChat,
+                options: [.allowBluetoothHFP, .defaultToSpeaker]
+            )
+            try session.setPreferredSampleRate(Self.sampleRate)
+            try session.setPreferredIOBufferDuration(0.02)
+        }
+
+        private func activateSession() async throws {
+            // ! AVAudioSession.activate(options:) leaves the input format at 0 Hz on iOS 27.
+            // * Synchronous activation must run off the main thread to avoid blocking the UI.
+            try await withCheckedThrowingContinuation {
+                (continuation: CheckedContinuation<Void, Error>) in
+                DispatchQueue.global(qos: .userInitiated).async {
+                    do {
+                        try AVAudioSession.sharedInstance().setActive(true)
+                        continuation.resume()
+                    } catch {
+                        continuation.resume(throwing: error)
                     }
                 }
             }
-            return stream
+        }
+
+        private func deactivateSession() async {
+            await withCheckedContinuation { continuation in
+                DispatchQueue.global(qos: .userInitiated).async {
+                    try? AVAudioSession.sharedInstance().setActive(
+                        false,
+                        options: .notifyOthersOnDeactivation
+                    )
+                    continuation.resume()
+                }
+            }
         }
 
         public func requestPermission() async throws {
@@ -317,34 +502,25 @@ public final class LiveConversationMachine {
                     )
                 )
             }
-            let session = AVAudioSession.sharedInstance()
-            try session.setCategory(
-                .playAndRecord,
-                mode: .voiceChat,
-                options: [.allowBluetoothHFP, .defaultToSpeaker]
-            )
-            try session.setPreferredSampleRate(Self.sampleRate)
-            try session.setPreferredIOBufferDuration(0.02)
-            try session.setActive(true)
+            try configureSession()
+            let effects = transition(.activationRequested)
+            try await run(effects)
         }
 
         public func start() async throws -> AsyncStream<Data> {
+            let (stream, continuation) = AsyncStream<Data>.makeStream()
+            captureContinuation = continuation
+            continuation.onTermination = { [weak self] _ in
+                Task { await self?.stop() }
+            }
             let effects = transition(.startRequested)
             do {
-                let stream = try await run(effects)
-                transition(.engineStarted)
-                guard let stream else {
-                    throw LiveTransportError(
-                        failure: .init(
-                            code: "audio_capture_unavailable",
-                            message: "The microphone stream could not be started.",
-                            retryable: false
-                        )
-                    )
-                }
+                try await run(effects)
                 return stream
             } catch {
-                transition(.startFailed)
+                _ = transition(.startFailed)
+                continuation.finish()
+                captureContinuation = nil
                 throw error
             }
         }
@@ -355,10 +531,9 @@ public final class LiveConversationMachine {
             }
             let effects = transition(.playRequested(audio))
             do {
-                _ = try await run(effects)
-                transition(.engineStarted)
+                try await run(effects)
             } catch {
-                transition(.startFailed)
+                _ = transition(.startFailed)
             }
         }
 
@@ -373,8 +548,9 @@ public final class LiveConversationMachine {
         }
 
         private func configureEngine() throws {
+            // * Echo cancellation only removes playback rendered through this engine.
+            // ! Voice processing reconfigures the I/O unit after start and stops the engine.
             try engine.inputNode.setVoiceProcessingEnabled(true)
-            try engine.outputNode.setVoiceProcessingEnabled(true)
             engine.attach(player)
             engine.connect(
                 player,
@@ -383,50 +559,40 @@ public final class LiveConversationMachine {
             )
         }
 
-        private func startCapture() throws -> AsyncStream<Data> {
+        private func startCapture() -> Bool {
+            guard let continuation = captureContinuation else {
+                return false
+            }
             let input = engine.inputNode
-            let inputFormat = input.outputFormat(forBus: 0)
-            guard let captureConverter = PCMConverter(
-                from: inputFormat,
-                to: captureFormat
-            ) else {
-                throw LiveTransportError(
-                    failure: .init(
-                        code: "audio_format_unsupported",
-                        message: "The microphone format could not be converted to 24 kHz PCM16.",
-                        retryable: false
-                    )
-                )
-            }
-            self.captureConverter = captureConverter
-
-            let (stream, continuation) = AsyncStream<Data>.makeStream()
-            captureContinuation = continuation
-            continuation.onTermination = { [weak self] _ in
-                Task { await self?.stop() }
-            }
-
+            let outputFormat = captureFormat
+            var captureConverter: PCMConverter?
             input.removeTap(onBus: 0)
             input.installTap(
                 onBus: 0,
                 bufferSize: 1_024,
-                format: inputFormat
+                format: nil
             ) { buffer, _ in
-                guard let converted = captureConverter.convert(buffer),
+                if captureConverter == nil {
+                    captureConverter = PCMConverter(
+                        from: buffer.format,
+                        to: outputFormat
+                    )
+                }
+                guard let captureConverter,
+                      let converted = captureConverter.convert(buffer),
                       let data = Self.pcmData(from: converted)
                 else {
                     return
                 }
                 continuation.yield(data)
             }
-            return stream
+            return true
         }
 
         private func stopCapture() {
             engine.inputNode.removeTap(onBus: 0)
             captureContinuation?.finish()
             captureContinuation = nil
-            captureConverter = nil
         }
 
         private func schedulePlayback(_ audio: Data) {
@@ -498,6 +664,25 @@ public final class LiveConversationMachine {
                 return
             }
             notificationTasks = [
+                Task { [weak self] in
+                    guard let engine = self?.engine else {
+                        return
+                    }
+                    let notifications =
+                        NotificationCenter.default.notifications(
+                            named: .AVAudioEngineConfigurationChange,
+                            object: engine
+                        )
+                    for await _ in notifications {
+                        guard let self else {
+                            continue
+                        }
+                        let effects = self.transition(
+                            .engineConfigurationChanged
+                        )
+                        _ = try? await self.run(effects)
+                    }
+                },
                 Task { [weak self] in
                     let notifications =
                         NotificationCenter.default.notifications(

@@ -12,6 +12,8 @@ Mirror the web app's route hierarchy and shared-component tiers:
 - `Routes/DeviceEnrollment/` — the device-linking route, its machine, and QR rendering.
 - `Routes/RemoteAgent/` — the direct desktop-control route. `RemoteAgentClientMachine` owns connection and task-control state; `RemoteAgentScreen` renders it and sends events. The client uses the same newline-delimited JSON protocol as the macOS listener. `RemoteAgentWebRTCMachine` owns the WebRTC peer and a loopback TCP pipe; the debug UI exchanges SDP manually until Durable Object signaling lands. Once the data channel opens, the existing client connects to the local pipe, so the protocol and task machine are unchanged. WireGuard is a fallback only if WebRTC cannot meet a concrete requirement.
 - `Routes/Live/` — `LiveConversationMachine.swift` (state, actor factories, nested audio/WebRTC resource state machines, and platform resource bridges) and `LiveConversationScreen.swift`. Transport and audio resources are held in machine context; there are no manager actors or helper files.
+- `AudioRecordPlaybackMachine.swift` and `AudioRecordPlaybackScreen.swift` — DEBUG-only manual baseline that records with `AVAudioRecorder` and plays the file with `AVAudioPlayer`. Launch with `AGENT_PLEASE_AUDIO_RECORD_TEST=1` to compare platform audio behavior against the production `AVAudioEngine` path.
+- `AgentPleaseUITests/` — XCUITest coverage for app-level behavior that package tests cannot reach. The audio self-test launches with `AGENT_PLEASE_AUDIO_SELF_TEST=1`, exits after 200 captured buffers, and stays alive on failure so the test can distinguish a broken capture path from a successful run. The passkey test drives Apple's `AuthenticationServicesUI` modal and posts `com.apple.BiometricKit_Sim.pearl.match` through `notify`, so simulator Face ID needs no human input.
 - `Shared/Theme/` and `Shared/Transport/` — brand tokens and the generated-client transport.
 - `SharedComponents/Atoms/`, `SharedComponents/Molecules/`, `SharedComponents/Organisms/` — reusable UI, promoted only after a second consumer exists. Route-specific UI stays in its route folder.
 - Tests are colocated in each feature's `Tests/` directory with `.test.swift` names. Package.swift gives each test directory its own test target and excludes it from the production target.
@@ -26,7 +28,8 @@ Model every lifecycle as an explicit state machine, following the quiz app's `Qu
 - Nest payload types inside the machine that owns them, as `QuizListMachine.QuizMachine.Quiz` does. Do not create a shared `Models` grab-bag.
 - Define effect implementations as an `Actors` struct of async closures on the machine, mirroring XState's `setup({ actors })`. Live actor factories are colocated in `LiveConversationMachine.swift`; they are stateless effect executors and must not own connection lifecycle state.
 - Do not spread protocol mapping, fallback policy, or formatting across free/static helper functions. `LiveConversationMachine.transition` owns protocol parsing and fallback decisions; use nested or parallel machines for independent transport/audio lifecycles, and leave resource classes as I/O actors only.
-- Treat a cluster of mutable resource fields as a state-machine smell. `AudioEngineResource` has parallel engine/capture/playback/interruption states; `WebRTCDelegate` has explicit offer/connection/data-channel states. Both use pure transitions and effect executors. Resource classes may hold platform handles, but they must not be parallel state holders with `isConfigured`, continuation, and task flags kept in sync by methods.
+- Treat a cluster of mutable resource fields as a state-machine smell. `AudioEngineResource` has parallel session/engine/capture/playback/interruption states; `WebRTCDelegate` has explicit offer/connection/data-channel states. Both use pure transitions and effect executors. Resource classes may hold platform handles, but they must not be parallel state holders with `isConfigured`, continuation, and task flags kept in sync by methods.
+- Never add sleeps, timeouts, or polling to make a race disappear. Model the completion as an event and let the transition decide the next effect; tests may wait on observable state with XCTest's condition-based waits. Large if/else blocks over lifecycle modes belong in the transition table, not in the effect runner.
 - Keep HTTP serialization in the generic `TransitionTransport`. Actor implementations validate the response and decide the next event; the transport must not decide which response an operation expects.
 - Views are thin adapters: they render `machine.state` and call `machine.send(_:)`. Camera/UIKit lifecycle code belongs in a scanner machine, not in view-controller flags.
 - Follow [Apple's AVCam isolation pattern](https://developer.apple.com/documentation/avfoundation/avcam-building-a-camera-app): the scanner machine decides when to start or stop, and its invoked actor only performs capture-session configuration and I/O off the main thread. Do not infer lifecycle state from session properties. Attach the preview layer and publish UI state on the main actor.
@@ -71,3 +74,10 @@ From the repository root, use the `agent-please-ios-*` mise tasks when available
   The task sets `AGENT_PLEASE_API_BASE_URL` (default `http://localhost:8787`)
   through `SIMCTL_CHILD_*`; DEBUG builds read it so pairing uses the local
   Durable Object instead of production. Release builds ignore it.
+- `mise run agent-please-ios-app-test` runs the XCUITest target on the booted
+  simulator. It grants microphone permission and runs the audio self-test and
+  simulator-Face-ID passkey sign-in. Both flows complete without a human.
+- Launch the DEBUG record/playback page by installing the app and setting
+  `SIMCTL_CHILD_AGENT_PLEASE_AUDIO_RECORD_TEST=1` for `xcrun simctl launch`.
+  It records with `AVAudioRecorder` and plays the file back, providing a
+  baseline independent of the live `AVAudioEngine` path.
