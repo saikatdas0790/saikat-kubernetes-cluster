@@ -14,7 +14,7 @@
   "dependencies": {
     "@scure/bip39": "^2.4.0",
     "@simplewebauthn/server": "^14.1.0",
-    "xstate": "^5.33.4"
+    "xstate": "^5.33.5"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.10.2",
