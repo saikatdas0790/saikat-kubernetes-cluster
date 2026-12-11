@@ -2072,7 +2072,7 @@ export function createAwsWebSocketTransport(
               sampleRateHertz: LIVE_AUDIO_SAMPLE_RATE,
               sampleSizeBits: 16,
               channelCount: 1,
-              voiceId: 'matthew'
+              voiceId: 'tiffany'
             }
           }
         }

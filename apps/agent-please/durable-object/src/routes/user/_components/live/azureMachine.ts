@@ -109,7 +109,12 @@ export const azureMachine = setup({
           : DEFAULT_LIVE_AZURE_DEPLOYMENT;
       const session: Record<string, unknown> = {
         model: deployment,
-        delegation: { type: 'client' }
+        delegation: { type: 'client' },
+        audio: {
+          output: {
+            voice: 'gleam'
+          }
+        }
       };
       if (input.environment.LIVE_SYSTEM_INSTRUCTIONS !== undefined) {
         session.instructions = input.environment.LIVE_SYSTEM_INSTRUCTIONS;

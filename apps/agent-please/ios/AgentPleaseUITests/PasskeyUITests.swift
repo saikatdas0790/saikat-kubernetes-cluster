@@ -36,5 +36,23 @@ final class PasskeyUITests: XCTestCase {
             signedIn.waitForExistence(timeout: 60),
             "Simulator Face ID did not complete passkey sign-in"
         )
+
+        let startLiveConversation = app.buttons[
+            "Start live conversation"
+        ]
+        XCTAssertTrue(
+            startLiveConversation.waitForExistence(timeout: 20),
+            "The signed-in home screen did not appear"
+        )
+        startLiveConversation.tap()
+
+        let agentPFace = app.images["Agent P the panda"]
+        XCTAssertTrue(
+            agentPFace.waitForExistence(timeout: 20),
+            "The live conversation did not show Agent P"
+        )
+        XCTAssertFalse(app.staticTexts["Gemini Live"].exists)
+        XCTAssertFalse(app.staticTexts["Amazon Nova Sonic"].exists)
+        XCTAssertFalse(app.staticTexts["Azure GPT Live"].exists)
     }
 }

@@ -2,6 +2,7 @@
   import { useMachine } from '@xstate/svelte';
   import { untrack } from 'svelte';
   import type { SnapshotFrom } from 'xstate';
+  import AgentPFace from '../../lib/shared-components/atoms/AgentPFace.svelte';
   import {
     browserLiveConversationPorts,
     liveConversationMachine,
@@ -66,15 +67,9 @@
                       : 'Conversation ended'}
   </p>
 
-  {#if $snapshot.context.provider}
-    <p class="provider">
-      Provider: {$snapshot.context.provider === 'vertex-gemini'
-        ? 'Gemini Live'
-        : $snapshot.context.provider === 'amazon-nova-sonic'
-          ? 'Amazon Nova Sonic'
-          : 'Azure GPT Live'}
-    </p>
-  {/if}
+  <div class="agent-p-face-container">
+    <AgentPFace speaking={$snapshot.matches('speaking')} />
+  </div>
 
   {#if $snapshot.context.error}
     <p class="error-message" role="alert">
@@ -186,10 +181,10 @@
     background: var(--accent-color);
   }
 
-  .provider {
-    margin: 0.5rem 0 0;
-    color: var(--muted-text-color);
-    font-size: 0.8125rem;
+  .agent-p-face-container {
+    display: flex;
+    justify-content: center;
+    margin-top: 1rem;
   }
 
   .transcript {

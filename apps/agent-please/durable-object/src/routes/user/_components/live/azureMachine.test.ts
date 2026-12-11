@@ -138,6 +138,11 @@ describe('Azure GPT Live sessions', () => {
       session: {
         model: 'gpt-live-1',
         delegation: { type: 'client' },
+        audio: {
+          output: {
+            voice: 'gleam'
+          }
+        },
         instructions: 'Be helpful.'
       },
       transport: { type: 'webrtc', sdp: 'offer-sdp' }

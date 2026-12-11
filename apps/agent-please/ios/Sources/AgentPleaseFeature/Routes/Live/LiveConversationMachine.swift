@@ -2819,7 +2819,7 @@ public final class AWSConnectionResource: @unchecked Sendable {
                         "sampleRateHertz": 24_000,
                         "sampleSizeBits": 16,
                         "channelCount": 1,
-                        "voiceId": "matthew",
+                        "voiceId": "tiffany",
                         "encoding": "base64",
                         "audioType": "SPEECH",
                     ],

@@ -606,7 +606,15 @@ export const vertexMachine = setup({
       const setup: Record<string, unknown> = {
         model: `projects/${options.projectId}/locations/${options.location}/publishers/google/models/${options.model}`,
         generationConfig: {
-          responseModalities: ['AUDIO']
+          responseModalities: ['AUDIO'],
+          speechConfig: {
+            voiceConfig: {
+              prebuiltVoiceConfig: {
+                voiceName: 'Kore'
+              }
+            },
+            languageCode: 'en-US'
+          }
         },
         inputAudioTranscription: {},
         outputAudioTranscription: {}

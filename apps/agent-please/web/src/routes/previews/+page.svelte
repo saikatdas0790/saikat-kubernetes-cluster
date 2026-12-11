@@ -10,11 +10,16 @@
   import AuthLayout from '../(auth)/+layout.svelte';
   import HomePage from '../+page.svelte';
   import AppShell from '#lib/shared-components/organisms/AppShell.svelte';
+  import AgentPFace from '#lib/shared-components/atoms/AgentPFace.svelte';
   import { agentPArt } from '#lib/agentPArt.js';
   import {
     createInitialPasskeyContext,
     passkeyMachine
   } from '../(auth)/_components/PasskeyMachine.js';
+  import RiggedAgentPFace from './_components/RiggedAgentPFace.svelte';
+  import TrueThreeDAgentPFace from './_components/TrueThreeDAgentPFace.svelte';
+
+  let speaking = $state(true);
 
   const paletteOptions = [
     { name: 'Panda Jade (default)', className: 'panda-jade', description: 'Pale sage in light mode; neutral charcoal with jade accents inspired by P’s eyes in dark mode.' },
@@ -119,6 +124,44 @@
 </script>
 
 <h1>Offline fixture previews</h1>
+
+<section class="face-variations" aria-labelledby="face-variations-heading">
+  <div class="face-variations-header">
+    <div>
+      <h2 id="face-variations-heading">Agent P speaking-face variations</h2>
+      <p>
+        Compare the current frame swap, a Rive-style 2.5D rig, and a true 3D
+        head. All three are driven by the same speaking toggle.
+      </p>
+    </div>
+    <button type="button" onclick={() => (speaking = !speaking)}>
+      {speaking ? 'Stop speaking' : 'Start speaking'}
+    </button>
+  </div>
+  <div class="face-grid">
+    <article>
+      <div class="face-stage">
+        <AgentPFace {speaking} size={192} />
+      </div>
+      <h3>1. Frame swap</h3>
+      <p>Two rendered frames, alternating while speaking.</p>
+    </article>
+    <article>
+      <div class="face-stage">
+        <RiggedAgentPFace {speaking} />
+      </div>
+      <h3>2. Rive-style 2.5D rig</h3>
+      <p>Separate head, eye, jaw, and mouth layers with parallax motion.</p>
+    </article>
+    <article>
+      <div class="face-stage">
+        <TrueThreeDAgentPFace {speaking} />
+      </div>
+      <h3>3. True 3D head</h3>
+      <p>A real-time 3D head with an articulated jaw and mouth interior.</p>
+    </article>
+  </div>
+</section>
 
 <h2>App shell: navigation</h2>
 <AppShell user={previewUser}>
@@ -283,6 +326,75 @@
     max-width: 64rem;
     margin-inline: auto;
     padding: 1rem;
+  }
+
+  .face-variations {
+    max-width: 72rem;
+    margin: 2rem auto;
+    padding: 1.5rem;
+    border: 1px solid var(--border-color);
+    border-radius: 1.25rem;
+    background: var(--card-background);
+  }
+
+  .face-variations-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5rem;
+  }
+
+  .face-variations-header h2 {
+    margin: 0;
+  }
+
+  .face-variations-header p {
+    margin: 0.5rem 0 0;
+    color: var(--muted-text-color);
+  }
+
+  .face-variations-header button {
+    flex-shrink: 0;
+    min-height: 2.75rem;
+    padding: 0.65rem 1rem;
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    background: var(--accent-color);
+    color: var(--accent-text-color);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .face-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    gap: 1rem;
+    margin-top: 1.5rem;
+  }
+
+  .face-grid article {
+    padding: 1rem;
+    border: 1px solid var(--border-color);
+    border-radius: 1rem;
+    background: var(--page-background);
+  }
+
+  .face-grid h3 {
+    margin: 1rem 0 0.35rem;
+  }
+
+  .face-grid p {
+    margin: 0;
+    color: var(--muted-text-color);
+    line-height: 1.5;
+  }
+
+  .face-stage {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 14rem;
   }
 
   .palette-grid {

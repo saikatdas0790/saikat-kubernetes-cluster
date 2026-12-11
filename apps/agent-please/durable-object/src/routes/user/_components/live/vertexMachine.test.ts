@@ -262,7 +262,15 @@ describe('Vertex endpoints and setup', () => {
       'projects/project/locations/eu/publishers/google/models/gemini-3.8-live'
     );
     expect(setup.generationConfig).toEqual({
-      responseModalities: ['AUDIO']
+      responseModalities: ['AUDIO'],
+      speechConfig: {
+        voiceConfig: {
+          prebuiltVoiceConfig: {
+            voiceName: 'Kore'
+          }
+        },
+        languageCode: 'en-US'
+      }
     });
     expect(setup.systemInstruction).toEqual({
       parts: [{ text: 'Be helpful.' }]

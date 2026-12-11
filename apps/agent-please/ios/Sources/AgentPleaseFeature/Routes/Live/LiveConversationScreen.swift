@@ -20,10 +20,23 @@ public struct LiveConversationScreen: View {
     public var body: some View {
         ScrollView {
             VStack(spacing: 20) {
-                AgentPHero(
-                    headline: "Live conversation",
-                    imageSize: 96
-                )
+                VStack(spacing: 12) {
+                    AgentPFace(
+                        isSpeaking: isSpeaking,
+                        size: 128
+                    )
+                    Text("Live conversation")
+                        .font(
+                            .system(
+                                .largeTitle,
+                                design: .rounded,
+                                weight: .bold
+                            )
+                        )
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(BrandTheme.primaryText)
+                        .accessibilityAddTraits(.isHeader)
+                }
 
                 statusSection
                 transcriptSection
@@ -45,12 +58,6 @@ public struct LiveConversationScreen: View {
     @ViewBuilder
     private var statusSection: some View {
         VStack(spacing: 8) {
-            if let provider = activeProvider {
-                Label(providerLabel(provider), systemImage: "waveform")
-                    .font(.headline)
-                    .foregroundStyle(BrandTheme.primaryText)
-            }
-
             Text(statusText)
                 .font(.title3)
                 .multilineTextAlignment(.center)
@@ -207,22 +214,11 @@ public struct LiveConversationScreen: View {
         }
     }
 
-    private var activeProvider: LiveConversationMachine.Provider? {
-        switch machine.state {
-        case let .connecting(session),
-             let .listening(session),
-             let .thinking(session),
-             let .speaking(session):
-            session.provider
-        case let .reconnecting(_, session):
-            session?.provider
-        case let .failed(_, session):
-            session?.provider
-        case let .ended(_, session):
-            session?.provider
-        default:
-            nil
+    private var isSpeaking: Bool {
+        if case .speaking = machine.state {
+            return true
         }
+        return false
     }
 
     private var activeTranscripts: [LiveConversationMachine.Transcript] {
@@ -240,19 +236,6 @@ public struct LiveConversationScreen: View {
             session?.transcripts ?? []
         default:
             []
-        }
-    }
-
-    private func providerLabel(
-        _ provider: LiveConversationMachine.Provider
-    ) -> String {
-        switch provider {
-        case .vertexGemini:
-            "Gemini Live"
-        case .amazonNovaSonic:
-            "Amazon Nova Sonic"
-        case .azureGPTLive:
-            "Azure GPT Live"
         }
     }
 

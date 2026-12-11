@@ -1995,7 +1995,7 @@ fun liveConversationActors(
                                                                     "sampleRateHertz": 24000,
                                                                     "sampleSizeBits": 16,
                                                                     "channelCount": 1,
-                                                                    "voiceId": "matthew",
+                                                                    "voiceId": "tiffany",
                                                                     "encoding": "base64",
                                                                     "audioType": "SPEECH"
                                                                   }
@@ -2334,7 +2334,7 @@ fun liveConversationActors(
                                                                     "sampleRateHertz": 24000,
                                                                     "sampleSizeBits": 16,
                                                                     "channelCount": 1,
-                                                                    "voiceId": "matthew",
+                                                                    "voiceId": "tiffany",
                                                                     "encoding": "base64",
                                                                     "audioType": "SPEECH"
                                                                   }

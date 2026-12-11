@@ -131,6 +131,7 @@ Use sentence case. Avoid all-caps paragraphs, aggressive tracking, and condensed
 | --- | --- | --- |
 | `idle` | Slow breathing, occasional blink, relaxed posture | Ready, nothing demanding attention |
 | `listening` | Leans in, eyes track input, small ear/tuft movement | Capturing voice/text/context |
+| `speaking` | Alternates an attentive closed mouth and an open speaking mouth | The model is speaking audio |
 | `working` | Focused expression, small purposeful loop, optional task prop | Work is in progress |
 | `needsApproval` | Settles, holds the relevant object forward, clear pause | User decision required |
 | `success` | Small bow or delighted bounce, then returns to idle | Completed |
@@ -177,6 +178,8 @@ These are brand behaviors, not just visual rules:
 | `apps/agent-please/brand/agent-p/agent-p-concept.svg` | Editable flat vector source retained for icon and future vector work; no longer the primary screen illustration. |
 | `apps/agent-please/brand/agent-p/agent-p-reference.jpg` | Provisional 3D reference for future imagery and motion. |
 | `apps/agent-please/brand/agent-p/agent-p-expressions.svg` | Four editable expressions using the same face geometry and tuxedo as the full-body vector. |
+| `apps/agent-please/brand/agent-p/agent-p-face-closed.svg` | Attentive closed-mouth face used for the Agent P speaking state. |
+| `apps/agent-please/brand/agent-p/agent-p-face-speaking.svg` | Attentive open-mouth face used for the Agent P speaking state. |
 | `apps/agent-please/brand/explorations/nano-banana-3-poses-01/` | Twelve transparent 3D pose candidates with prompts, hashes, and automated review provenance. |
 | `apps/agent-please/brand/explorations/nano-banana-3-playful-01/` | Four transparent visual-pun candidates for the AP/PA, panda, and secret-agent story. |
 | `apps/agent-please/brand/explorations/omni-1.2-flash-motion-01/` | Four Omni 1.2 Flash motion studies for the state vocabulary, with prompts and interaction provenance. |

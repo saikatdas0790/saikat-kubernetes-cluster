@@ -4,7 +4,7 @@ import XCTest
 final class AudioEngineUITests: XCTestCase {
     func testVoiceProcessingCaptureSurvivesEngineReconfiguration() {
         let app = XCUIApplication()
-        app.launchEnvironment["AGENT_PLEASE_AUDIO_SELF_TEST"] = "1"
+        app.launchEnvironment["AGENT_PLEASE_AUDIO_REGRESSION_TEST"] = "1"
         app.launch()
 
         XCTAssertTrue(

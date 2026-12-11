@@ -37,6 +37,20 @@
         "pose": "attentive"
       }
     },
+    "speaking": {
+      "loop": true,
+      "durationMs": 360,
+      "description": "Alternates an attentive closed-mouth face with an open speaking mouth while the model's audio plays.",
+      "keyframes": [
+        { "at": 0, "pose": "mouthClosed" },
+        { "at": 0.5, "pose": "mouthOpen" },
+        { "at": 1, "pose": "mouthClosed" }
+      ],
+      "reducedMotion": {
+        "type": "static",
+        "pose": "mouthClosed"
+      }
+    },
     "working": {
       "loop": true,
       "durationMs": 1200,

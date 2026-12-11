@@ -33,6 +33,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.atmzaiinformationtechnologyltd.agentplease.components.atoms.AgentPFace
 import com.atmzaiinformationtechnologyltd.agentplease.components.atoms.BrandPrimaryButton
 import com.atmzaiinformationtechnologyltd.agentplease.components.atoms.BrandSecondaryButton
 import com.atmzaiinformationtechnologyltd.agentplease.components.atoms.StatusIndicator
@@ -168,6 +169,7 @@ fun LiveConversationScreen(
                         ActiveConversationContent(
                             conversation = state.conversation,
                             status = "Connecting…",
+                            isSpeaking = false,
                             showProgress = true,
                             interruptEnabled = false,
                             onEvent = onEvent
@@ -176,6 +178,7 @@ fun LiveConversationScreen(
                         ActiveConversationContent(
                             conversation = state.conversation,
                             status = "Listening",
+                            isSpeaking = false,
                             showProgress = false,
                             interruptEnabled = false,
                             onEvent = onEvent
@@ -184,6 +187,7 @@ fun LiveConversationScreen(
                         ActiveConversationContent(
                             conversation = state.conversation,
                             status = "Thinking…",
+                            isSpeaking = false,
                             showProgress = true,
                             interruptEnabled = false,
                             onEvent = onEvent
@@ -192,6 +196,7 @@ fun LiveConversationScreen(
                         ActiveConversationContent(
                             conversation = state.conversation,
                             status = "Speaking",
+                            isSpeaking = true,
                             showProgress = false,
                             interruptEnabled = true,
                             onEvent = onEvent
@@ -200,6 +205,7 @@ fun LiveConversationScreen(
                         ActiveConversationContent(
                             conversation = state.conversation,
                             status = "Reconnecting…",
+                            isSpeaking = false,
                             showProgress = true,
                             interruptEnabled = false,
                             onEvent = onEvent
@@ -270,6 +276,7 @@ private fun WaitingContent(status: String) {
 private fun ActiveConversationContent(
     conversation: LiveConversationMachine.State.Conversation,
     status: String,
+    isSpeaking: Boolean,
     showProgress: Boolean,
     interruptEnabled: Boolean,
     onEvent: (LiveConversationMachine.Event) -> Unit
@@ -279,16 +286,7 @@ private fun ActiveConversationContent(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text(
-            text = when (conversation.session.provider) {
-                LiveProvider.vertexMinusGemini -> "Gemini Live"
-                LiveProvider.amazonMinusNovaMinusSonic ->
-                    "Amazon Nova Sonic"
-                LiveProvider.azureMinusGptMinusLive -> "Azure GPT Live"
-            },
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onBackground
-        )
+        AgentPFace(isSpeaking = isSpeaking)
         StatusIndicator(text = status)
         if (showProgress) {
             CircularProgressIndicator()
