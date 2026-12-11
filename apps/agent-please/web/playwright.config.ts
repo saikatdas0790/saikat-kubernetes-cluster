@@ -13,17 +13,26 @@ export default defineConfig({
   },
   webServer: existingServerUrl
     ? undefined
-    : {
-        command: 'node build',
-        url: applicationUrl,
-        env: {
-          HOST: '127.0.0.1',
-          PORT: '4180',
-          ORIGIN: applicationUrl,
-          AGENT_PLEASE_AUTH_API_URL: 'http://127.0.0.1:4181'
+    : [
+        {
+          command: 'node tests/mock-auth-server.mjs',
+          url: 'http://127.0.0.1:4181/healthz',
+          reuseExistingServer: false,
+          stdout: 'pipe',
+          stderr: 'pipe'
         },
-        reuseExistingServer: false,
-        stdout: 'pipe',
-        stderr: 'pipe'
-      }
+        {
+          command: 'node build',
+          url: applicationUrl,
+          env: {
+            HOST: '127.0.0.1',
+            PORT: '4180',
+            ORIGIN: applicationUrl,
+            AGENT_PLEASE_AUTH_API_URL: 'http://127.0.0.1:4181'
+          },
+          reuseExistingServer: false,
+          stdout: 'pipe',
+          stderr: 'pipe'
+        }
+      ]
 });

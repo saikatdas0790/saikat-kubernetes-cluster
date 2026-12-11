@@ -1,6 +1,6 @@
 <script lang="ts">
   import { useMachine } from '@xstate/svelte';
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import type { SnapshotFrom } from 'xstate';
   import AgentPFace from '../../lib/shared-components/atoms/AgentPFace.svelte';
   import {
@@ -27,6 +27,20 @@
   const { snapshot, send } = useMachine(liveConversationMachine, {
     input: untrack(() => ({ userId, ports })),
     snapshot: untrack(() => initialSnapshot)
+  });
+
+  let transcriptElement = $state<HTMLOListElement>();
+
+  $effect(() => {
+    const transcripts = $snapshot.context.transcripts;
+    if (!transcriptElement || transcripts.length === 0) return;
+    const lastText = transcripts[transcripts.length - 1]?.text;
+    if (lastText === undefined) return;
+    void tick().then(() => {
+      if (transcriptElement) {
+        transcriptElement.scrollTop = transcriptElement.scrollHeight;
+      }
+    });
   });
 
 </script>
@@ -82,6 +96,7 @@
       class="transcript"
       aria-label="Conversation transcript"
       aria-live="polite"
+      bind:this={transcriptElement}
     >
       {#each $snapshot.context.transcripts as entry (entry.id)}
         <li class:user={entry.role === 'user'} class:assistant={entry.role === 'assistant'}>
@@ -94,59 +109,69 @@
     </ol>
   {/if}
 
-  {#if $snapshot.matches('idle') || $snapshot.matches('failed') || $snapshot.matches('ended')}
-    <button
-      type="button"
-      class="primary-button"
-      data-testid="live-start-button"
-      disabled={!interactive}
-      onclick={() => {
-        unlockSharedAudioContext();
-        send({ type: 'conversation.start' });
-      }}
-    >
-      {$snapshot.matches('failed')
-        ? 'Try again'
-        : $snapshot.matches('ended')
-          ? 'Start a new conversation'
-          : 'Start conversation'}
-    </button>
-  {:else}
-    <div class="controls">
+  <div class="conversation-controls">
+    {#if $snapshot.matches('idle') || $snapshot.matches('failed') || $snapshot.matches('ended')}
       <button
         type="button"
-        class="secondary-button"
+        class="primary-button"
+        data-testid="live-start-button"
         disabled={!interactive}
-        onclick={() => send({ type: 'conversation.muteToggled' })}
+        onclick={() => {
+          unlockSharedAudioContext();
+          send({ type: 'conversation.start' });
+        }}
       >
-        {$snapshot.context.muted ? 'Unmute' : 'Mute'}
+        {$snapshot.matches('failed')
+          ? 'Try again'
+          : $snapshot.matches('ended')
+            ? 'Start a new conversation'
+            : 'Start conversation'}
       </button>
-      <button
-        type="button"
-        class="secondary-button"
-        disabled={!interactive}
-        onclick={() => send({ type: 'conversation.interrupt' })}
-      >
-        Interrupt
-      </button>
-      <button
-        type="button"
-        class="secondary-button"
-        disabled={!interactive}
-        onclick={() => send({ type: 'conversation.end' })}
-      >
-        End
-      </button>
-    </div>
-  {/if}
+    {:else}
+      <div class="controls">
+        <button
+          type="button"
+          class="secondary-button"
+          disabled={!interactive}
+          onclick={() => send({ type: 'conversation.muteToggled' })}
+        >
+          {$snapshot.context.muted ? 'Unmute' : 'Mute'}
+        </button>
+        <button
+          type="button"
+          class="secondary-button"
+          disabled={!interactive}
+          onclick={() => send({ type: 'conversation.interrupt' })}
+        >
+          Interrupt
+        </button>
+        <button
+          type="button"
+          class="secondary-button"
+          disabled={!interactive}
+          onclick={() => send({ type: 'conversation.end' })}
+        >
+          End
+        </button>
+      </div>
+    {/if}
+  </div>
 </section>
 
 <style>
   .live-conversation {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
     margin-top: 1.75rem;
     padding-top: 1.5rem;
     border-top: 1px solid var(--border-color);
     text-align: center;
+  }
+
+  .live-conversation > :not(.transcript) {
+    flex-shrink: 0;
   }
 
   .eyebrow {
@@ -189,11 +214,14 @@
 
   .transcript {
     display: grid;
+    flex: 1;
+    align-content: start;
     gap: 0.625rem;
-    max-height: min(55vh, 32rem);
+    min-height: 6rem;
     margin: 1.25rem 0 0;
     padding: 0;
     overflow-y: auto;
+    overscroll-behavior: contain;
     list-style: none;
     text-align: left;
   }
@@ -233,12 +261,19 @@
     text-align: left;
   }
 
+  .conversation-controls {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    padding-top: 1rem;
+    background: var(--card-background);
+  }
+
   .controls {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
     gap: 0.5rem;
-    margin-top: 1.25rem;
   }
 
   .primary-button,
@@ -247,7 +282,6 @@
     align-items: center;
     justify-content: center;
     min-height: 2.875rem;
-    margin-top: 1.25rem;
     padding: 0.75rem 1.25rem;
     border-radius: 999px;
     font: inherit;
@@ -265,10 +299,6 @@
     border: 1px solid var(--border-color);
     background: transparent;
     color: var(--accent-color);
-  }
-
-  .controls .secondary-button {
-    margin-top: 0;
   }
 
   .primary-button:disabled,

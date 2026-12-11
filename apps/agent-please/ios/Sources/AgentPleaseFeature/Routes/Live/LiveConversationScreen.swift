@@ -18,34 +18,36 @@ public struct LiveConversationScreen: View {
     }
 
     public var body: some View {
-        ScrollView {
-            VStack(spacing: 20) {
-                VStack(spacing: 12) {
-                    AgentPFace(
-                        isSpeaking: isSpeaking,
-                        size: 128
-                    )
-                    Text("Live conversation")
-                        .font(
-                            .system(
-                                .largeTitle,
-                                design: .rounded,
-                                weight: .bold
-                            )
+        VStack(spacing: 20) {
+            VStack(spacing: 12) {
+                AgentPFace(
+                    isSpeaking: isSpeaking,
+                    size: 128
+                )
+                Text("Live conversation")
+                    .font(
+                        .system(
+                            .largeTitle,
+                            design: .rounded,
+                            weight: .bold
                         )
-                        .multilineTextAlignment(.center)
-                        .foregroundStyle(BrandTheme.primaryText)
-                        .accessibilityAddTraits(.isHeader)
-                }
-
-                statusSection
-                transcriptSection
-                controls
+                    )
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(BrandTheme.primaryText)
+                    .accessibilityAddTraits(.isHeader)
             }
-            .frame(maxWidth: 560)
-            .padding(20)
-            .frame(maxWidth: .infinity)
+
+            statusSection
+            transcriptSection
+            controls
         }
+        .frame(maxWidth: 560)
+        .padding(20)
+        .frame(
+            maxWidth: .infinity,
+            maxHeight: .infinity,
+            alignment: .top
+        )
         .background { BrandTheme.pageBackground.ignoresSafeArea() }
         .navigationTitle("Live conversation")
         .task {
@@ -90,32 +92,64 @@ public struct LiveConversationScreen: View {
     @ViewBuilder
     private var transcriptSection: some View {
         let transcripts = activeTranscripts
-        if !transcripts.isEmpty {
+        if transcripts.isEmpty {
+            Spacer(minLength: 0)
+        } else {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Conversation")
                     .font(.headline)
                     .foregroundStyle(BrandTheme.primaryText)
 
-                ForEach(transcripts) { transcript in
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(roleLabel(transcript.role))
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(BrandTheme.secondaryText)
-                        Text(transcript.text)
-                            .foregroundStyle(BrandTheme.primaryText)
-                            .frame(
-                                maxWidth: .infinity,
-                                alignment: .leading
-                            )
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 12) {
+                            ForEach(transcripts) { transcript in
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(roleLabel(transcript.role))
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(
+                                            BrandTheme.secondaryText
+                                        )
+                                    Text(transcript.text)
+                                        .foregroundStyle(
+                                            BrandTheme.primaryText
+                                        )
+                                        .frame(
+                                            maxWidth: .infinity,
+                                            alignment: .leading
+                                        )
+                                }
+                                .padding(12)
+                                .background(BrandTheme.pageBackground)
+                                .clipShape(
+                                    RoundedRectangle(
+                                        cornerRadius: 12,
+                                        style: .continuous
+                                    )
+                                )
+                                .id(transcript.id)
+                            }
+                        }
                     }
-                    .padding(12)
-                    .background(BrandTheme.pageBackground)
-                    .clipShape(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    )
+                    .onChange(of: transcripts.last?.id) { _, id in
+                        guard let id else {
+                            return
+                        }
+                        proxy.scrollTo(id, anchor: .bottom)
+                    }
+                    .onChange(of: transcripts.last?.text) { _, _ in
+                        guard let id = transcripts.last?.id else {
+                            return
+                        }
+                        proxy.scrollTo(id, anchor: .bottom)
+                    }
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(
+                maxWidth: .infinity,
+                maxHeight: .infinity,
+                alignment: .topLeading
+            )
             .padding()
             .background(BrandTheme.cardBackground)
             .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))

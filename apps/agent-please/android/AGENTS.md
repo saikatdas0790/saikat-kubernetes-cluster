@@ -13,7 +13,7 @@ Mirror the web route hierarchy and iOS feature folders:
 - `routes/auth/` — auth machine, actors, passkey ceremonies, QR scanner.
 - `routes/home/` — signed-in home machine and screen.
 - `routes/deviceenrollment/` — device-linking route, pairing machine, QR rendering, screen.
-- `routes/live/` — `LiveConversationMachine.kt` owns state, transitions, transport actors, and audio actors; `LiveConversationScreen.kt` is the UI. Tests are separate.
+- `routes/live/` — `LiveConversationMachine.kt` owns state, transitions, transport actors, and audio actors; `LiveConversationScreen.kt` is the UI. Transcript fragments from one speaker form one bubble per turn; the transcript scrolls independently and follows new text while the call controls stay pinned below it. Tests are separate.
 - `shared/transport/` — generated OpenAPI bindings and the transition transport.
 - `shared/theme/` — brand-token Material color schemes.
 - `components/atoms|organisms/` — reusable native controls, promoted only after

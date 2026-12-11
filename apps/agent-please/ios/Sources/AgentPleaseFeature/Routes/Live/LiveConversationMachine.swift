@@ -798,17 +798,20 @@ public final class LiveConversationMachine {
         public let role: TranscriptRole
         public let text: String
         public let isDelta: Bool
+        public let appendsWithSpace: Bool
 
         public init(
             id: UUID = UUID(),
             role: TranscriptRole,
             text: String,
-            isDelta: Bool = false
+            isDelta: Bool = false,
+            appendsWithSpace: Bool = false
         ) {
             self.id = id
             self.role = role
             self.text = text
             self.isDelta = isDelta
+            self.appendsWithSpace = appendsWithSpace
         }
 
         public static func == (lhs: Transcript, rhs: Transcript) -> Bool {
@@ -1980,7 +1983,8 @@ public final class LiveConversationMachine {
                                     Transcript(
                                         role: role,
                                         text: text,
-                                        isDelta: true
+                                        isDelta: true,
+                                        appendsWithSpace: true
                                     )
                                 )
                             } else if let contentStart = event["contentStart"]
@@ -2039,17 +2043,31 @@ public final class LiveConversationMachine {
                 return Transition(state: .speaking(updatedSession))
 
             case let .transcript(transcript):
+                if transcript.text.isEmpty {
+                    return Transition(state: state)
+                }
                 if let lastIndex = updatedSession.transcripts.indices.last,
-                   updatedSession.transcripts[lastIndex].role == transcript.role,
-                   updatedSession.transcripts[lastIndex].isDelta {
+                   updatedSession.transcripts[lastIndex].role == transcript.role {
                     let previous = updatedSession.transcripts[lastIndex]
+                    let replacesDeltaWithComplete =
+                        previous.isDelta && !transcript.isDelta
+                    let needsSpace = transcript.isDelta
+                        ? transcript.appendsWithSpace
+                        : true
+                    let hasBoundaryWhitespace =
+                        previous.text.last?.isWhitespace == true
+                        || transcript.text.first?.isWhitespace == true
+                    let separator = needsSpace && !hasBoundaryWhitespace
+                        ? " "
+                        : ""
                     let combined = Transcript(
                         id: previous.id,
                         role: transcript.role,
-                        text: transcript.isDelta
-                            ? previous.text + transcript.text
-                            : transcript.text,
-                        isDelta: transcript.isDelta
+                        text: replacesDeltaWithComplete
+                            ? transcript.text
+                            : previous.text + separator + transcript.text,
+                        isDelta: transcript.isDelta,
+                        appendsWithSpace: transcript.appendsWithSpace
                     )
                     updatedSession.transcripts[lastIndex] = combined
                 } else {

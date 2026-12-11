@@ -55,8 +55,13 @@
   }
 
   .live-card {
+    display: flex;
+    flex-direction: column;
     min-width: 0;
+    min-height: 0;
+    max-height: calc(100dvh - 18rem);
     padding: clamp(1.25rem, 3vw, 2.5rem);
+    overflow: hidden;
     border: 1px solid var(--border-color);
     border-radius: 1.25rem;
     background: var(--card-background);

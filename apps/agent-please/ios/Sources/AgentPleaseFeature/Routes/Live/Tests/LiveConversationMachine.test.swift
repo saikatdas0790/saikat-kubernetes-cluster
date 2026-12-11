@@ -343,6 +343,51 @@ struct LiveConversationMachineTests {
         #expect(speaking.transcripts == [userTranscript, assistantTranscript])
     }
 
+    @Test func transcriptFragmentsShareOneTurnPerSpeaker() {
+        let session = liveSession()
+        var state = LiveConversationMachine.State.listening(session)
+        for text in ["Hello", "how are you?"] {
+            let transition = LiveConversationMachine.transition(
+                from: state,
+                on: .transportFrame(
+                    sessionID: session.id,
+                    relayFrame(
+                        #"{"type":"transcript","role":"user","text":"\#(text)"}"#
+                    )
+                )
+            )
+            state = transition.state
+        }
+        guard case let .listening(userTurn) = state else {
+            Issue.record("Expected a user turn")
+            return
+        }
+        #expect(
+            userTurn.transcripts.map(\.text) == ["Hello how are you?"]
+        )
+
+        for text in ["I am", "well"] {
+            let transition = LiveConversationMachine.transition(
+                from: state,
+                on: .transportFrame(
+                    sessionID: session.id,
+                    relayFrame(
+                        #"{"type":"transcript","role":"assistant","text":"\#(text)"}"#
+                    )
+                )
+            )
+            state = transition.state
+        }
+        guard case let .speaking(assistantTurn) = state else {
+            Issue.record("Expected an assistant turn")
+            return
+        }
+        #expect(
+            assistantTurn.transcripts.map(\.text)
+                == ["Hello how are you?", "I am well"]
+        )
+    }
+
     @Test func endStopsTheConversation() {
         let session = liveSession()
         let transition = LiveConversationMachine.transition(

@@ -542,6 +542,9 @@ class LiveConversationMachine(
                                 var transcriptRole:
                                     TranscriptRole? = null
                                 var transcriptText: String? = null
+                                var transcriptIsDelta = false
+                                var transcriptAppendWithSpace =
+                                    false
                                 var turnComplete = false
                                 var sessionEnded = false
                                 var sessionEndedReason:
@@ -603,6 +606,9 @@ class LiveConversationMachine(
                                                             "content"
                                                         )?.jsonPrimitive
                                                         ?.contentOrNull
+                                                transcriptIsDelta = true
+                                                transcriptAppendWithSpace =
+                                                    true
                                             }
                                             event?.get(
                                                 "completionEnd"
@@ -708,6 +714,7 @@ class LiveConversationMachine(
                                                 root["delta"]
                                                     ?.jsonPrimitive
                                                     ?.contentOrNull
+                                            transcriptIsDelta = true
                                         }
                                         "conversation.item.input_audio_transcription.completed" -> {
                                             transcriptRole =
@@ -771,16 +778,63 @@ class LiveConversationMachine(
                                         )
                                     transcriptRole != null &&
                                         transcriptText != null -> {
+                                        val previous =
+                                            from.conversation.transcript
+                                                .lastOrNull()
+                                        val transcript =
+                                            if (previous != null &&
+                                                previous.role ==
+                                                transcriptRole
+                                            ) {
+                                                val needsSpace =
+                                                    if (transcriptIsDelta) {
+                                                        transcriptAppendWithSpace
+                                                    } else {
+                                                        true
+                                                    }
+                                                val hasBoundaryWhitespace =
+                                                    previous.text.lastOrNull()
+                                                        ?.isWhitespace() == true ||
+                                                        transcriptText
+                                                            .orEmpty()
+                                                            .firstOrNull()
+                                                            ?.isWhitespace() == true
+                                                val separator =
+                                                    if (needsSpace &&
+                                                        !hasBoundaryWhitespace
+                                                    ) {
+                                                        " "
+                                                    } else {
+                                                        ""
+                                                    }
+                                                previous.copy(
+                                                    text = previous.text +
+                                                        separator +
+                                                        transcriptText
+                                                            .orEmpty()
+                                                )
+                                            } else {
+                                                TranscriptEntry(
+                                                    transcriptRole,
+                                                    transcriptText
+                                                        .orEmpty()
+                                                )
+                                            }
+                                        val transcriptEntries =
+                                            if (previous != null &&
+                                                previous.role ==
+                                                transcriptRole
+                                            ) {
+                                                from.conversation.transcript
+                                                    .dropLast(1) + transcript
+                                            } else {
+                                                from.conversation.transcript +
+                                                    transcript
+                                            }
                                         val conversation =
                                             from.conversation.copy(
                                                 transcript =
-                                                    from.conversation
-                                                        .transcript +
-                                                    TranscriptEntry(
-                                                        transcriptRole,
-                                                        transcriptText
-                                                            .orEmpty()
-                                                    )
+                                                    transcriptEntries
                                             )
                                             val next =
                                                 when (transcriptRole) {

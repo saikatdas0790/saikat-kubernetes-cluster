@@ -270,6 +270,89 @@ class LiveConversationMachineTest {
     }
 
     @Test
+    fun consecutiveTranscriptFragmentsShareOneTurn() {
+        val machine = machineAt(
+            LiveConversationMachine.State.Listening(
+                conversation()
+            )
+        )
+
+        machine.send(
+            LiveConversationMachine.Event.TransportMessage(
+                """
+                {
+                  "type": "transcript",
+                  "role": "user",
+                  "text": "Hello"
+                }
+                """.trimIndent().encodeToByteArray()
+            )
+        )
+        machine.send(
+            LiveConversationMachine.Event.TransportMessage(
+                """
+                {
+                  "type": "transcript",
+                  "role": "user",
+                  "text": "how are you?"
+                }
+                """.trimIndent().encodeToByteArray()
+            )
+        )
+        val thinking =
+            machine.state.value
+                as LiveConversationMachine.State.Thinking
+        assertEquals(
+            listOf(
+                LiveConversationMachine.TranscriptEntry(
+                    LiveConversationMachine.TranscriptRole.User,
+                    "Hello how are you?"
+                )
+            ),
+            thinking.conversation.transcript
+        )
+
+        machine.send(
+            LiveConversationMachine.Event.TransportMessage(
+                """
+                {
+                  "type": "transcript",
+                  "role": "assistant",
+                  "text": "I am"
+                }
+                """.trimIndent().encodeToByteArray()
+            )
+        )
+        machine.send(
+            LiveConversationMachine.Event.TransportMessage(
+                """
+                {
+                  "type": "transcript",
+                  "role": "assistant",
+                  "text": "well"
+                }
+                """.trimIndent().encodeToByteArray()
+            )
+        )
+        val speaking =
+            machine.state.value
+                as LiveConversationMachine.State.Speaking
+        assertEquals(
+            listOf(
+                LiveConversationMachine.TranscriptEntry(
+                    LiveConversationMachine.TranscriptRole.User,
+                    "Hello how are you?"
+                ),
+                LiveConversationMachine.TranscriptEntry(
+                    LiveConversationMachine.TranscriptRole.Assistant,
+                    "I am well"
+                )
+            ),
+            speaking.conversation.transcript
+        )
+    }
+
+    @Test
     fun openAiRealtimeEventsMapThroughSend() {
         val machine = machineAt(
             LiveConversationMachine.State.Listening(

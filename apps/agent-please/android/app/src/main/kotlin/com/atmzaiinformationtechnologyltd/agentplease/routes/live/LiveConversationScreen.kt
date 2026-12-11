@@ -5,21 +5,27 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -142,14 +148,15 @@ fun LiveConversationScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
                 .padding(contentPadding)
                 .padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
             Column(
-                modifier = Modifier.widthIn(max = 560.dp),
+                modifier = Modifier
+                    .widthIn(max = 560.dp)
+                    .fillMaxHeight(),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
@@ -282,7 +289,7 @@ private fun ActiveConversationContent(
     onEvent: (LiveConversationMachine.Event) -> Unit
 ) {
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
@@ -291,7 +298,10 @@ private fun ActiveConversationContent(
         if (showProgress) {
             CircularProgressIndicator()
         }
-        TranscriptList(conversation = conversation)
+        TranscriptList(
+            conversation = conversation,
+            modifier = Modifier.weight(1f)
+        )
         if (interruptEnabled) {
             BrandSecondaryButton(
                 text = "Interrupt",
@@ -316,31 +326,81 @@ private fun ActiveConversationContent(
 
 @Composable
 private fun TranscriptList(
-    conversation: LiveConversationMachine.State.Conversation
+    conversation: LiveConversationMachine.State.Conversation,
+    modifier: Modifier = Modifier
 ) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
+    val listState = rememberLazyListState()
+    LaunchedEffect(conversation.transcript) {
+        if (conversation.transcript.isNotEmpty()) {
+            listState.scrollToItem(
+                conversation.transcript.lastIndex
+            )
+        }
+    }
+    LazyColumn(
+        modifier = modifier.fillMaxWidth(),
+        state = listState,
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         if (conversation.transcript.isEmpty()) {
-            Text(
-                text = "Transcripts appear here as you speak.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
-            )
-        } else {
-            conversation.transcript.forEach { entry ->
+            item {
                 Text(
-                    text = when (entry.role) {
-                        LiveConversationMachine.TranscriptRole.User -> "You"
-                        LiveConversationMachine.TranscriptRole.Assistant ->
-                            "Agent Please"
-                    } + ": " + entry.text,
+                    text = "Transcripts appear here as you speak.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onBackground
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
                 )
+            }
+        } else {
+            itemsIndexed(conversation.transcript) { _, entry ->
+                val isUser =
+                    entry.role ==
+                        LiveConversationMachine.TranscriptRole.User
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (isUser) {
+                        MaterialTheme.colorScheme.secondaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant
+                    }
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement =
+                            Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = if (isUser) {
+                                "You"
+                            } else {
+                                "Agent Please"
+                            },
+                            style =
+                                MaterialTheme.typography.labelMedium,
+                            color = if (isUser) {
+                                MaterialTheme.colorScheme
+                                    .onSecondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme
+                                    .onSurfaceVariant
+                            }
+                        )
+                        Text(
+                            text = entry.text,
+                            style =
+                                MaterialTheme.typography.bodyMedium,
+                            color = if (isUser) {
+                                MaterialTheme.colorScheme
+                                    .onSecondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme
+                                    .onSurfaceVariant
+                            }
+                        )
+                    }
+                }
             }
         }
     }
@@ -367,7 +427,10 @@ private fun FailedContent(
             textAlign = TextAlign.Center
         )
         state.conversation?.let { conversation ->
-            TranscriptList(conversation = conversation)
+            TranscriptList(
+                conversation = conversation,
+                modifier = Modifier.heightIn(max = 320.dp)
+            )
         }
         BrandPrimaryButton(
             text = "Try again",
@@ -404,7 +467,10 @@ private fun EndedContent(
             )
         }
         state.conversation?.let { conversation ->
-            TranscriptList(conversation = conversation)
+            TranscriptList(
+                conversation = conversation,
+                modifier = Modifier.heightIn(max = 320.dp)
+            )
         }
         BrandPrimaryButton(
             text = "Start again",

@@ -237,6 +237,71 @@ describe('live conversation machine', () => {
     await waitFor(harness.actor, (state) => state.matches('listening'));
   });
 
+  test('groups transcript fragments into one turn per speaker', async () => {
+    const harness = createHarness();
+    await startToListening(harness);
+
+    harness.emit({
+      type: 'transport.message',
+      payload: textPayload({
+        type: 'transcript',
+        role: 'user',
+        text: 'Hello'
+      })
+    });
+    await waitFor(harness.actor, (state) => state.matches('thinking'));
+    harness.emit({
+      type: 'transport.message',
+      payload: textPayload({
+        type: 'transcript',
+        role: 'user',
+        text: 'how are you?'
+      })
+    });
+    await waitFor(harness.actor, () =>
+      harness.actor
+        .getSnapshot()
+        .context.transcripts.some(
+          (entry) => entry.text === 'Hello how are you?'
+        )
+    );
+
+    harness.emit({
+      type: 'transport.message',
+      payload: textPayload({
+        type: 'response.audio_transcript.delta',
+        delta: 'I am'
+      })
+    });
+    await waitFor(harness.actor, (state) => state.matches('speaking'));
+    harness.emit({
+      type: 'transport.message',
+      payload: textPayload({
+        type: 'response.audio_transcript.delta',
+        delta: ' well'
+      })
+    });
+    await waitFor(harness.actor, () =>
+      harness.actor
+        .getSnapshot()
+        .context.transcripts.some(
+          (entry) => entry.text === 'I am well'
+        )
+    );
+
+    expect(
+      harness.actor
+        .getSnapshot()
+        .context.transcripts.map((entry) => ({
+          role: entry.role,
+          text: entry.text
+        }))
+    ).toEqual([
+      { role: 'user', text: 'Hello how are you?' },
+      { role: 'assistant', text: 'I am well' }
+    ]);
+  });
+
   test('maps OpenAI realtime data-channel events', async () => {
     const harness = createHarness();
     await startToListening(harness);

@@ -325,11 +325,18 @@ export const liveConversationMachine = setup({
         }
         if (event.text.length === 0) return context.transcripts;
 
-        if (event.append && context.transcripts.length > 0) {
+        if (context.transcripts.length > 0) {
           const lastEntry =
             context.transcripts[context.transcripts.length - 1];
           if (lastEntry && lastEntry.role === event.role) {
-            const separator = event.appendWithSpace ? ' ' : '';
+            const needsSpace = event.append
+              ? event.appendWithSpace === true
+              : true;
+            const hasBoundaryWhitespace =
+              lastEntry.text.endsWith(' ') ||
+              event.text.startsWith(' ');
+            const separator =
+              needsSpace && !hasBoundaryWhitespace ? ' ' : '';
             return [
               ...context.transcripts.slice(0, -1),
               {
