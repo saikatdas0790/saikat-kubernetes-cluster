@@ -7,10 +7,7 @@
 
   let { speaking = true }: TrueThreeDAgentPFaceProps = $props();
 
-  let swayElement: HTMLDivElement;
-  let tiltElement: HTMLDivElement;
   let breatheElement: HTMLDivElement;
-  let gazeElement: HTMLImageElement;
   let smallMouthElement: HTMLImageElement;
   let wideMouthElement: HTMLImageElement;
 
@@ -43,18 +40,12 @@
         amplitude = target;
       }
 
-      // Match the Rive 2.5D variant: one 2.4s sway+bob cycle, 1.8s gaze.
-      const swayPhase = Math.sin((elapsed * 2 * Math.PI) / 2.4);
-      swayElement.style.transform = `rotateY(${swayPhase * 4 * amplitude}deg)`;
-      tiltElement.style.transform = `rotateX(${
-        Math.sin((elapsed * 2 * Math.PI) / 16) * 0.5 * amplitude
-      }deg)`;
+      // The head stays composed: no rotation, no eye animation — only a
+      // slow breathing bob on the Rive variant's 2.4s cycle and the mouth.
+      const bobPhase = Math.sin((elapsed * 2 * Math.PI) / 2.4);
       breatheElement.style.transform = `translateY(${
-        ((swayPhase - 1) / 2) * 3 * amplitude
+        ((bobPhase - 1) / 2) * 3 * amplitude
       }px)`;
-      gazeElement.style.transform = `translateX(${
-        Math.sin((elapsed * 2 * Math.PI) / 1.8) * 0.3 * amplitude
-      }%)`;
 
       const cyclePosition = (elapsed % 0.66) / 0.66;
       const nextMouthStep =
@@ -78,38 +69,27 @@
 </script>
 
 <div class="rendered-head">
-  <div class="head-sway" bind:this={swayElement}>
-    <div class="head-tilt" bind:this={tiltElement}>
-      <div class="head-breathe" bind:this={breatheElement}>
-        <img
-          class="head-frame closed"
-          src="/agent-p/agent-p-head-closed.webp"
-          alt=""
-          aria-hidden="true"
-        />
-        <img
-          class="head-frame eyes"
-          bind:this={gazeElement}
-          src="/agent-p/agent-p-head-closed.webp"
-          alt=""
-          aria-hidden="true"
-        />
-        <img
-          class="head-frame mouth"
-          bind:this={smallMouthElement}
-          src="/agent-p/agent-p-head-small.webp"
-          alt=""
-          aria-hidden="true"
-        />
-        <img
-          class="head-frame mouth"
-          bind:this={wideMouthElement}
-          src="/agent-p/agent-p-head-wide.webp"
-          alt=""
-          aria-hidden="true"
-        />
-      </div>
-    </div>
+  <div class="head-breathe" bind:this={breatheElement}>
+    <img
+      class="head-frame closed"
+      src="/agent-p/agent-p-head-closed.webp"
+      alt=""
+      aria-hidden="true"
+    />
+    <img
+      class="head-frame mouth"
+      bind:this={smallMouthElement}
+      src="/agent-p/agent-p-head-small.webp"
+      alt=""
+      aria-hidden="true"
+    />
+    <img
+      class="head-frame mouth"
+      bind:this={wideMouthElement}
+      src="/agent-p/agent-p-head-wide.webp"
+      alt=""
+      aria-hidden="true"
+    />
   </div>
 </div>
 
@@ -119,20 +99,13 @@
     aspect-ratio: 1;
     overflow: hidden;
     border-radius: 999px;
-    perspective: 700px;
-  }
-
-  .head-sway,
-  .head-tilt,
-  .head-breathe {
-    width: 100%;
-    height: 100%;
-    transform-style: preserve-3d;
-    will-change: transform;
   }
 
   .head-breathe {
     position: relative;
+    width: 100%;
+    height: 100%;
+    will-change: transform;
   }
 
   .head-frame {
@@ -141,22 +114,6 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
-  }
-
-  .head-frame.eyes {
-    /* * A duplicate of the base frame masked to the eye band; translating it
-       a fraction of a percent reads as the gaze shifting without new art. */
-    -webkit-mask-image: radial-gradient(
-      ellipse 34% 13% at 50% 44%,
-      black 55%,
-      transparent 100%
-    );
-    mask-image: radial-gradient(
-      ellipse 34% 13% at 50% 44%,
-      black 55%,
-      transparent 100%
-    );
-    will-change: transform;
   }
 
   .head-frame.mouth {
