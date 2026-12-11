@@ -1,0 +1,42 @@
+{
+  "batch": "nano-banana-3-direct-desktop-control-01",
+  "generatedAt": "2026-12-11T23:22:19+04:00",
+  "provider": "Google Cloud Gemini Enterprise Agent Platform (Vertex AI)",
+  "account": "saikat@atmz.ai",
+  "serviceAccount": "agent-please-live@saikat-1-510608.iam.gserviceaccount.com",
+  "project": "saikat-1-510608",
+  "location": "global",
+  "model": "Nano Banana 3",
+  "modelResource": "gemini-nano-banana-3",
+  "api": "generateContent",
+  "sourcePromptKey": "imagePrompts.directDesktopControl",
+  "identityPrompt": "Use the panda character in the reference image and preserve the design exactly: round black panda ears, black eye patches shaped like a subtle spy mask, oversized glossy anime eyes with teal irises and bright highlights, natural black-and-white coat, short black tuxedo jacket with satin lapels, white shirt front and cuffs, tiny black bow tie, coral pocket square, one small gold P pin, visible cream belly, short arms, and small rounded paws. Premium 3D animated-feature style, 2.5-head-tall chibi proportions, soft tactile fur, soft warm studio lighting, clean silhouette, transparent background.",
+  "posePrompt": "Full-body pose holding a smartphone in one paw at chest height, the other paw gesturing toward a slim laptop on a small desk, as if the phone is directly controlling the laptop. The phone and laptop screens are plain soft teal with no interface or text. Warm focused expression, looking at the viewer. Keep both feet visible with generous clear space around the silhouette.",
+  "referenceAssetPaths": [
+    "apps/agent-please/brand/agent-p/agent-p-reference.jpg"
+  ],
+  "output": {
+    "aspectRatio": "1:1",
+    "imageSize": "2K",
+    "background": "TRANSPARENT",
+    "format": "image/png"
+  },
+  "assets": [
+    {
+      "path": "agent-p-3d-direct-desktop-control.png",
+      "width": 2048,
+      "height": 2048,
+      "hasAlpha": true,
+      "sha256": "4d7a454d7b016c96de0c3359031a8548212b9d4f223578b2df277bc2ad568e28",
+      "reviewedBy": "Copilot",
+      "approvalStatus": "candidate",
+      "automatedReview": {
+        "transparent_background_ok": true,
+        "alpha_extrema": [0, 255],
+        "corner_alpha": [2, 0, 14, 0],
+        "usable": true
+      }
+    }
+  ],
+  "motionStudy": "Not required; the static phone-to-laptop control pose communicates the direct connection without animation."
+}

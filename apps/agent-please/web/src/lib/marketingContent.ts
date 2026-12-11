@@ -33,7 +33,7 @@ export const marketingSite = {
   title: 'Agent Please — Your personal agent, on your side',
   description:
     'A private, cross-platform personal agent for live conversation and everyday help, designed around your interests rather than an engagement feed.',
-  updatedAt: '2026-12-09'
+  updatedAt: '2026-12-11'
 } as const;
 
 export const agentPStory = {
@@ -277,6 +277,49 @@ export const capabilities: Capability[] = [
       {
         title: 'Updates without a download errand',
         body: 'The desktop direction includes in-app updates with an explicit update action and operating-system permission prompts where required, rather than sending you back to a website for every release.'
+      }
+    ]
+  },
+  {
+    slug: 'direct-desktop-control',
+    shortTitle: 'Direct desktop control',
+    title: 'Your phone, running the desktop agent',
+    summary:
+      'On macOS, a signed-in iPhone or iPad can start and stop desktop tasks over a direct WebRTC connection. The Durable Object handles authenticated presence and signaling only.',
+    metaDescription:
+      'Agent Please direct desktop control lets an iPhone or iPad control a macOS agent over WebRTC while prompts, tool calls, screenshots, and media stay on the direct peer connection.',
+    status: 'preview',
+    art: 'directDesktopControl',
+    updatedAt: '2026-12-11',
+    highlights: [
+      {
+        title: 'Signaling without surveillance',
+        description:
+          'An authenticated per-user WebSocket exchanges presence and SDP offers and answers. The relay never sees prompts, tool calls, screenshots, or media.'
+      },
+      {
+        title: 'A direct control channel',
+        description:
+          'WebRTC carries the same newline-delimited control protocol as the local listener, so the desktop state machine and task lifecycle do not change.'
+      },
+      {
+        title: 'Stop means stop',
+        description:
+          'The stop command goes straight to the desktop task state machine. Losing the transport does not stop a task, and the UI never claims a stop succeeded before the desktop acknowledges it.'
+      }
+    ],
+    sections: [
+      {
+        title: 'How the connection forms',
+        body: 'The desktop and controller sign in to the same account. Presence tells the desktop when a controller is available, signaling exchanges the SDP offer and answer, and the direct peer connection takes over for control traffic. A loopback pipe keeps the existing client and server task machines unchanged.'
+      },
+      {
+        title: 'Private by construction',
+        body: 'The Durable Object is limited to identity and signaling. Prompts, screenshots, tool results, and media stay on the encrypted peer connection between your devices rather than passing through the backend.'
+      },
+      {
+        title: 'macOS and iOS first',
+        body: 'Direct desktop control is in preview on macOS with an iPhone or iPad controller. Windows and Linux companions follow the same account and transport model as they land.'
       }
     ]
   },

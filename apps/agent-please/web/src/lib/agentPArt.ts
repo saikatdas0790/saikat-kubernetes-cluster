@@ -43,6 +43,10 @@ export const agentPArt = {
     src: '/agent-p/agent-p-3d-desktop-companions.webp',
     alt: 'Agent P working at a laptop and desktop computer'
   },
+  directDesktopControl: {
+    src: '/agent-p/agent-p-3d-direct-desktop-control.webp',
+    alt: 'Agent P controlling a laptop from a phone'
+  },
   fixingServer: {
     src: '/agent-p/agent-p-3d-fixing-server.webp',
     alt: 'Agent P repairing a small server'

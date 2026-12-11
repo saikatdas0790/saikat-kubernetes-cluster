@@ -3,8 +3,6 @@ import SwiftUI
 public struct RemoteAgentScreen: View {
     @State private var machine: RemoteAgentClientMachine
     @State private var webRTC: RemoteAgentWebRTCMachine
-    @State private var host = "127.0.0.1"
-    @State private var port = String(RemoteAgentWebRTCMachine.clientPort)
     @State private var goal = ""
 
     public init(
@@ -25,11 +23,11 @@ public struct RemoteAgentScreen: View {
             VStack(spacing: 18) {
                 AgentPHero(
                     headline: "Desktop agent",
-                    imageSize: 110
+                    imageSize: 110,
+                    imageName: "AgentPDirectDesktopControl"
                 )
 
                 RemoteAgentWebRTCComponent(webRTC: webRTC)
-                connectionCard
                 taskCard
                 stateContent
             }
@@ -39,58 +37,21 @@ public struct RemoteAgentScreen: View {
         }
         .background { BrandTheme.pageBackground.ignoresSafeArea() }
         .navigationTitle("Desktop agent")
-        .onChange(of: machine.state) { _, state in
-            if case let .connected(host, port, _) = state {
-                self.host = host
-                self.port = String(port)
-            }
-        }
         .onChange(of: webRTC.state) { _, state in
-            if case .connected = state {
+            switch state {
+            case .connected:
                 machine.send(
                     .connectRequested(
                         host: "127.0.0.1",
                         port: RemoteAgentWebRTCMachine.clientPort
                     )
                 )
+            case .idle, .failed:
+                machine.send(.disconnectRequested)
+            default:
+                break
             }
         }
-    }
-
-    private var connectionCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Desktop connection")
-                .font(.headline)
-            TextField("Desktop address", text: $host)
-                .autocorrectionDisabled()
-                #if os(iOS)
-                .textInputAutocapitalization(.never)
-                .keyboardType(.URL)
-                #endif
-                .textFieldStyle(.roundedBorder)
-            TextField("Port", text: $port)
-                #if os(iOS)
-                .keyboardType(.numberPad)
-                #endif
-                .textFieldStyle(.roundedBorder)
-            Button(isConnected ? "Disconnect" : "Connect") {
-                if isConnected {
-                    machine.send(.disconnectRequested)
-                } else {
-                    machine.send(
-                        .connectRequested(
-                            host: host,
-                            port: UInt16(port) ?? 47632
-                        )
-                    )
-                }
-            }
-            .buttonStyle(BrandPrimaryButton())
-        }
-        .padding()
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(BrandTheme.cardBackground)
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     private var taskCard: some View {
@@ -139,7 +100,7 @@ public struct RemoteAgentScreen: View {
         case .disconnected:
             statusMessage(
                 "Not connected",
-                "Connect to the desktop's direct control address."
+                "Connect to the signed-in desktop to run a task."
             )
         case let .connecting(host, port):
             HStack {

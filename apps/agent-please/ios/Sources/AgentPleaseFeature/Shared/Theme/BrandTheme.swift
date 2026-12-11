@@ -53,10 +53,6 @@ public enum BrandTheme {
         blue: 0x2E / 255
     )
 
-    public static var agentPImage: Image {
-        Image("AgentP", bundle: .module)
-    }
-
     private static func dynamicColor(light: Color, dark: Color) -> Color {
         #if canImport(UIKit)
         Color(uiColor: UIColor { traits in
