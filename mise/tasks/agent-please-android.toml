@@ -54,3 +54,60 @@ if [[ -z "${ANDROID_HOME:-}" ]]; then
 fi
 ./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
 '''
+[agent-please-android-emulator]
+description = "Start the Android emulator with warm Quick Boot snapshots"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ -z "${ANDROID_HOME:-}" ]]; then
+  if [[ -d "$HOME/Library/Android/sdk" ]]; then
+    export ANDROID_HOME="$HOME/Library/Android/sdk"
+  elif [[ -d "$HOME/Android/Sdk" ]]; then
+    export ANDROID_HOME="$HOME/Android/Sdk"
+  else
+    echo "Android SDK not found; install Android Studio or set ANDROID_HOME."
+    exit 1
+  fi
+fi
+EMULATOR_SERIAL="${ANDROID_EMULATOR_SERIAL:-emulator-5554}"
+if "$ANDROID_HOME/platform-tools/adb" -s "$EMULATOR_SERIAL" get-state >/dev/null 2>&1; then
+  echo "An emulator is already running at $EMULATOR_SERIAL."
+  exit 0
+fi
+exec "$ANDROID_HOME/emulator/emulator" \
+  -avd "${ANDROID_AVD:-Resizable_Experimental}" \
+  -idle-grpc-timeout 0
+'''
+
+[agent-please-android-emulator-pin]
+description = "Set and verify the Android emulator test PIN"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ -z "${ANDROID_HOME:-}" ]]; then
+  if [[ -d "$HOME/Library/Android/sdk" ]]; then
+    export ANDROID_HOME="$HOME/Library/Android/sdk"
+  elif [[ -d "$HOME/Android/Sdk" ]]; then
+    export ANDROID_HOME="$HOME/Android/Sdk"
+  else
+    echo "Android SDK not found; install Android Studio or set ANDROID_HOME."
+    exit 1
+  fi
+fi
+ADB="$ANDROID_HOME/platform-tools/adb"
+EMULATOR_SERIAL="${ANDROID_EMULATOR_SERIAL:-emulator-5554}"
+"$ADB" -s "$EMULATOR_SERIAL" wait-for-device
+for _ in $(seq 1 60); do
+  if [[ "$("$ADB" -s "$EMULATOR_SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == "1" ]]; then
+    break
+  fi
+  sleep 2
+done
+if [[ "$("$ADB" -s "$EMULATOR_SERIAL" shell locksettings get-disabled 2>/dev/null | tr -d '\r')" == "true" ]]; then
+  "$ADB" -s "$EMULATOR_SERIAL" shell locksettings set-pin 1234
+else
+  "$ADB" -s "$EMULATOR_SERIAL" shell locksettings set-pin --old 1234 1234
+fi
+"$ADB" -s "$EMULATOR_SERIAL" shell input keyevent 224
+echo "Emulator test PIN is 1234."
+'''

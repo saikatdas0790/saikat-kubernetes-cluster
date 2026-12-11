@@ -127,7 +127,25 @@ From the repository root:
 - `mise run agent-please-android-build`
 - `mise run agent-please-android-test`
 - `mise run agent-please-android-checks`
+- `mise run agent-please-android-emulator`
+- `mise run agent-please-android-emulator-pin`
 
 Unit tests cover every meaningful machine transition and the generated
 transport's request/response mapping. The debug APK is
 `app/build/outputs/apk/debug/app-debug.apk`.
+
+## Emulator validation
+
+`agent-please-android-emulator` starts the `Resizable_Experimental` AVD with
+Quick Boot enabled. Do not pass `-no-snapshot-save`, `-wipe-data`, or a different
+GPU renderer: those force cold boots and discard the state that makes passkey
+validation repeatable. Let the emulator shut down normally so its snapshot is
+saved, then reuse the same AVD.
+
+`agent-please-android-emulator-pin` sets the emulator-only test PIN to `1234`
+and wakes the device. For passkey testing, enroll a fingerprint once through
+Settings -> Security & privacy -> Device unlock -> Fingerprint, then use the
+emulator's Extended controls -> Fingerprint -> Touch sensor (or
+`adb -e emu finger touch 1`, followed by `adb -e emu finger remove 1` during
+enrollment). The virtual touch sensor is the Android equivalent of the iOS
+simulator Face ID automation.
