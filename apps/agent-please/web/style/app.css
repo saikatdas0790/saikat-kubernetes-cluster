@@ -34,12 +34,6 @@ h1,h2,h3 {
   font-family: var(--font-display);
 }
 
-.agent-p-hero {
-  padding: 0.375rem;
-  border-radius: 1.5rem;
-  background: light-dark(transparent, #f4e9d8);
-}
-
 button,
 input,
 select,

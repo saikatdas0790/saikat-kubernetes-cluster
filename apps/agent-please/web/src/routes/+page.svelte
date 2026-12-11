@@ -466,7 +466,7 @@
   }
 
   .home-hero .agent-p-hero {
-    width: min(100%, 11rem);
+    width: min(100%, 12rem);
   }
 
   .home-hero h1 {
@@ -567,7 +567,7 @@
     }
 
     .home-hero {
-      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-columns: minmax(0, 1fr) minmax(12rem, 0.4fr);
     }
   }
 
