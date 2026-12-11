@@ -1,10 +1,14 @@
 export const agentPArt = {
-  faceClosed: {
-    src: '/agent-p/agent-p-face-closed.webp',
+  headClosed: {
+    src: '/agent-p/agent-p-head-closed.webp',
     alt: 'Agent P the panda with a closed smiling mouth'
   },
-  faceSpeaking: {
-    src: '/agent-p/agent-p-face-speaking.webp',
+  headSmall: {
+    src: '/agent-p/agent-p-head-small.webp',
+    alt: 'Agent P the panda with a slightly open speaking mouth'
+  },
+  headWide: {
+    src: '/agent-p/agent-p-head-wide.webp',
     alt: 'Agent P the panda with an open speaking mouth'
   },
   welcome: {

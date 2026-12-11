@@ -97,8 +97,6 @@
   .rendered-head {
     width: 100%;
     aspect-ratio: 1;
-    overflow: hidden;
-    border-radius: 999px;
   }
 
   .head-breathe {

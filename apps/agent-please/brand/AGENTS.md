@@ -178,8 +178,7 @@ These are brand behaviors, not just visual rules:
 | `apps/agent-please/brand/agent-p/agent-p-concept.svg` | Editable flat vector source retained for icon and future vector work; no longer the primary screen illustration. |
 | `apps/agent-please/brand/agent-p/agent-p-reference.jpg` | Provisional 3D reference for future imagery and motion. |
 | `apps/agent-please/brand/agent-p/agent-p-expressions.svg` | Four editable expressions using the same face geometry and tuxedo as the full-body vector. |
-| `apps/agent-please/brand/agent-p/agent-p-face-closed.svg` | Attentive closed-mouth face used for the Agent P speaking state. |
-| `apps/agent-please/brand/agent-p/agent-p-face-speaking.svg` | Attentive open-mouth face used for the Agent P speaking state. |
+| `apps/agent-please/brand/explorations/nano-banana-3-talking-head-01/agent-p-head-closed.png` | Base closed-mouth head used by the production talking-face rig; the mouth layers carry a pre-masked muzzle ellipse so clients only alpha-blend. |
 | `apps/agent-please/brand/explorations/nano-banana-3-poses-01/` | Twelve transparent 3D pose candidates with prompts, hashes, and automated review provenance. |
 | `apps/agent-please/brand/explorations/nano-banana-3-talking-head-01/` | Three aligned head-and-shoulders viseme frames (closed, small, wide) generated from `agent-p-reference.jpg`; the mouth-only edits keep framing pixel-stable for talking animation. Web exports live in `web/static/agent-p/agent-p-head-*.webp`. |
 | `apps/agent-please/brand/explorations/nano-banana-3-playful-01/` | Four transparent visual-pun candidates for the AP/PA, panda, and secret-agent story. |
