@@ -1,7 +1,7 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: restore-saikat-personal-disk-music-organized-v3
+  name: restore-saikat-personal-disk-music-organized-v4
   namespace: rustfs
   labels:
     app.kubernetes.io/name: rustfs-azure-restore
@@ -41,7 +41,7 @@ spec:
               printf 'Starting restore copy:\n'
               rclone copy "$restore_source" "$restore_destination" \
                 --azureblob-disable-checksum --ignore-checksum \
-                --verbose
+                --s3-storage-class STANDARD --verbose
               printf 'Verifying restored bytes:\n'
               rclone check "$restore_source" "$restore_destination" \
                 --one-way --download --verbose
