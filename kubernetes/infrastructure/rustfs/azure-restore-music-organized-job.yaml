@@ -30,57 +30,68 @@ spec:
           command: [/bin/sh, -ec]
           args:
             - |
-              restore_source='backup:rustfs-backups/saikat-personal-disk/music/organized'
-              restore_destination='destination:saikat-personal-disk/music/organized'
+              restore_source='backup:music/organized'
+              restore_destination='destination:music/organized'
               printf 'Restore source: %s\n' "$restore_source"
               rclone size "$restore_source"
+              printf 'Top-level source entries:\n'
+              rclone lsf "$restore_source" --max-depth 1 --format p
               printf 'Destination before restore: %s\n' "$restore_destination"
               rclone size "$restore_destination"
               printf 'Dry run:\n'
               rclone copy "$restore_source" "$restore_destination" \
-                --metadata --azureblob-disable-checksum --ignore-checksum \
+                --azureblob-disable-checksum --ignore-checksum \
                 --dry-run --verbose
-              printf 'Starting restore copy:\n'
-              rclone copy "$restore_source" "$restore_destination" \
-                --metadata --azureblob-disable-checksum --ignore-checksum \
-                --error-on-no-transfer --verbose
-              printf 'Verifying restored bytes:\n'
-              rclone check "$restore_source" "$restore_destination" \
-                --one-way --download --verbose
-              printf 'Destination after restore: %s\n' "$restore_destination"
-              rclone size "$restore_destination"
           env:
             - name: RCLONE_CONFIG
               value: /dev/null
-            - name: RCLONE_CONFIG_DESTINATION_TYPE
-              value: s3
-            - name: RCLONE_CONFIG_DESTINATION_PROVIDER
-              value: Other
-            - name: RCLONE_CONFIG_DESTINATION_ENDPOINT
-              value: http://rustfs-svc:9000
-            - name: RCLONE_CONFIG_DESTINATION_REGION
-              value: us-east-1
-            - name: RCLONE_CONFIG_DESTINATION_NO_CHECK_BUCKET
+            - name: RCLONE_CONFIG_AZURE_TYPE
+              value: azureblob
+            - name: RCLONE_CONFIG_AZURE_NO_CHECK_CONTAINER
               value: 'true'
-            - name: RCLONE_CONFIG_DESTINATION_ACCESS_KEY_ID
+            - name: RCLONE_CONFIG_AZURE_SAS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: rustfs-azure-backup
+                  key: azure-container-sas-url
+            - name: RCLONE_CONFIG_RUSTFSRAW_TYPE
+              value: s3
+            - name: RCLONE_CONFIG_RUSTFSRAW_PROVIDER
+              value: Other
+            - name: RCLONE_CONFIG_RUSTFSRAW_ENDPOINT
+              value: http://rustfs-svc:9000
+            - name: RCLONE_CONFIG_RUSTFSRAW_REGION
+              value: us-east-1
+            - name: RCLONE_CONFIG_RUSTFSRAW_NO_CHECK_BUCKET
+              value: 'true'
+            - name: RCLONE_CONFIG_RUSTFSRAW_ACCESS_KEY_ID
               valueFrom:
                 secretKeyRef:
                   name: rustfs-credentials
                   key: RUSTFS_ACCESS_KEY
-            - name: RCLONE_CONFIG_DESTINATION_SECRET_ACCESS_KEY
+            - name: RCLONE_CONFIG_RUSTFSRAW_SECRET_ACCESS_KEY
               valueFrom:
                 secretKeyRef:
                   name: rustfs-credentials
                   key: RUSTFS_SECRET_KEY
             - name: RCLONE_CONFIG_BACKUP_TYPE
-              value: azureblob
-            - name: RCLONE_CONFIG_BACKUP_NO_CHECK_CONTAINER
-              value: 'true'
-            - name: RCLONE_CONFIG_BACKUP_SAS_URL
+              value: crypt
+            - name: RCLONE_CONFIG_BACKUP_REMOTE
+              value: azure:rustfs-backups/saikat-personal-disk
+            - name: RCLONE_CONFIG_BACKUP_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: rustfs-azure-backup
-                  key: azure-container-sas-url
+                  name: restore-saikat-personal-disk-music-organized
+                  key: rclone-crypt-password
+            - name: RCLONE_CONFIG_DESTINATION_TYPE
+              value: crypt
+            - name: RCLONE_CONFIG_DESTINATION_REMOTE
+              value: rustfsraw:saikat-personal-disk
+            - name: RCLONE_CONFIG_DESTINATION_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: restore-saikat-personal-disk-music-organized
+                  key: rclone-crypt-password
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

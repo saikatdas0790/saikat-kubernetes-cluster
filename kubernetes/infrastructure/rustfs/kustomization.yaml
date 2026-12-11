@@ -14,6 +14,7 @@ resources:
   - azure-backup-access.yaml
   - azure-backup-cronjob.yaml
   - azure-restore-music-organized-job.yaml
+  - azure-restore-music-organized.sops.yaml
   - azure-backup.sops.yaml
   - bucket-encryption.yaml
   - agent-please-durable-object-access.yaml
