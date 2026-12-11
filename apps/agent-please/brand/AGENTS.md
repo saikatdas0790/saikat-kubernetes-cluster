@@ -181,6 +181,7 @@ These are brand behaviors, not just visual rules:
 | `apps/agent-please/brand/agent-p/agent-p-face-closed.svg` | Attentive closed-mouth face used for the Agent P speaking state. |
 | `apps/agent-please/brand/agent-p/agent-p-face-speaking.svg` | Attentive open-mouth face used for the Agent P speaking state. |
 | `apps/agent-please/brand/explorations/nano-banana-3-poses-01/` | Twelve transparent 3D pose candidates with prompts, hashes, and automated review provenance. |
+| `apps/agent-please/brand/explorations/nano-banana-3-talking-head-01/` | Three aligned head-and-shoulders viseme frames (closed, small, wide) generated from `agent-p-reference.jpg`; the mouth-only edits keep framing pixel-stable for talking animation. Web exports live in `web/static/agent-p/agent-p-head-*.webp`. |
 | `apps/agent-please/brand/explorations/nano-banana-3-playful-01/` | Four transparent visual-pun candidates for the AP/PA, panda, and secret-agent story. |
 | `apps/agent-please/brand/explorations/omni-1.2-flash-motion-01/` | Four Omni 1.2 Flash motion studies for the state vocabulary, with prompts and interaction provenance. |
 | `apps/agent-please/brand/explorations/omni-1.2-flash-playful-01/` | Two playful Omni 1.2 Flash motion studies: paws-for-approval and a secret-agent entrance. |

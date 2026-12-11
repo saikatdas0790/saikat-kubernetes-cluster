@@ -157,8 +157,11 @@
       <div class="face-stage">
         <TrueThreeDAgentPFace {speaking} />
       </div>
-      <h3>3. True 3D head</h3>
-      <p>A real-time 3D head with an articulated jaw and mouth interior.</p>
+      <h3>3. True 3D talking head</h3>
+      <p>
+        Nano Banana 3 renders of the reference character, relief-displaced into
+        a real 3D head that turns, nods, and talks with three mouth shapes.
+      </p>
     </article>
   </div>
 </section>
