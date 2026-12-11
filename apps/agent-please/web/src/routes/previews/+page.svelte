@@ -157,10 +157,11 @@
       <div class="face-stage">
         <TrueThreeDAgentPFace {speaking} />
       </div>
-      <h3>3. True 3D talking head</h3>
+      <h3>3. 3D-render layered rig</h3>
       <p>
-        Nano Banana 3 renders of the reference character, relief-displaced into
-        a real 3D head that turns, nods, and talks with three mouth shapes.
+        Nano Banana 3 renders of the reference character. The head sways and
+        breathes in 3D perspective; mouth frames are masked to the muzzle so
+        the eyes and fur never flicker.
       </p>
     </article>
   </div>

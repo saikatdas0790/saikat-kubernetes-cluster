@@ -1,158 +1,178 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import * as THREE from 'three';
 
   type TrueThreeDAgentPFaceProps = {
     speaking?: boolean;
   };
 
   let { speaking = true }: TrueThreeDAgentPFaceProps = $props();
-  let container: HTMLDivElement;
+
+  let swayElement: HTMLDivElement;
+  let tiltElement: HTMLDivElement;
+  let breatheElement: HTMLDivElement;
+  let gazeElement: HTMLImageElement;
+  let smallMouthElement: HTMLImageElement;
+  let wideMouthElement: HTMLImageElement;
 
   onMount(() => {
-    const renderer = new THREE.WebGLRenderer({
-      alpha: true,
-      antialias: true
-    });
-    renderer.setClearColor(0x000000, 0);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    container.appendChild(renderer.domElement);
-
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
-    camera.position.set(0, 0, 5);
-
-    const loader = new THREE.TextureLoader();
-    const frameSources = [
-      '/agent-p/agent-p-head-closed.webp',
-      '/agent-p/agent-p-head-small.webp',
-      '/agent-p/agent-p-head-wide.webp'
-    ];
-    const textures = frameSources.map((source) => {
-      const texture = loader.load(source);
-      texture.colorSpace = THREE.SRGBColorSpace;
-      return texture;
-    });
-
-    // * The relief displacement turns the flat render into a rounded head:
-    // bright muzzle fur sits forward, dark patches and the background recede.
-    const headGeometry = new THREE.PlaneGeometry(2.9, 2.9, 128, 128);
-    const headMaterial = new THREE.MeshStandardMaterial({
-      map: textures[0],
-      displacementMap: textures[0],
-      displacementScale: 0.55,
-      displacementBias: -0.28,
-      roughness: 1,
-      metalness: 0,
-      transparent: true
-    });
-    scene.add(new THREE.AmbientLight(0xffffff, 2.6));
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1.4);
-    keyLight.position.set(1.5, 2, 4);
-    scene.add(keyLight);
-    const head = new THREE.Mesh(headGeometry, headMaterial);
-    scene.add(head);
-
     const reducedMotion = window.matchMedia(
       '(prefers-reduced-motion: reduce)'
     );
-    const timer = new THREE.Timer();
-    timer.connect(document);
     let animationFrame = 0;
-    let mouthFrame = 0;
-    let lastMouthSwitch = 0;
-
-    const resize = () => {
-      const width = container.clientWidth;
-      const height = container.clientHeight;
-      renderer.setSize(width, height, false);
-      camera.aspect = width / Math.max(height, 1);
-      camera.updateProjectionMatrix();
-    };
-    const resizeObserver = new ResizeObserver(resize);
-    resizeObserver.observe(container);
-    resize();
+    let previousTimestamp = performance.now();
+    let elapsed = 0;
+    // * One amplitude envelope eases every layer in and out together, so
+    // starting and stopping never snaps mid-pose.
+    let amplitude = 0;
+    let mouthStep = -1;
 
     const render = (timestamp: number) => {
       animationFrame = requestAnimationFrame(render);
-      timer.update(timestamp);
-      const elapsed = timer.getElapsed();
-      const isAnimating = speaking && !reducedMotion.matches;
+      const deltaSeconds = Math.min(
+        (timestamp - previousTimestamp) / 1000,
+        0.1
+      );
+      previousTimestamp = timestamp;
+      elapsed += deltaSeconds;
 
-      if (isAnimating) {
-        // Mouth cadence follows a speech-like energy envelope rather than a
-        // metronome, so the talking reads naturally.
-        const energy =
-          0.5 +
-          0.35 * Math.sin(elapsed * 9.4) +
-          0.25 * Math.sin(elapsed * 15.7);
-        if (elapsed - lastMouthSwitch > 0.09) {
-          const nextFrame = energy > 0.72 ? 2 : energy > 0.38 ? 1 : 0;
-          if (nextFrame !== mouthFrame) {
-            mouthFrame = nextFrame;
-            headMaterial.map = textures[mouthFrame];
-            headMaterial.displacementMap = textures[mouthFrame];
-            headMaterial.needsUpdate = true;
-          }
-          lastMouthSwitch = elapsed;
-        }
-        head.rotation.y = Math.sin(elapsed * 0.6) * 0.14;
-        head.rotation.x = Math.sin(elapsed * 0.9) * 0.03;
-        head.position.y = Math.sin(elapsed * 1.3) * 0.03;
-        const nod = Math.max(0, Math.sin(elapsed * 9.4)) * 0.012;
-        head.scale.setScalar(1 + nod);
-      } else {
-        if (mouthFrame !== 0) {
-          mouthFrame = 0;
-          headMaterial.map = textures[0];
-          headMaterial.displacementMap = textures[0];
-          headMaterial.needsUpdate = true;
-        }
-        head.rotation.y = 0;
-        head.rotation.x = 0;
-        head.position.y = 0;
-        head.scale.setScalar(1);
+      const target = speaking && !reducedMotion.matches ? 1 : 0;
+      const easingRate = target > amplitude ? 0.9 : 1.4;
+      amplitude +=
+        (target - amplitude) * (1 - Math.exp(-easingRate * deltaSeconds));
+      if (Math.abs(target - amplitude) < 0.001) {
+        amplitude = target;
       }
 
-      renderer.render(scene, camera);
-    };
-    render(performance.now());
+      // Match the Rive 2.5D variant: one 2.4s sway+bob cycle, 1.8s gaze.
+      const swayPhase = Math.sin((elapsed * 2 * Math.PI) / 2.4);
+      swayElement.style.transform = `rotateY(${swayPhase * 4 * amplitude}deg)`;
+      tiltElement.style.transform = `rotateX(${
+        Math.sin((elapsed * 2 * Math.PI) / 16) * 0.5 * amplitude
+      }deg)`;
+      breatheElement.style.transform = `translateY(${
+        ((swayPhase - 1) / 2) * 3 * amplitude
+      }px)`;
+      gazeElement.style.transform = `translateX(${
+        Math.sin((elapsed * 2 * Math.PI) / 1.8) * 0.3 * amplitude
+      }%)`;
 
-    return () => {
-      cancelAnimationFrame(animationFrame);
-      timer.disconnect();
-      timer.dispose();
-      resizeObserver.disconnect();
-      headGeometry.dispose();
-      headMaterial.dispose();
-      textures.forEach((texture) => texture.dispose());
-      renderer.dispose();
-      renderer.domElement.remove();
+      const cyclePosition = (elapsed % 0.66) / 0.66;
+      const nextMouthStep =
+        amplitude > 0.35
+          ? cyclePosition < 0.34
+            ? 0
+            : cyclePosition < 0.67
+              ? 1
+              : 2
+          : 0;
+      if (nextMouthStep !== mouthStep) {
+        mouthStep = nextMouthStep;
+        smallMouthElement.style.opacity = mouthStep === 1 ? '1' : '0';
+        wideMouthElement.style.opacity = mouthStep === 2 ? '1' : '0';
+      }
     };
+    animationFrame = requestAnimationFrame(render);
+
+    return () => cancelAnimationFrame(animationFrame);
   });
 </script>
 
-<div
-  class="true-3d-face"
-  bind:this={container}
-  role="img"
-  aria-label={speaking
-    ? 'Agent P 3D talking head, speaking'
-    : 'Agent P 3D talking head'}
-></div>
+<div class="rendered-head">
+  <div class="head-sway" bind:this={swayElement}>
+    <div class="head-tilt" bind:this={tiltElement}>
+      <div class="head-breathe" bind:this={breatheElement}>
+        <img
+          class="head-frame closed"
+          src="/agent-p/agent-p-head-closed.webp"
+          alt=""
+          aria-hidden="true"
+        />
+        <img
+          class="head-frame eyes"
+          bind:this={gazeElement}
+          src="/agent-p/agent-p-head-closed.webp"
+          alt=""
+          aria-hidden="true"
+        />
+        <img
+          class="head-frame mouth"
+          bind:this={smallMouthElement}
+          src="/agent-p/agent-p-head-small.webp"
+          alt=""
+          aria-hidden="true"
+        />
+        <img
+          class="head-frame mouth"
+          bind:this={wideMouthElement}
+          src="/agent-p/agent-p-head-wide.webp"
+          alt=""
+          aria-hidden="true"
+        />
+      </div>
+    </div>
+  </div>
+</div>
 
 <style>
-  .true-3d-face {
+  .rendered-head {
     width: 100%;
     aspect-ratio: 1;
     overflow: hidden;
     border-radius: 999px;
+    perspective: 700px;
   }
 
-  .true-3d-face :global(canvas) {
-    display: block;
+  .head-sway,
+  .head-tilt,
+  .head-breathe {
     width: 100%;
     height: 100%;
+    transform-style: preserve-3d;
+    will-change: transform;
+  }
+
+  .head-breathe {
+    position: relative;
+  }
+
+  .head-frame {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .head-frame.eyes {
+    /* * A duplicate of the base frame masked to the eye band; translating it
+       a fraction of a percent reads as the gaze shifting without new art. */
+    -webkit-mask-image: radial-gradient(
+      ellipse 34% 13% at 50% 44%,
+      black 55%,
+      transparent 100%
+    );
+    mask-image: radial-gradient(
+      ellipse 34% 13% at 50% 44%,
+      black 55%,
+      transparent 100%
+    );
+    will-change: transform;
+  }
+
+  .head-frame.mouth {
+    /* ! Mouth layers are masked to the muzzle so generation drift in the
+       eyes and fur can never flicker between frames. */
+    -webkit-mask-image: radial-gradient(
+      ellipse 26% 22% at 50% 66%,
+      black 62%,
+      transparent 100%
+    );
+    mask-image: radial-gradient(
+      ellipse 26% 22% at 50% 66%,
+      black 62%,
+      transparent 100%
+    );
+    opacity: 0;
+    transition: opacity 90ms ease-out;
   }
 </style>
