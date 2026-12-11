@@ -1,7 +1,7 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: restore-saikat-personal-disk-music-organized-v1
+  name: restore-saikat-personal-disk-music-organized-v2
   namespace: rustfs
   labels:
     app.kubernetes.io/name: rustfs-azure-restore
