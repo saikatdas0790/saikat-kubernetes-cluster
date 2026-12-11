@@ -7,9 +7,17 @@ public struct RemoteAgentScreen: View {
     @State private var port = String(RemoteAgentWebRTCMachine.clientPort)
     @State private var goal = ""
 
-    public init(machine: RemoteAgentClientMachine) {
+    public init(
+        machine: RemoteAgentClientMachine,
+        signalingConfiguration:
+            RemoteAgentSignalingMachine.Configuration? = nil
+    ) {
         _machine = State(initialValue: machine)
-        _webRTC = State(initialValue: RemoteAgentWebRTCMachine())
+        _webRTC = State(
+            initialValue: RemoteAgentWebRTCMachine(
+                signalingConfiguration: signalingConfiguration
+            )
+        )
     }
 
     public var body: some View {

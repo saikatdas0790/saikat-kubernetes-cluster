@@ -88,7 +88,10 @@ public struct MacRootView: View {
                 HomeScreen()
             #if DEBUG
             case .browsing(.agent):
-                DesktopAgentScreen(machine: agentMachine)
+                DesktopAgentScreen(
+                    machine: agentMachine,
+                    userID: user.id
+                )
             #endif
             }
         }

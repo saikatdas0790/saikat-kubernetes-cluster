@@ -375,3 +375,28 @@ struct RemoteAgentServerMachineTests {
         }
     }
 }
+
+@MainActor
+struct RemoteAgentWebRTCSignalingTests {
+    @Test
+    func signalingAnswerReachesThePeer() {
+        let transition = RemoteAgentWebRTCMachine.transition(
+            from: .awaitingAnswer(offer: "offer"),
+            on: .signalingSignalReceived(.answer("answer"))
+        )
+
+        #expect(transition.state == .connecting)
+        #expect(transition.effect == .acceptAnswer("answer"))
+    }
+
+    @Test
+    func directAnswerStillReachesThePeer() {
+        let transition = RemoteAgentWebRTCMachine.transition(
+            from: .awaitingAnswer(offer: "offer"),
+            on: .answerReceived("answer")
+        )
+
+        #expect(transition.state == .connecting)
+        #expect(transition.effect == .acceptAnswer("answer"))
+    }
+}

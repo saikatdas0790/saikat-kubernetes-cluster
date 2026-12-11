@@ -101,6 +101,7 @@ type WorkerContext = {
   method: string;
   userId: string | null;
   liveSocketUserId: string | null;
+  signalingUserId: string | null;
   pairingId: string | null;
   desktopRoute: 'handoff' | 'exchange' | null;
   cookieHeader: string | null;
@@ -177,6 +178,12 @@ type ExchangeDesktopSessionInput = {
 };
 
 type OpenLiveSocketInput = {
+  environment: WorkerEnvironment;
+  userId: string;
+  request: Request;
+};
+
+type OpenSignalingSocketInput = {
   environment: WorkerEnvironment;
   userId: string;
   request: Request;
@@ -713,6 +720,17 @@ export const workerMachine = setup({
         return user.fetch(new Request(input.request, { headers }));
       }
     ),
+    openSignalingSocket: fromPromise<Response, OpenSignalingSocketInput>(
+      async ({ input }) => {
+        const headers = new Headers(input.request.headers);
+        headers.set(
+          'x-agent-please-signaling-user-id',
+          input.userId
+        );
+        const user = input.environment.USER.getByName(input.userId);
+        return user.fetch(new Request(input.request, { headers }));
+      }
+    ),
     readSession: fromPromise<UserResult, SessionInput>(async ({ input }) => {
       const user = input.environment.USER.getByName(input.userId);
       return user.transition({
@@ -816,6 +834,9 @@ export const workerMachine = setup({
     const pathname = new URL(input.request.url).pathname;
     const userTransition = /^\/user\/([^/]{1,200})\/transition$/.exec(pathname);
     const liveSocket = /^\/user\/([^/]{1,200})\/ws$/.exec(pathname);
+    const signalingSocket = /^\/user\/([^/]{1,200})\/signaling$/.exec(
+      pathname
+    );
     const pairingTransition = /^\/pairing\/([^/]{1,200})\/transition$/.exec(
       pathname
     );
@@ -832,6 +853,7 @@ export const workerMachine = setup({
       method: input.request.method,
       userId: userTransition?.[1] ?? null,
       liveSocketUserId: liveSocket?.[1] ?? null,
+      signalingUserId: signalingSocket?.[1] ?? null,
       pairingId: pairingTransition?.[1] ?? null,
       desktopRoute:
         pathname === '/desktop/handoff'
@@ -943,6 +965,25 @@ export const workerMachine = setup({
         },
         {
           guard: ({ context }) =>
+            context.signalingUserId !== null && context.method === 'GET',
+          target: 'openingSignalingSocket'
+        },
+        {
+          guard: ({ context }) => context.signalingUserId !== null,
+          target: 'responding',
+          actions: assign({
+            response: () =>
+              Response.json(
+                {
+                  type: 'worker.method_not_allowed',
+                  payload: { error: { code: 'method_not_allowed', message: 'Use GET.' } }
+                },
+                { status: 405, headers: { ...jsonHeaders, Allow: 'GET' } }
+              )
+          })
+        },
+        {
+          guard: ({ context }) =>
             context.liveSocketUserId !== null && context.method === 'GET',
           target: 'openingLiveSocket'
         },
@@ -1011,6 +1052,230 @@ export const workerMachine = setup({
           })
         }
       ]
+    },
+    openingSignalingSocket: {
+      invoke: {
+        src: 'openCookie',
+        input: ({ context }) => ({
+          environment: context.environment,
+          name: sessionCookieName,
+          context: sessionCookieContext,
+          cookieHeader: context.cookieHeader
+        }),
+        onDone: [
+          {
+            guard: ({ event }) => event.output.status === 'missing',
+            target: 'responding',
+            actions: assign({
+              response: () =>
+                Response.json(
+                  {
+                    type: 'signaling.failed',
+                    payload: {
+                      error: {
+                        code: 'session_missing',
+                        message: 'Sign in to continue.',
+                        retryable: false
+                      }
+                    }
+                  },
+                  { status: 401, headers: jsonHeaders }
+                )
+            })
+          },
+          {
+            guard: ({ event }) => event.output.status === 'invalid',
+            target: 'responding',
+            actions: assign({
+              response: () =>
+                Response.json(
+                  {
+                    type: 'signaling.failed',
+                    payload: {
+                      error: {
+                        code: 'session_invalid',
+                        message: 'The session is invalid. Sign in again.',
+                        retryable: false
+                      }
+                    }
+                  },
+                  { status: 401, headers: jsonHeaders }
+                )
+            })
+          },
+          {
+            target: 'validatingSignalingCookie',
+            actions: assign({
+              cookieValue: ({ event }) =>
+                event.output.status === 'valid' ? event.output.value : null
+            })
+          }
+        ],
+        onError: {
+          target: 'responding',
+          actions: assign({
+            response: () =>
+              Response.json(
+                {
+                  type: 'signaling.failed',
+                  payload: {
+                    error: {
+                      code: 'session_invalid',
+                      message: 'The session could not be read. Sign in again.',
+                      retryable: false
+                    }
+                  }
+                },
+                { status: 401, headers: jsonHeaders }
+              )
+          })
+        }
+      }
+    },
+    validatingSignalingCookie: {
+      always: [
+        {
+          guard: ({ context }) => {
+            const value = context.cookieValue as Record<string, unknown> | null;
+            return (
+              typeof value !== 'object' ||
+              value === null ||
+              Array.isArray(value) ||
+              typeof value.sessionId !== 'string' ||
+              typeof value.userId !== 'string' ||
+              typeof value.expiresAt !== 'number' ||
+              value.expiresAt <= context.currentTime ||
+              value.userId !== context.signalingUserId ||
+              !userIdentifierPattern.test(value.userId)
+            );
+          },
+          target: 'responding',
+          actions: assign({
+            response: () =>
+              Response.json(
+                {
+                  type: 'signaling.failed',
+                  payload: {
+                    error: {
+                      code: 'session_invalid',
+                      message: 'The session is invalid or has expired. Sign in again.',
+                      retryable: false
+                    }
+                  }
+                },
+                { status: 401, headers: jsonHeaders }
+              )
+          })
+        },
+        {
+          target: 'readingSignalingSession',
+          actions: assign({
+            sessionCookie: ({ context }) => context.cookieValue as SessionCookie
+          })
+        }
+      ]
+    },
+    readingSignalingSession: {
+      invoke: {
+        src: 'readSession',
+        input: ({ context }) => {
+          if (!context.sessionCookie) {
+            throw new Error('A session is required.');
+          }
+          return {
+            environment: context.environment,
+            userId: context.sessionCookie.userId,
+            sessionId: context.sessionCookie.sessionId
+          };
+        },
+        onDone: [
+          {
+            guard: ({ context, event }) =>
+              event.output.ok &&
+              event.output.kind === 'session' &&
+              event.output.user.id === context.signalingUserId,
+            target: 'proxyingSignalingSocket'
+          },
+          {
+            target: 'responding',
+            actions: assign({
+              response: ({ event }) => {
+                const error = event.output.ok
+                  ? {
+                      code: 'unexpected_result',
+                      message: 'The session read returned an unexpected result.',
+                      retryable: false
+                    }
+                  : event.output.error;
+                return Response.json(
+                  { type: 'signaling.failed', payload: { error } },
+                  { status: 401, headers: jsonHeaders }
+                );
+              }
+            })
+          }
+        ],
+        onError: {
+          target: 'responding',
+          actions: assign({
+            response: () =>
+              Response.json(
+                {
+                  type: 'signaling.failed',
+                  payload: {
+                    error: {
+                      code: 'signaling_unavailable',
+                      message: 'The signaling session could not be verified.',
+                      retryable: true
+                    }
+                  }
+                },
+                { status: 503, headers: jsonHeaders }
+              )
+          })
+        }
+      }
+    },
+    proxyingSignalingSocket: {
+      invoke: {
+        src: 'openSignalingSocket',
+        input: ({ context }) => {
+          if (!context.signalingUserId) {
+            throw new Error('A signaling user is required.');
+          }
+          return {
+            environment: context.environment,
+            userId: context.signalingUserId,
+            request: context.request
+          };
+        },
+        onDone: {
+          target: 'responding',
+          actions: assign({ response: ({ event }) => event.output })
+        },
+        onError: {
+          target: 'responding',
+          actions: assign({
+            response: ({ event }) =>
+              Response.json(
+                {
+                  type: 'signaling.failed',
+                  payload: {
+                    error: {
+                      code: 'signaling_unavailable',
+                      message:
+                        event.error instanceof Error
+                          ? event.error.message
+                          : 'The signaling socket could not be opened.',
+                      retryable: true
+                    }
+                  }
+                },
+                { status: 500, headers: jsonHeaders }
+              )
+          })
+        }
+      }
     },
     openingLiveSocket: {
       invoke: {

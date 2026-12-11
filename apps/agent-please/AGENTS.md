@@ -32,10 +32,13 @@ custom transport. The Durable Object is limited to identity, enrollment, and
 batched signaling; prompts, tool calls, screen media, and audio stay direct
 between devices. Keep the existing newline-delimited control protocol over a
 reliable ordered data channel until the WebRTC path is validated end to end.
-The first Apple slice uses a loopback TCP pipe so the existing client and server
-machines remain unchanged while WebRTC signaling is still manual; Durable Object
-signaling is the next step. Stateful socket wrappers are child machines, not
-resource objects with their own lifecycle state.
+The Apple clients use a loopback TCP pipe so the existing client and server
+machines remain unchanged while WebRTC carries the direct control channel.
+Durable Object signaling is implemented for the Apple clients: an
+authenticated per-user WebSocket carries presence and SDP offer/answer messages
+between the desktop and controller, while prompts, tool calls, and media stay on
+the peer connection. Stateful socket wrappers are child machines, not resource
+objects with their own lifecycle state.
 
 Remote task lifetime is independent of transport lifetime. Losing WebRTC,
 signaling, or voice connectivity must never stop a desktop task; only an

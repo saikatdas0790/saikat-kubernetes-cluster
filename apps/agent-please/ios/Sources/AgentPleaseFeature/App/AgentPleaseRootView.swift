@@ -28,6 +28,40 @@ public struct AgentPleaseRootView: View {
         )
     }
 
+    private func remoteAgentSignalingConfiguration(
+        userID: String
+    ) -> RemoteAgentSignalingMachine.Configuration {
+        let baseURL: URL
+        #if DEBUG
+        if let value = ProcessInfo.processInfo.environment[
+            "AGENT_PLEASE_API_BASE_URL"
+        ],
+            let environmentURL = URL(string: value)
+        {
+            baseURL = environmentURL
+        } else {
+            baseURL = URL(string: "https://api.agentp.lease")!
+        }
+        #else
+        baseURL = URL(string: "https://api.agentp.lease")!
+        #endif
+        let sessionCookies = HTTPCookieStorage.shared.cookies?
+            .filter { $0.name == "agent_please_session" } ?? []
+        let authToken =
+            sessionCookies.first { $0.domain == baseURL.host }?.value
+            ?? sessionCookies.first?.value
+        return RemoteAgentSignalingMachine.Configuration(
+            baseURL: baseURL,
+            userID: userID,
+            role: .controller,
+            deviceID: UUID().uuidString,
+            deviceName: String(
+                ProcessInfo.processInfo.hostName.prefix(64)
+            ),
+            authToken: authToken
+        )
+    }
+
     public var body: some View {
         Group {
             if case .authenticated = authMachine.state {
@@ -79,11 +113,18 @@ public struct AgentPleaseRootView: View {
                                     }
                                 )
                             case .remoteAgent:
-                                RemoteAgentScreen(
-                                    machine: RemoteAgentClientMachine(
-                                        actors: .live
+                                if case let .authenticated(user) =
+                                    authMachine.state {
+                                    RemoteAgentScreen(
+                                        machine: RemoteAgentClientMachine(
+                                            actors: .live
+                                        ),
+                                        signalingConfiguration:
+                                            remoteAgentSignalingConfiguration(
+                                                userID: user.id
+                                            )
                                     )
-                                )
+                                }
                             }
                         }
                     }

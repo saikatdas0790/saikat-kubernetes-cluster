@@ -6,14 +6,37 @@ public struct DesktopAgentScreen: View {
     @State private var remoteAgentWebRTC: RemoteAgentWebRTCMachine
     @State private var goal = ""
 
-    public init(machine: DesktopAgentMachine) {
+    public init(
+        machine: DesktopAgentMachine,
+        userID: String? = nil
+    ) {
         _machine = State(initialValue: machine)
         _remoteAgentServer = State(
             initialValue: RemoteAgentServerMachine(machine: machine)
         )
-        _remoteAgentWebRTC = State(
-            initialValue: RemoteAgentWebRTCMachine()
-        )
+        if let userID {
+            let configuration =
+                RemoteAgentSignalingMachine.Configuration(
+                    baseURL:
+                        DesktopAuthConfiguration.live().apiBaseURL,
+                    userID: userID,
+                    role: .desktop,
+                    deviceID: UUID().uuidString,
+                    deviceName: String(
+                        ProcessInfo.processInfo.hostName.prefix(64)
+                    ),
+                    authToken: (try? DesktopKeychainStore().read())?.token
+                )
+            _remoteAgentWebRTC = State(
+                initialValue: RemoteAgentWebRTCMachine(
+                    signalingConfiguration: configuration
+                )
+            )
+        } else {
+            _remoteAgentWebRTC = State(
+                initialValue: RemoteAgentWebRTCMachine()
+            )
+        }
     }
 
     public var body: some View {

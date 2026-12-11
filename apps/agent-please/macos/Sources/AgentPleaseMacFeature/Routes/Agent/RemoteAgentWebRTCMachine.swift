@@ -20,6 +20,8 @@ public final class RemoteAgentWebRTCMachine {
         case peerDataReceived(Data)
         case pipeStateChanged(WebRTCPipeMachine.State)
         case pipeDataReceived(Data)
+        case signalingStateChanged(RemoteAgentSignalingMachine.State)
+        case signalingSignalReceived(RemoteAgentSignalingMachine.Signal)
         case stopRequested
     }
 
@@ -44,24 +46,40 @@ public final class RemoteAgentWebRTCMachine {
     }
 
     public private(set) var state: State = .idle
+    public let signaling = RemoteAgentSignalingMachine()
 
     private let serverPort: UInt16
+    private let signalingConfiguration:
+        RemoteAgentSignalingMachine.Configuration?
     private let peer = WebRTCPeerMachine()
     private var pipe: WebRTCPipeMachine?
+    private var sentOffer: String?
+    private var controllerIDs: Set<String> = []
 
     public init(
-        serverPort: UInt16 = RemoteAgentServerMachine.defaultPort
+        serverPort: UInt16 = RemoteAgentServerMachine.defaultPort,
+        signalingConfiguration:
+            RemoteAgentSignalingMachine.Configuration? = nil
     ) {
         self.serverPort = serverPort
+        self.signalingConfiguration = signalingConfiguration
         peer.stateHandler = { [weak self] state in
             self?.send(.peerStateChanged(state))
         }
         peer.dataHandler = { [weak self] data in
             self?.send(.peerDataReceived(data))
         }
+        signaling.stateHandler = { [weak self] state in
+            self?.send(.signalingStateChanged(state))
+        }
+        signaling.signalHandler = { [weak self] signal in
+            self?.send(.signalingSignalReceived(signal))
+        }
     }
 
     public func start() {
+        sentOffer = nil
+        controllerIDs = []
         send(.startRequested)
     }
 
@@ -70,13 +88,40 @@ public final class RemoteAgentWebRTCMachine {
     }
 
     public func stop() {
+        sentOffer = nil
+        controllerIDs = []
         send(.stopRequested)
     }
 
     public func send(_ event: Event) {
+        if case let .signalingStateChanged(
+            .connected(_, devices)
+        ) = event {
+            let currentControllerIDs = Set(
+                devices
+                    .filter { $0.role == .controller }
+                    .map(\.id)
+            )
+            if currentControllerIDs != controllerIDs {
+                controllerIDs = currentControllerIDs
+                sentOffer = nil
+            }
+        }
         let transition = Self.transition(from: state, on: event)
         state = transition.state
         run(transition.effect)
+        sendPendingOffer()
+    }
+
+    private func sendPendingOffer() {
+        guard case let .connected(_, devices) = signaling.state,
+              devices.contains(where: { $0.role == .controller }),
+              case let .awaitingAnswer(offer) = state,
+              sentOffer != offer else {
+            return
+        }
+        sentOffer = offer
+        signaling.sendSignal(.offer(offer))
     }
 
     public static func transition(from state: State, on event: Event) -> Transition {
@@ -88,7 +133,8 @@ public final class RemoteAgentWebRTCMachine {
         case let (.creatingOffer, .peerStateChanged(.awaitingAnswer(offer))):
             return Transition(state: .awaitingAnswer(offer: offer))
 
-        case let (.awaitingAnswer, .answerReceived(answer)):
+        case let (.awaitingAnswer, .answerReceived(answer)),
+             let (.awaitingAnswer, .signalingSignalReceived(.answer(answer))):
             return Transition(
                 state: .connecting,
                 effect: .acceptAnswer(answer)
@@ -137,6 +183,9 @@ public final class RemoteAgentWebRTCMachine {
         switch effect {
         case .startPeer:
             peer.start(role: .offerer)
+            if let signalingConfiguration {
+                signaling.start(signalingConfiguration)
+            }
 
         case .acceptAnswer(let answer):
             peer.send(.answerReceived(answer))
@@ -171,6 +220,7 @@ public final class RemoteAgentWebRTCMachine {
             pipe?.stop()
             pipe = nil
             peer.stop()
+            signaling.stop()
         }
     }
 }

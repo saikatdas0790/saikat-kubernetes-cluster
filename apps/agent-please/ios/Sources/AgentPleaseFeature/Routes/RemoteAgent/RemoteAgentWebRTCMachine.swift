@@ -21,6 +21,8 @@ public final class RemoteAgentWebRTCMachine {
         case peerDataReceived(Data)
         case pipeStateChanged(WebRTCPipeMachine.State)
         case pipeDataReceived(Data)
+        case signalingStateChanged(RemoteAgentSignalingMachine.State)
+        case signalingSignalReceived(RemoteAgentSignalingMachine.Signal)
         case stopRequested
     }
 
@@ -45,20 +47,37 @@ public final class RemoteAgentWebRTCMachine {
     }
 
     public private(set) var state: State = .idle
+    public let signaling = RemoteAgentSignalingMachine()
 
+    private let signalingConfiguration:
+        RemoteAgentSignalingMachine.Configuration?
     private let peer = WebRTCPeerMachine()
     private var pipe: WebRTCPipeMachine?
+    private var sentAnswer: String?
+    private var desktopIDs: Set<String> = []
 
-    public init() {
+    public init(
+        signalingConfiguration:
+            RemoteAgentSignalingMachine.Configuration? = nil
+    ) {
+        self.signalingConfiguration = signalingConfiguration
         peer.stateHandler = { [weak self] state in
             self?.send(.peerStateChanged(state))
         }
         peer.dataHandler = { [weak self] data in
             self?.send(.peerDataReceived(data))
         }
+        signaling.stateHandler = { [weak self] state in
+            self?.send(.signalingStateChanged(state))
+        }
+        signaling.signalHandler = { [weak self] signal in
+            self?.send(.signalingSignalReceived(signal))
+        }
     }
 
     public func start() {
+        sentAnswer = nil
+        desktopIDs = []
         send(.startRequested)
     }
 
@@ -67,13 +86,41 @@ public final class RemoteAgentWebRTCMachine {
     }
 
     public func stop() {
+        sentAnswer = nil
+        desktopIDs = []
         send(.stopRequested)
     }
 
     public func send(_ event: Event) {
+        if case let .signalingStateChanged(
+            .connected(_, devices)
+        ) = event {
+            let currentDesktopIDs = Set(
+                devices
+                    .filter { $0.role == .desktop }
+                    .map(\.id)
+            )
+            if currentDesktopIDs != desktopIDs {
+                desktopIDs = currentDesktopIDs
+                sentAnswer = nil
+            }
+        }
         let transition = Self.transition(from: state, on: event)
         state = transition.state
         run(transition.effect)
+        sendPendingAnswer()
+    }
+
+    private func sendPendingAnswer() {
+        guard case let .connected(_, devices) = signaling.state,
+              devices.contains(where: { $0.role == .desktop }),
+              case let .connecting(answer) = state,
+              let answer,
+              sentAnswer != answer else {
+            return
+        }
+        sentAnswer = answer
+        signaling.sendSignal(.answer(answer))
     }
 
     public static func transition(from state: State, on event: Event) -> Transition {
@@ -82,7 +129,8 @@ public final class RemoteAgentWebRTCMachine {
              (.failed, .startRequested):
             return Transition(state: .awaitingOffer, effect: .startPeer)
 
-        case let (.awaitingOffer, .offerReceived(offer)):
+        case let (.awaitingOffer, .offerReceived(offer)),
+             let (.awaitingOffer, .signalingSignalReceived(.offer(offer))):
             return Transition(
                 state: .connecting(answer: nil),
                 effect: .acceptOffer(offer)
@@ -129,6 +177,9 @@ public final class RemoteAgentWebRTCMachine {
         switch effect {
         case .startPeer:
             peer.start(role: .answerer)
+            if let signalingConfiguration {
+                signaling.start(signalingConfiguration)
+            }
 
         case .acceptOffer(let offer):
             peer.send(.offerReceived(offer))
@@ -158,6 +209,7 @@ public final class RemoteAgentWebRTCMachine {
             pipe?.stop()
             pipe = nil
             peer.stop()
+            signaling.stop()
         }
     }
 }

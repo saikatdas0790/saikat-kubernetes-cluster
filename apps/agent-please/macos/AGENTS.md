@@ -105,10 +105,10 @@ of the release navigation until the remote-control feature ships.
   exposes the task state machine over a direct TCP listener on port 47632
   (localhost/LAN for development). `RemoteAgentControlComponent` starts and
   stops the listener. WebRTC DataChannels are the primary direct transport;
-  `RemoteAgentWebRTCMachine` owns the peer and a loopback TCP pipe, while the
-  debug UI exchanges SDP manually until Durable Object signaling lands. The TCP
-  listener remains a development fallback. The transport-independent protocol
-  does not change when it lands.
+  `RemoteAgentWebRTCMachine` owns the peer, the signaling child machine, and a
+  loopback TCP pipe; `RemoteAgentSignalingMachine` exchanges presence and SDP
+  through the authenticated Durable Object WebSocket. The TCP listener remains a
+  development fallback. The transport-independent protocol does not change.
 - `RemoteAgentServerMachine.swift` owns the newline-delimited JSON commands
   (`subscribe`, `start`, `stop`, `ping`) and events (`snapshot`, `error`,
   `pong`) alongside its listener state machine. The control channel is separate

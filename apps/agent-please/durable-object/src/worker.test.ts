@@ -824,4 +824,134 @@ describe('worker transition endpoint', () => {
     expect(commands).toHaveLength(0);
   });
 
+  test('requires a session for the signaling socket', async () => {
+    const userId = crypto.randomUUID();
+    const response = await runWorker(
+      new Request(`${transitionBaseUrl}/${userId}/signaling`, {
+        headers: { upgrade: 'websocket' }
+      }),
+      env,
+      Date.now()
+    );
+    expect(response.status).toBe(401);
+    const body = await response.json<{
+      type: string;
+      payload: { error: { code: string } };
+    }>();
+    expect(body.type).toBe('signaling.failed');
+    expect(body.payload.error.code).toBe('session_missing');
+  });
+
+  test('opens the signaling socket for an authenticated session', async () => {
+    const userId = crypto.randomUUID();
+    const sessionValue = await sealSessionValue(env, {
+      sessionId: 'session-id',
+      userId,
+      expiresAt: Date.now() + 60_000
+    });
+    let signalingUserId: string | null = null;
+    const environment = {
+      ...env,
+      USER: {
+        getByName: () => ({
+          transition: async () => ({
+            ok: true,
+            kind: 'session',
+            user: {
+              id: userId,
+              name: 'ada@example.com',
+              displayName: 'Ada Lovelace'
+            }
+          }),
+          fetch: async (request: Request) => {
+            signalingUserId =
+              request.headers.get(
+                'x-agent-please-signaling-user-id'
+              );
+            return new Response('signaling-ok');
+          }
+        })
+      }
+    } as unknown as typeof env;
+
+    const response = await runWorker(
+      new Request(`${transitionBaseUrl}/${userId}/signaling`, {
+        headers: {
+          upgrade: 'websocket',
+          cookie: `agent_please_session=${sessionValue}`
+        }
+      }),
+      environment,
+      Date.now()
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe('signaling-ok');
+    expect(signalingUserId).toBe(userId);
+  });
+
+  test('routes signaling offers between desktop and controller sockets', async () => {
+    const userId = crypto.randomUUID();
+    const user = env.USER.getByName(userId);
+    const openSocket = async (
+      role: 'desktop' | 'controller',
+      deviceId: string
+    ) => {
+      const response = await user.fetch(
+        new Request(
+          `${transitionBaseUrl}/${userId}/signaling?role=${role}&deviceId=${deviceId}&deviceName=${role}`,
+          {
+            headers: {
+              upgrade: 'websocket',
+              'x-agent-please-signaling-user-id': userId
+            }
+          }
+        )
+      );
+      expect(response.status).toBe(101);
+      const socket = response.webSocket;
+      if (!socket) throw new Error('Expected a WebSocket.');
+      socket.accept();
+      return socket;
+    };
+
+    const desktop = await openSocket('desktop', 'desktop-1');
+    const controller = await openSocket('controller', 'controller-1');
+    const messages: Record<string, unknown>[] = [];
+    controller.addEventListener('message', (event) => {
+      messages.push(JSON.parse(String(event.data)));
+    });
+
+    await expect
+      .poll(() => messages.some((message) => message.type === 'presence'))
+      .toBe(true);
+
+    desktop.send(
+      JSON.stringify({
+        type: 'signal',
+        payload: { kind: 'offer', sdp: 'offer-sdp' }
+      })
+    );
+
+    await expect
+      .poll(() =>
+        messages.some(
+          (message) =>
+            message.type === 'signal' &&
+            (message.payload as { kind?: string }).kind === 'offer'
+        )
+      )
+      .toBe(true);
+    const signal = messages.find((message) => message.type === 'signal');
+    expect(signal?.from).toEqual({
+      id: 'desktop-1',
+      role: 'desktop',
+      name: 'desktop'
+    });
+    expect(signal?.payload).toEqual({ kind: 'offer', sdp: 'offer-sdp' });
+
+    desktop.close();
+    controller.close();
+  });
+
   });

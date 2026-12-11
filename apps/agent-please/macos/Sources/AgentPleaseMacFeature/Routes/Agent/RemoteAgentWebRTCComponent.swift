@@ -3,20 +3,19 @@ import SwiftUI
 struct RemoteAgentWebRTCComponent: View {
     let server: RemoteAgentServerMachine
     let webRTC: RemoteAgentWebRTCMachine
-    @State private var answer = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("WebRTC remote control")
                 .font(.headline)
             Text(
-                "Create an offer, send it to the mobile controller, then paste its answer here."
+                "Connect a signed-in iPhone or iPad on this account. The control channel stays direct between the devices."
             )
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
 
             HStack(spacing: 12) {
-                Button("Create offer") {
+                Button("Connect controller") {
                     server.start()
                     webRTC.start()
                 }
@@ -28,30 +27,6 @@ struct RemoteAgentWebRTCComponent: View {
                 }
                 .buttonStyle(.bordered)
                 .disabled(!isBusy)
-            }
-
-            if case let .awaitingAnswer(offer) = webRTC.state {
-                Text("Offer")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                TextEditor(text: .constant(offer))
-                    .font(.caption.monospaced())
-                    .frame(height: 110)
-                    .textSelection(.enabled)
-                    .border(.separator)
-            }
-
-            if case .awaitingAnswer = webRTC.state {
-                TextField("Paste the mobile answer", text: $answer, axis: .vertical)
-                    .lineLimit(3...6)
-                    .textFieldStyle(.roundedBorder)
-                Button("Connect") {
-                    webRTC.acceptAnswer(answer)
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(
-                    answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                )
             }
 
             Text(statusText)
@@ -74,9 +49,25 @@ struct RemoteAgentWebRTCComponent: View {
     }
 
     private var statusText: String {
-        switch webRTC.state {
+        if case let .failed(message) = webRTC.signaling.state {
+            return message
+        }
+        if case let .connected(_, devices) = webRTC.signaling.state,
+           case .idle = webRTC.state {
+            return "Signaling connected · \(devices.count) device\(devices.count == 1 ? "" : "s")."
+        }
+        return switch webRTC.state {
         case .idle:
-            "WebRTC is off."
+            switch webRTC.signaling.state {
+            case .idle:
+                "WebRTC is off."
+            case .connecting:
+                "Connecting to signaling…"
+            case .connected:
+                "Signaling connected."
+            case let .failed(message):
+                message
+            }
         case .creatingOffer:
             "Creating the WebRTC offer…"
         case .awaitingAnswer:
@@ -92,6 +83,9 @@ struct RemoteAgentWebRTCComponent: View {
 
     private var statusColor: Color {
         if case .failed = webRTC.state {
+            return .red
+        }
+        if case .failed = webRTC.signaling.state {
             return .red
         }
         return .secondary
