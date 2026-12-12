@@ -37,7 +37,7 @@ spec:
               app.kubernetes.io/name: agent-please-durable-object
       containers:
         - name: workerd
-          image: docker.io/cloudflare/workerd:1.20261208.1
+          image: docker.io/cloudflare/workerd:1.20261210.1
           args: [--experimental, '--cluster-addr=$(POD_IP):7000', --data-dir=/data]
           ports:
             - name: http
