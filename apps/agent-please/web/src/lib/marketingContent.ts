@@ -207,9 +207,9 @@ export const capabilities: Capability[] = [
     shortTitle: 'Account settings',
     title: 'A sign-in name you can update',
     summary:
-      'Set the account name and display name your passkey provider uses, then update them from settings without repeating account creation.',
+      'Set one account name used as both your WebAuthn user.name and displayName, then update it from settings without repeating account creation.',
     metaDescription:
-      'Update WebAuthn account metadata from settings and let supported passkey providers refresh the sign-in name for existing passkeys.',
+      'Set one WebAuthn account name used as both user.name and displayName, and let supported passkey providers refresh the sign-in name for existing passkeys.',
     status: 'available',
     art: 'accountSettings',
     updatedAt: '2026-12-12',
@@ -220,9 +220,9 @@ export const capabilities: Capability[] = [
           'Create your account with a passkey first. Add a meaningful account name later from settings, when it is useful.'
       },
       {
-        title: 'Account-wide metadata',
+        title: 'One value, both fields',
         description:
-          'WebAuthn user.name and displayName describe the account, not an individual passkey title in your password manager.'
+          'The same friendly name is written to WebAuthn user.name and displayName. It is not a uniqueness key or an individual passkey title.'
       },
       {
         title: 'Provider sync where supported',
@@ -233,7 +233,7 @@ export const capabilities: Capability[] = [
     sections: [
       {
         title: 'What changes',
-        body: 'The account profile stores your chosen name and display name. New passkeys use those values, and supported providers receive a metadata update for the existing account.'
+        body: 'The account profile stores your chosen account name as both user.name and displayName. New passkeys use the same value, and supported providers receive a metadata update for the existing account.'
       },
       {
         title: 'What stays the same',

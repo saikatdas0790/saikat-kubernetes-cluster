@@ -40,8 +40,7 @@ class AccountSettingsMachine(
 
     sealed interface Event {
         data class SaveRequested(
-            val name: String,
-            val displayName: String
+            val accountName: String
         ) : Event
 
         data class UpdateCompleted(val user: PasskeyUser) : Event
@@ -55,8 +54,7 @@ class AccountSettingsMachine(
 
     sealed interface Effect {
         data class Update(
-            val name: String,
-            val displayName: String
+            val accountName: String
         ) : Effect
 
         data class NotifyProvider(val user: PasskeyUser) : Effect
@@ -68,10 +66,7 @@ class AccountSettingsMachine(
     )
 
     data class Actors(
-        val updateAccountProfile: suspend (
-            String,
-            String
-        ) -> PasskeyUser,
+        val updateAccountProfile: suspend (String) -> PasskeyUser,
         val signalAccountMetadata: suspend (PasskeyUser) -> Unit
     )
 
@@ -92,8 +87,7 @@ class AccountSettingsMachine(
                         send(
                             Event.UpdateCompleted(
                                 actors.updateAccountProfile(
-                                    effect.name,
-                                    effect.displayName
+                                    effect.accountName
                                 )
                             )
                         )
@@ -159,25 +153,19 @@ class AccountSettingsMachine(
             user: PasskeyUser,
             event: Event.SaveRequested
         ): Transition {
-            val name = event.name.trim()
-            val displayName = event.displayName.trim()
-            return if (
-                name.isEmpty() ||
-                name.length > 200 ||
-                displayName.isEmpty() ||
-                displayName.length > 200
-            ) {
+            val accountName = event.accountName.trim()
+            return if (accountName.isEmpty() || accountName.length > 200) {
                 Transition(
                     State.Editing(
                         user,
-                        "The account name and display name must each be " +
-                            "between 1 and 200 characters."
+                        "The account name must be between 1 and 200 " +
+                            "characters."
                     )
                 )
             } else {
                 Transition(
                     State.Saving(user),
-                    Effect.Update(name, displayName)
+                    Effect.Update(accountName)
                 )
             }
         }
@@ -190,12 +178,12 @@ fun liveAccountSettingsActors(
     userId: String
 ): AccountSettingsMachine.Actors =
     AccountSettingsMachine.Actors(
-        updateAccountProfile = { name, displayName ->
+        updateAccountProfile = { accountName ->
             val result = TransitionTransportMachine.perform(
                 TransitionTransportMachine.Request.User(
                     transition = UserTransition.AccountProfileUpdate(
-                        name = name,
-                        displayName = displayName
+                        name = accountName,
+                        displayName = accountName
                     ),
                     userId = userId
                 ),

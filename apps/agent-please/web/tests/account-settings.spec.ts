@@ -68,8 +68,7 @@ test('account settings saves WebAuthn metadata and signals the provider', async 
   });
 
   await page.goto('/settings');
-  await page.getByLabel('Account name').fill('ada@example.com');
-  await page.getByLabel('Display name').fill('Ada Lovelace');
+  await page.getByLabel('Account name').fill('Ada Lovelace');
   await page.getByRole('button', { name: 'Save account details' }).click();
 
   await expect(
@@ -78,7 +77,7 @@ test('account settings saves WebAuthn metadata and signals the provider', async 
   expect(updateRequest).toMatchObject({
     type: 'account.profile.update',
     payload: {
-      name: 'ada@example.com',
+      name: 'Ada Lovelace',
       displayName: 'Ada Lovelace'
     }
   });
@@ -88,7 +87,7 @@ test('account settings saves WebAuthn metadata and signals the provider', async 
     {
       rpId: '127.0.0.1',
       userId: 'MDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAx',
-      name: 'ada@example.com',
+      name: 'Ada Lovelace',
       displayName: 'Ada Lovelace'
     }
   ]);
@@ -107,7 +106,7 @@ test('account settings surfaces the server error', async ({ page }) => {
           payload: {
             error: {
               code: 'invalid_account_profile',
-              message: 'The display name is too long.',
+              message: 'The account name is too long.',
               retryable: false
             }
           }
@@ -119,10 +118,10 @@ test('account settings surfaces the server error', async ({ page }) => {
   });
 
   await page.goto('/settings');
-  await page.getByLabel('Display name').fill('Ada Lovelace');
+  await page.getByLabel('Account name').fill('Ada Lovelace');
   await page.getByRole('button', { name: 'Save account details' }).click();
 
   await expect(page.getByRole('alert')).toHaveText(
-    'The display name is too long.'
+    'The account name is too long.'
   );
 });

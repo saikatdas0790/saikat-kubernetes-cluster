@@ -6,8 +6,7 @@ export type AccountSettingsInput = {
   fetch?: typeof fetch;
   signalCurrentUser?: (
     user: PasskeyUser,
-    name: string,
-    displayName: string
+    accountName: string
   ) => Promise<void>;
 };
 
@@ -16,26 +15,22 @@ type AccountSettingsContext = {
   fetch: typeof fetch;
   signalCurrentUser: (
     user: PasskeyUser,
-    name: string,
-    displayName: string
+    accountName: string
   ) => Promise<void>;
-  pendingName: string;
-  pendingDisplayName: string;
+  pendingAccountName: string;
   errorMessage: string | null;
 };
 
 type AccountSettingsEvent =
   | {
-      type: 'save.requested';
-      name: string;
-      displayName: string;
-    }
+    type: 'save.requested';
+    accountName: string;
+  }
   | { type: 'dismissed' };
 
 type UpdateProfileInput = {
   user: PasskeyUser;
-  name: string;
-  displayName: string;
+  accountName: string;
   fetch: typeof fetch;
 };
 
@@ -45,19 +40,18 @@ type UpdateProfileResult =
 
 export function signalWebAuthnAccountMetadata(
   user: PasskeyUser,
-  name: string,
-  displayName: string,
+  accountName: string,
   credential: typeof PublicKeyCredential | undefined = globalThis.PublicKeyCredential
 ): Promise<void> {
   const signalCapableCredential = credential as
     | (typeof PublicKeyCredential & {
-        signalCurrentUserDetails?: (options: {
-          rpId: string;
-          userId: string;
-          name: string;
-          displayName: string;
-        }) => Promise<void>;
-      })
+      signalCurrentUserDetails?: (options: {
+        rpId: string;
+        userId: string;
+        name: string;
+        displayName: string;
+      }) => Promise<void>;
+    })
     | undefined;
   if (
     !signalCapableCredential ||
@@ -73,8 +67,8 @@ export function signalWebAuthnAccountMetadata(
     .signalCurrentUserDetails({
       rpId: globalThis.location?.hostname ?? 'agentp.lease',
       userId,
-      name,
-      displayName
+      name: accountName,
+      displayName: accountName
     })
     .catch(() => undefined);
 }
@@ -88,18 +82,12 @@ export const accountSettingsMachine = setup({
   actors: {
     updateProfile: fromPromise<UpdateProfileResult, UpdateProfileInput>(
       async ({ input }) => {
-        const name = input.name.trim();
-        const displayName = input.displayName.trim();
-        if (
-          name.length === 0 ||
-          name.length > 200 ||
-          displayName.length === 0 ||
-          displayName.length > 200
-        ) {
+        const accountName = input.accountName.trim();
+        if (accountName.length === 0 || accountName.length > 200) {
           return {
             ok: false,
             message:
-              'The account name and display name must each be between 1 and 200 characters.'
+              'The account name must be between 1 and 200 characters.'
           };
         }
         const response = await input.fetch(
@@ -112,7 +100,10 @@ export const accountSettingsMachine = setup({
             },
             body: JSON.stringify({
               type: 'account.profile.update',
-              payload: { name, displayName }
+              payload: {
+                name: accountName,
+                displayName: accountName
+              }
             })
           }
         );
@@ -151,14 +142,13 @@ export const accountSettingsMachine = setup({
       void,
       {
         user: PasskeyUser;
-        name: string;
-        displayName: string;
+        accountName: string;
         signal: AccountSettingsInput['signalCurrentUser'];
       }
     >(async ({ input }) => {
       if (!input.signal) return;
       try {
-        await input.signal(input.user, input.name, input.displayName);
+        await input.signal(input.user, input.accountName);
       } catch {
         // Provider metadata updates are best-effort and never block the save.
       }
@@ -171,10 +161,9 @@ export const accountSettingsMachine = setup({
     fetch: input.fetch ?? globalThis.fetch.bind(globalThis),
     signalCurrentUser:
       input.signalCurrentUser ??
-      ((user, name, displayName) =>
-        signalWebAuthnAccountMetadata(user, name, displayName)),
-    pendingName: input.user.name,
-    pendingDisplayName: input.user.displayName,
+      ((user, accountName) =>
+        signalWebAuthnAccountMetadata(user, accountName)),
+    pendingAccountName: input.user.name,
     errorMessage: null
   }),
   initial: 'editing',
@@ -184,8 +173,7 @@ export const accountSettingsMachine = setup({
         'save.requested': {
           target: 'saving',
           actions: assign({
-            pendingName: ({ event }) => event.name,
-            pendingDisplayName: ({ event }) => event.displayName
+            pendingAccountName: ({ event }) => event.accountName
           })
         }
       }
@@ -195,8 +183,7 @@ export const accountSettingsMachine = setup({
         src: 'updateProfile',
         input: ({ context }) => ({
           user: context.user,
-          name: context.pendingName,
-          displayName: context.pendingDisplayName,
+          accountName: context.pendingAccountName,
           fetch: context.fetch
         }),
         onDone: [
@@ -233,8 +220,7 @@ export const accountSettingsMachine = setup({
         src: 'signalCurrentUser',
         input: ({ context }) => ({
           user: context.user,
-          name: context.user.name,
-          displayName: context.user.displayName,
+          accountName: context.user.name,
           signal: context.signalCurrentUser
         }),
         onDone: 'saved'
@@ -245,8 +231,7 @@ export const accountSettingsMachine = setup({
         'save.requested': {
           target: 'saving',
           actions: assign({
-            pendingName: ({ event }) => event.name,
-            pendingDisplayName: ({ event }) => event.displayName
+            pendingAccountName: ({ event }) => event.accountName
           })
         },
         dismissed: 'editing'

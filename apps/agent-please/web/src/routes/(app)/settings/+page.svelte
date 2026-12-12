@@ -11,8 +11,7 @@
   const { snapshot, send } = useMachine(accountSettingsMachine, {
     input: untrack(() => ({ user: data.user }))
   });
-  let name = $state(untrack(() => data.user.name));
-  let displayName = $state(untrack(() => data.user.displayName));
+  let accountName = $state(untrack(() => data.user.name));
   const isSaving = $derived(
     $snapshot.matches('saving') || $snapshot.matches('notifyingProvider')
   );
@@ -21,8 +20,7 @@
 
   $effect(() => {
     if ($snapshot.matches('saved')) {
-      name = $snapshot.context.user.name;
-      displayName = $snapshot.context.user.displayName;
+      accountName = $snapshot.context.user.name;
       void invalidateAll();
     }
   });
@@ -38,10 +36,10 @@
       <p class="eyebrow">Account</p>
       <h1 id="settings-heading">Passkey account details</h1>
       <p>
-        Set the WebAuthn account name and display name used when you add a
-        passkey. Supported passkey providers may also update the sign-in label
-        for your existing passkeys. This changes account-wide metadata, not a
-        provider-specific passkey title.
+        Set one account name used as both the WebAuthn user.name and displayName
+        when you add a passkey. Supported passkey providers may also update the
+        sign-in label for your existing passkeys. This changes account-wide
+        metadata, not a provider-specific passkey title.
       </p>
     </div>
     <img
@@ -57,33 +55,23 @@
     class="settings-form"
     onsubmit={(event) => {
       event.preventDefault();
-      send({ type: 'save.requested', name, displayName });
+      send({ type: 'save.requested', accountName });
     }}
   >
     <label>
-      <span>Account name <code>user.name</code></span>
+      <span>Account name <code>user.name + user.displayName</code></span>
       <input
-        bind:value={name}
-        name="name"
+        bind:value={accountName}
+        name="accountName"
         autocomplete="username"
         maxlength="200"
         required
         disabled={isSaving}
       />
-      <small>A human-readable account identifier, such as an email address.</small>
-    </label>
-
-    <label>
-      <span>Display name <code>user.displayName</code></span>
-      <input
-        bind:value={displayName}
-        name="displayName"
-        autocomplete="name"
-        maxlength="200"
-        required
-        disabled={isSaving}
-      />
-      <small>The friendly name a passkey provider may show for this account.</small>
+      <small>
+        One friendly name for this account. It is used as both the WebAuthn
+        user.name and displayName and does not need to be unique.
+      </small>
     </label>
 
     {#if errorMessage}

@@ -82,16 +82,14 @@ fun AccountSettingsScreen(
         is AccountSettingsMachine.State.NotifyingProvider -> state.user
         is AccountSettingsMachine.State.Saved -> state.user
     }
-    var name by remember { mutableStateOf(currentUser.name) }
-    var displayName by remember { mutableStateOf(currentUser.displayName) }
+    var accountName by remember { mutableStateOf(currentUser.name) }
     val isSaving =
         state is AccountSettingsMachine.State.Saving ||
             state is AccountSettingsMachine.State.NotifyingProvider
 
     LaunchedEffect(state) {
         if (state is AccountSettingsMachine.State.Saved) {
-            name = state.user.name
-            displayName = state.user.displayName
+            accountName = state.user.name
             onUserUpdated(state.user)
         }
     }
@@ -128,29 +126,18 @@ fun AccountSettingsScreen(
             style = MaterialTheme.typography.titleMedium
         )
         Text(
-            text = "These values describe your account to passkey providers. " +
-                "Saving also asks supported providers to update the sign-in " +
-                "name for existing passkeys. This is account-wide and may not " +
-                "change the provider's own passkey title.",
+            text = "This name is used as both the WebAuthn user.name and " +
+                "displayName. It does not need to be unique. Saving also asks " +
+                "supported providers to update the sign-in name for existing " +
+                "passkeys; a provider may keep its own passkey title.",
             style = MaterialTheme.typography.bodyMedium
         )
         OutlinedTextField(
-            value = name,
-            onValueChange = { name = it },
+            value = accountName,
+            onValueChange = { accountName = it },
             label = { Text("Account name") },
             supportingText = {
-                Text("user.name · a human-readable account identifier")
-            },
-            singleLine = true,
-            enabled = !isSaving,
-            modifier = Modifier.fillMaxWidth()
-        )
-        OutlinedTextField(
-            value = displayName,
-            onValueChange = { displayName = it },
-            label = { Text("Display name") },
-            supportingText = {
-                Text("user.displayName · a friendly account name")
+                Text("user.name + user.displayName · no uniqueness required")
             },
             singleLine = true,
             enabled = !isSaving,
@@ -178,8 +165,7 @@ fun AccountSettingsScreen(
             onClick = {
                 onEvent(
                     AccountSettingsMachine.Event.SaveRequested(
-                        name = name,
-                        displayName = displayName
+                        accountName = accountName
                     )
                 )
             },

@@ -5,8 +5,7 @@ public struct AccountSettingsScreen: View {
     private let onDismiss: @MainActor () -> Void
     private let onUserUpdated: @MainActor (PasskeyUser) -> Void
 
-    @State private var name: String
-    @State private var displayName: String
+    @State private var accountName: String
 
     public init(
         machine: AccountSettingsMachine,
@@ -21,8 +20,7 @@ public struct AccountSettingsScreen: View {
              let .saving(user),
              let .notifyingProvider(user),
              let .saved(user):
-            _name = State(initialValue: user.name)
-            _displayName = State(initialValue: user.displayName)
+            _accountName = State(initialValue: user.name)
         }
     }
 
@@ -38,16 +36,14 @@ public struct AccountSettingsScreen: View {
                 }
 
                 Section {
-                TextField("Account name", text: $name)
+                TextField("Account name", text: $accountName)
                     .textContentType(.username)
                     .autocorrectionDisabled()
-                TextField("Display name", text: $displayName)
-                    .textContentType(.name)
             } header: {
                 Text("WebAuthn account metadata")
             } footer: {
                 Text(
-                    "These values describe your account to passkey providers. Saving also asks supported providers to update the sign-in name for existing passkeys. This is account-wide and may not change the provider’s own passkey title."
+                    "This name is used as both the WebAuthn user.name and displayName. It does not need to be unique. Saving also asks supported providers to update the sign-in name for existing passkeys; a provider may keep its own passkey title."
                 )
             }
 
@@ -70,8 +66,7 @@ public struct AccountSettingsScreen: View {
             Section {
                 Button {
                     machine.send(.saveRequested(
-                        name: name,
-                        displayName: displayName
+                        accountName: accountName
                     ))
                 } label: {
                     if isSaving {
@@ -91,8 +86,7 @@ public struct AccountSettingsScreen: View {
         }
         .onChange(of: machine.state) { _, state in
             if case let .saved(user) = state {
-                name = user.name
-                displayName = user.displayName
+                accountName = user.name
                 onUserUpdated(user)
             }
         }
@@ -115,11 +109,11 @@ private let previewUser = PasskeyUser(
 )
 
 private let previewActors = AccountSettingsMachine.Actors(
-    updateAccountProfile: { _, displayName in
+    updateAccountProfile: { accountName in
         PasskeyUser(
             id: previewUser.id,
-            name: previewUser.name,
-            displayName: displayName
+            name: accountName,
+            displayName: accountName
         )
     },
     signalAccountMetadata: { _ in }

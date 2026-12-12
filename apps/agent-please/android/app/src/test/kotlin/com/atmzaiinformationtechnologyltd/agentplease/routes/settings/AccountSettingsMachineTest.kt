@@ -16,8 +16,7 @@ class AccountSettingsMachineTest {
         val saving = AccountSettingsMachine.transition(
             from = AccountSettingsMachine.State.Editing(user, null),
             on = AccountSettingsMachine.Event.SaveRequested(
-                name = "  ada@example.com  ",
-                displayName = "  Ada Lovelace  "
+                accountName = "  Ada Lovelace  "
             )
         )
         assertEquals(
@@ -25,16 +24,13 @@ class AccountSettingsMachineTest {
             saving.state
         )
         assertEquals(
-            AccountSettingsMachine.Effect.Update(
-                "ada@example.com",
-                "Ada Lovelace"
-            ),
+            AccountSettingsMachine.Effect.Update("Ada Lovelace"),
             saving.effect
         )
 
         val updatedUser = PasskeyUser(
             id = user.id,
-            name = "ada@example.com",
+            name = "Ada Lovelace",
             displayName = "Ada Lovelace"
         )
         val notifying = AccountSettingsMachine.transition(
@@ -65,16 +61,14 @@ class AccountSettingsMachineTest {
         val transition = AccountSettingsMachine.transition(
             from = AccountSettingsMachine.State.Editing(user, null),
             on = AccountSettingsMachine.Event.SaveRequested(
-                name = " ",
-                displayName = "Ada"
+                accountName = " "
             )
         )
 
         assertEquals(
             AccountSettingsMachine.State.Editing(
                 user,
-                "The account name and display name must each be " +
-                    "between 1 and 200 characters."
+                "The account name must be between 1 and 200 characters."
             ),
             transition.state
         )
@@ -86,14 +80,14 @@ class AccountSettingsMachineTest {
         val transition = AccountSettingsMachine.transition(
             from = AccountSettingsMachine.State.Saving(user),
             on = AccountSettingsMachine.Event.UpdateFailed(
-                "The display name is too long."
+                "The account name is too long."
             )
         )
 
         assertEquals(
             AccountSettingsMachine.State.Editing(
                 user,
-                "The display name is too long."
+                "The account name is too long."
             ),
             transition.state
         )

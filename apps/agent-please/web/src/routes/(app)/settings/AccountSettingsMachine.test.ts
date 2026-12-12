@@ -31,38 +31,36 @@ describe('account settings machine', () => {
             payload: {
               user: {
                 id: user.id,
-                name: 'ada@example.com',
+                name: 'Ada Lovelace',
                 displayName: 'Ada Lovelace'
               }
             }
           }),
-        signalCurrentUser: async (updatedUser, name, displayName) => {
-          signaled.push({ updatedUser, name, displayName });
+        signalCurrentUser: async (updatedUser, accountName) => {
+          signaled.push({ updatedUser, accountName });
         }
       }
     }).start();
 
     actor.send({
       type: 'save.requested',
-      name: '  ada@example.com  ',
-      displayName: '  Ada Lovelace  '
+      accountName: '  Ada Lovelace  '
     });
 
     await waitFor(actor, (snapshot) => snapshot.matches('saved'));
     expect(actor.getSnapshot().context.user).toEqual({
       id: user.id,
-      name: 'ada@example.com',
+      name: 'Ada Lovelace',
       displayName: 'Ada Lovelace'
     });
     expect(signaled).toEqual([
       {
         updatedUser: {
           id: user.id,
-          name: 'ada@example.com',
+          name: 'Ada Lovelace',
           displayName: 'Ada Lovelace'
         },
-        name: 'ada@example.com',
-        displayName: 'Ada Lovelace'
+        accountName: 'Ada Lovelace'
       }
     ]);
     actor.stop();
@@ -78,7 +76,7 @@ describe('account settings machine', () => {
             {
               type: 'account.profile.update.failed',
               payload: {
-                error: { message: 'The display name is too long.' }
+                error: { message: 'The account name is too long.' }
               }
             },
             400
@@ -91,13 +89,12 @@ describe('account settings machine', () => {
 
     actor.send({
       type: 'save.requested',
-      name: 'ada@example.com',
-      displayName: 'Ada Lovelace'
+      accountName: 'Ada Lovelace'
     });
 
     await waitFor(actor, (snapshot) => snapshot.matches('editing'));
     expect(actor.getSnapshot().context.errorMessage).toBe(
-      'The display name is too long.'
+      'The account name is too long.'
     );
     expect(signalCount).toBe(0);
     actor.stop();
@@ -115,7 +112,6 @@ describe('WebAuthn account metadata signalling', () => {
 
     await signalWebAuthnAccountMetadata(
       user,
-      'ada@example.com',
       'Ada Lovelace',
       credential
     );
@@ -124,7 +120,7 @@ describe('WebAuthn account metadata signalling', () => {
       {
         rpId: 'agentp.lease',
         userId: 'N2QyZDJiNzQtMGI4Zi00YzMxLWE5MjQtNjBjMzEyZDVmNThh',
-        name: 'ada@example.com',
+        name: 'Ada Lovelace',
         displayName: 'Ada Lovelace'
       }
     ]);

@@ -13,7 +13,7 @@ public final class AccountSettingsMachine {
     }
 
     public nonisolated enum Event: Sendable {
-        case saveRequested(name: String, displayName: String)
+        case saveRequested(accountName: String)
         case updateCompleted(PasskeyUser)
         case updateFailed(String)
         case providerNotified
@@ -21,7 +21,7 @@ public final class AccountSettingsMachine {
     }
 
     public nonisolated enum Effect: Equatable, Sendable {
-        case update(name: String, displayName: String)
+        case update(accountName: String)
         case notifyProvider(PasskeyUser)
     }
 
@@ -37,8 +37,7 @@ public final class AccountSettingsMachine {
 
     public nonisolated struct Actors: Sendable {
         public var updateAccountProfile: @MainActor (
-            _ name: String,
-            _ displayName: String
+            _ accountName: String
         ) async throws -> PasskeyUser
         public var signalAccountMetadata: @MainActor (
             _ user: PasskeyUser
@@ -46,8 +45,7 @@ public final class AccountSettingsMachine {
 
         public init(
             updateAccountProfile: @escaping @MainActor (
-                _ name: String,
-                _ displayName: String
+                _ accountName: String
             ) async throws -> PasskeyUser,
             signalAccountMetadata: @escaping @MainActor (
                 _ user: PasskeyUser
@@ -87,31 +85,20 @@ public final class AccountSettingsMachine {
     ) -> Transition {
         let transition: Transition
         switch (state, event) {
-        case let (.editing(user, _), .saveRequested(name, displayName)),
-             let (.saved(user), .saveRequested(name, displayName)):
-            let trimmedName = name.trimmingCharacters(
+        case let (.editing(user, _), .saveRequested(accountName)),
+             let (.saved(user), .saveRequested(accountName)):
+            let trimmedAccountName = accountName.trimmingCharacters(
                 in: .whitespacesAndNewlines
             )
-            let trimmedDisplayName = displayName.trimmingCharacters(
-                in: .whitespacesAndNewlines
-            )
-            if
-                trimmedName.isEmpty
-                    || trimmedName.count > 200
-                    || trimmedDisplayName.isEmpty
-                    || trimmedDisplayName.count > 200
-            {
+            if trimmedAccountName.isEmpty || trimmedAccountName.count > 200 {
                 transition = Transition(state: .editing(
                     user,
-                    errorMessage: "The account name and display name must each be between 1 and 200 characters."
+                    errorMessage: "The account name must be between 1 and 200 characters."
                 ))
             } else {
                 transition = Transition(
                     state: .saving(user),
-                    effect: .update(
-                        name: trimmedName,
-                        displayName: trimmedDisplayName
-                    )
+                    effect: .update(accountName: trimmedAccountName)
                 )
             }
         case let (.saving, .updateCompleted(user)):
@@ -140,13 +127,10 @@ public final class AccountSettingsMachine {
         task = Task { [weak self] in
             guard let self else { return }
             switch effect {
-            case let .update(name, displayName):
+            case let .update(accountName):
                 do {
                     send(.updateCompleted(
-                        try await actors.updateAccountProfile(
-                            name,
-                            displayName
-                        )
+                        try await actors.updateAccountProfile(accountName)
                     ))
                 } catch is CancellationError {
                     return
@@ -171,12 +155,12 @@ extension AccountSettingsMachine.Actors {
         transport: any TransitionTransport = TransitionTransportMachine()
     ) -> AccountSettingsMachine.Actors {
         AccountSettingsMachine.Actors(
-            updateAccountProfile: { name, displayName in
+            updateAccountProfile: { accountName in
                 guard case let .accountProfileUpdated(user) =
                     try await transport.perform(
                         .accountProfileUpdate(
-                            name: name,
-                            displayName: displayName
+                            name: accountName,
+                            displayName: accountName
                         ),
                         userID: userID
                     )
