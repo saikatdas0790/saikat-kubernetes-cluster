@@ -59,6 +59,24 @@ describe('transition request machine', () => {
     ).resolves.toBeNull();
   });
 
+  test('parses live session context and rejects oversized context', async () => {
+    await expect(
+      parseTransition({
+        type: 'live.session.requested',
+        payload: { context: 'Earlier transcript' }
+      })
+    ).resolves.toEqual({
+      type: 'live.session.requested',
+      payload: { context: 'Earlier transcript' }
+    });
+    await expect(
+      parseTransition({
+        type: 'live.session.requested',
+        payload: { context: 'x'.repeat(12_001) }
+      })
+    ).resolves.toBeNull();
+  });
+
   test('parses a thinking session request with exclusions', async () => {
     await expect(
       parseTransition({

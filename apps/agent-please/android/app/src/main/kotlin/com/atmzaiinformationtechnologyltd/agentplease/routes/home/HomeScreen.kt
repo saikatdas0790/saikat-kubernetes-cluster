@@ -13,16 +13,26 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.atmzaiinformationtechnologyltd.agentplease.components.atoms.BrandPrimaryButton
 import com.atmzaiinformationtechnologyltd.agentplease.components.atoms.BrandSecondaryButton
 import com.atmzaiinformationtechnologyltd.agentplease.components.organisms.AgentPHero
+import com.atmzaiinformationtechnologyltd.agentplease.routes.live.ConversationHistoryMachine
+import com.atmzaiinformationtechnologyltd.agentplease.routes.live.ConversationRecord
+import com.atmzaiinformationtechnologyltd.agentplease.routes.live.liveConversationHistoryActors
 import com.atmzaiinformationtechnologyltd.agentplease.shared.theme.AgentPleaseTheme
 import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.PasskeyUser
 
@@ -34,6 +44,8 @@ fun HomeScreen(
     onLinkDevice: (String) -> Unit,
     onStartLiveConversation: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenHistory: (String) -> Unit = {},
+    onOpenConversation: (String, ConversationRecord) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     Scaffold(
@@ -71,7 +83,10 @@ fun HomeScreen(
                             onLinkDevice = onLinkDevice,
                             onStartLiveConversation =
                                 onStartLiveConversation,
-                            onOpenSettings = onOpenSettings
+                            onOpenSettings = onOpenSettings,
+                            onOpenHistory = onOpenHistory,
+                            onOpenConversation =
+                                onOpenConversation
                         )
                     is HomeMachine.State.SigningOut ->
                         CircularProgressIndicator()
@@ -86,7 +101,10 @@ fun HomeScreen(
                                 onLinkDevice = onLinkDevice,
                                 onStartLiveConversation =
                                     onStartLiveConversation,
-                                onOpenSettings = onOpenSettings
+                                onOpenSettings = onOpenSettings,
+                                onOpenHistory = onOpenHistory,
+                                onOpenConversation =
+                                    onOpenConversation
                             )
                             Text(
                                 text = state.message,
@@ -111,8 +129,31 @@ private fun HomeContent(
     onEvent: (HomeMachine.Event) -> Unit,
     onLinkDevice: (String) -> Unit,
     onStartLiveConversation: () -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    onOpenHistory: (String) -> Unit,
+    onOpenConversation: (String, ConversationRecord) -> Unit
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val historyMachine = remember(user.id, scope) {
+        ConversationHistoryMachine(
+            userId = user.id,
+            actors = liveConversationHistoryActors(
+                context = context,
+                userId = user.id
+            ),
+            scope = scope
+        )
+    }
+    val historyState by historyMachine.state
+        .collectAsStateWithLifecycle()
+
+    LaunchedEffect(historyMachine) {
+        historyMachine.send(
+            ConversationHistoryMachine.Event.Appeared
+        )
+    }
+
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -132,6 +173,69 @@ private fun HomeContent(
             text = "Start live conversation",
             onClick = onStartLiveConversation
         )
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.Start,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = "Recent conversations",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            when (val state = historyState) {
+                ConversationHistoryMachine.State.Loading ->
+                    CircularProgressIndicator()
+                is ConversationHistoryMachine.State.Failed ->
+                    Text(
+                        text = state.message,
+                        color =
+                            MaterialTheme.colorScheme.error,
+                        style =
+                            MaterialTheme.typography.bodySmall
+                    )
+                is ConversationHistoryMachine.State.Ready ->
+                    if (state.conversations.isEmpty()) {
+                        Text(
+                            text =
+                                "Your saved conversations will " +
+                                    "appear here.",
+                            color = MaterialTheme
+                                .colorScheme
+                                .onSurfaceVariant,
+                            style =
+                                MaterialTheme.typography.bodySmall
+                        )
+                    } else {
+                        for (conversation in
+                            state.conversations.take(3)
+                        ) {
+                            TextButton(
+                                onClick = {
+                                    onOpenConversation(
+                                        user.id,
+                                        conversation
+                                    )
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = conversation.title,
+                                    modifier =
+                                        Modifier.fillMaxWidth(),
+                                    color = MaterialTheme
+                                        .colorScheme
+                                        .onBackground
+                                )
+                            }
+                        }
+                    }
+            }
+            BrandSecondaryButton(
+                text = "See all conversations",
+                onClick = { onOpenHistory(user.id) }
+            )
+        }
         BrandSecondaryButton(
             text = "Link a device",
             onClick = { onLinkDevice(user.id) }

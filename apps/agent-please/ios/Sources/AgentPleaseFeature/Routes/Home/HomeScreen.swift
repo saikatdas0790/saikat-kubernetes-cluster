@@ -6,7 +6,14 @@ public struct HomeScreen: View {
     private let onLinkDevice: @MainActor (String) -> Void
     private let onOpenRemoteAgent: @MainActor () -> Void
     private let onOpenSettings: @MainActor (String) -> Void
+    private let onOpenHistory: @MainActor (String) -> Void
+    private let onOpenConversation: @MainActor (
+        String,
+        SavedConversation
+    ) -> Void
     private let onSignedOut: @MainActor () -> Void
+
+    @State private var historyMachine: ConversationHistoryMachine?
 
     public init(
         machine: HomeMachine,
@@ -14,6 +21,11 @@ public struct HomeScreen: View {
         onLinkDevice: @escaping @MainActor (String) -> Void = { _ in },
         onOpenRemoteAgent: @escaping @MainActor () -> Void = {},
         onOpenSettings: @escaping @MainActor (String) -> Void = { _ in },
+        onOpenHistory: @escaping @MainActor (String) -> Void = { _ in },
+        onOpenConversation: @escaping @MainActor (
+            String,
+            SavedConversation
+        ) -> Void = { _, _ in },
         onSignedOut: @escaping @MainActor () -> Void = {}
     ) {
         self.machine = machine
@@ -21,6 +33,8 @@ public struct HomeScreen: View {
         self.onLinkDevice = onLinkDevice
         self.onOpenRemoteAgent = onOpenRemoteAgent
         self.onOpenSettings = onOpenSettings
+        self.onOpenHistory = onOpenHistory
+        self.onOpenConversation = onOpenConversation
         self.onSignedOut = onSignedOut
     }
 
@@ -88,6 +102,8 @@ public struct HomeScreen: View {
             }
             .buttonStyle(BrandPrimaryButton())
 
+            recentConversationsSection(user)
+
             Button {
                 onLinkDevice(user.id)
             } label: {
@@ -114,6 +130,99 @@ public struct HomeScreen: View {
             }
             .buttonStyle(BrandSecondaryButton())
         }
+        .task(id: user.id) {
+            if historyMachine?.userID != user.id {
+                historyMachine = ConversationHistoryMachine(
+                    userID: user.id
+                )
+            }
+            historyMachine?.send(.appeared)
+        }
+    }
+
+    @ViewBuilder
+    private func recentConversationsSection(
+        _ user: PasskeyUser
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Recent conversations")
+                    .font(.headline)
+                    .foregroundStyle(BrandTheme.primaryText)
+                Spacer()
+                Button("See all") {
+                    onOpenHistory(user.id)
+                }
+                .font(.subheadline)
+            }
+
+            switch historyMachine?.state {
+            case .none, .some(.loading):
+                ProgressView()
+                    .frame(maxWidth: .infinity)
+            case let .some(.failed(message)):
+                Text(message)
+                    .font(.footnote)
+                    .foregroundStyle(BrandTheme.secondaryText)
+            case let .some(.ready(conversations)):
+                if conversations.isEmpty {
+                    Text(
+                        "Your saved conversations will appear here."
+                    )
+                    .font(.footnote)
+                    .foregroundStyle(BrandTheme.secondaryText)
+                } else {
+                    ForEach(conversations.prefix(3)) { conversation in
+                        Button {
+                            onOpenConversation(
+                                user.id,
+                                conversation
+                            )
+                        } label: {
+                            HStack {
+                                VStack(
+                                    alignment: .leading,
+                                    spacing: 2
+                                ) {
+                                    Text(conversation.title)
+                                        .foregroundStyle(
+                                            BrandTheme.primaryText
+                                        )
+                                    Text(
+                                        conversation.updatedAt
+                                            .formatted(
+                                                date: .abbreviated,
+                                                time: .shortened
+                                            )
+                                    )
+                                    .font(.caption)
+                                    .foregroundStyle(
+                                        BrandTheme.secondaryText
+                                    )
+                                }
+                                Spacer()
+                                Image(
+                                    systemName: "chevron.right"
+                                )
+                                .foregroundStyle(
+                                    BrandTheme.secondaryText
+                                )
+                            }
+                            .padding(12)
+                            .background(BrandTheme.cardBackground)
+                            .clipShape(
+                                RoundedRectangle(
+                                    cornerRadius: 12,
+                                    style: .continuous
+                                )
+                            )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

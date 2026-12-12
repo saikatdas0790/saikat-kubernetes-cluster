@@ -42,10 +42,11 @@ function awsSession(): LiveSessionResponse {
   };
 }
 
-function createHarness() {
+function createHarness(initialContext?: string) {
   let sendToMachine: ((event: LiveConversationEvent) => void) | null = null;
   let stopCount = 0;
   const received: LiveConversationActorCommand[] = [];
+  const savedConversations: import('./LiveConversationMachine.js').ConversationRecord[] = [];
 
   const fakeActor = fromCallback<
     LiveConversationActorCommand,
@@ -77,6 +78,9 @@ function createHarness() {
     openTransport: async () => {
       throw new Error('Not used by machine tests.');
     },
+    saveConversation: async (record) => {
+      savedConversations.push(record);
+    },
     now: () => 1_000
   };
 
@@ -84,12 +88,13 @@ function createHarness() {
     liveConversationMachine.provide({
       actors: { liveConversation: fakeActor }
     }),
-    { input: { userId: 'user-id', ports } }
+    { input: { userId: 'user-id', ports, initialContext } }
   ).start();
 
   return {
     actor,
     received,
+    savedConversations,
     emit(event: LiveConversationEvent) {
       sendToMachine?.(event);
     },
@@ -604,6 +609,46 @@ describe('live conversation machine', () => {
     harness.actor.send({ type: 'conversation.end' });
     await waitFor(harness.actor, (state) => state.matches('ended'));
     await waitFor(harness.actor, () => harness.stopCount() === 1);
+  });
+
+  test('persists transcripts and passes initial context to new sessions', async () => {
+    const harness = createHarness('Earlier conversation context');
+    await startToListening(harness);
+
+    const createSession = harness.received.find(
+      (event) => event.type === 'createSession'
+    );
+    expect(createSession).toMatchObject({
+      type: 'createSession',
+      context: 'Earlier conversation context'
+    });
+
+    harness.emit({
+      type: 'transport.transcript',
+      role: 'user',
+      text: 'Hello Agent P'
+    });
+    await waitFor(
+      harness.actor,
+      () => harness.savedConversations.length > 0
+    );
+    expect(harness.savedConversations.at(-1)).toMatchObject({
+      id: 'vertex-gemini-session',
+      userId: 'user-id',
+      title: 'Hello Agent P',
+      messageCount: 1,
+      messages: [
+        {
+          role: 'user',
+          text: 'Hello Agent P',
+          timestamp: 1_000
+        }
+      ]
+    });
+
+    harness.actor.send({ type: 'conversation.end' });
+    await waitFor(harness.actor, (state) => state.matches('ended'));
+    expect(harness.savedConversations.length).toBeGreaterThan(1);
   });
 
   test('mutes and unmutes through the machine', async () => {

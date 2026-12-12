@@ -3,6 +3,7 @@ import SwiftUI
 public struct LiveConversationScreen: View {
     private let machine: LiveConversationMachine
     private let startOnAppear: Bool
+    private let initialContext: String?
     private let onDismiss: @MainActor () -> Void
 
     @State private var draft = ""
@@ -10,10 +11,12 @@ public struct LiveConversationScreen: View {
     public init(
         machine: LiveConversationMachine,
         startOnAppear: Bool = false,
+        initialContext: String? = nil,
         onDismiss: @escaping @MainActor () -> Void = {}
     ) {
         self.machine = machine
         self.startOnAppear = startOnAppear
+        self.initialContext = initialContext
         self.onDismiss = onDismiss
     }
 
@@ -35,6 +38,19 @@ public struct LiveConversationScreen: View {
                     .multilineTextAlignment(.center)
                     .foregroundStyle(BrandTheme.primaryText)
                     .accessibilityAddTraits(.isHeader)
+            }
+
+            if let initialContext,
+               !initialContext.trimmingCharacters(
+                   in: .whitespacesAndNewlines
+               ).isEmpty {
+                Text(
+                    "Continuing from your earlier conversation. "
+                    + "Agent P can use the recent transcript as context."
+                )
+                .font(.footnote)
+                .multilineTextAlignment(.center)
+                .foregroundStyle(BrandTheme.secondaryText)
             }
 
             statusSection
@@ -402,5 +418,252 @@ private let previewSession = LiveConversationMachine.Session(
                 previewSession
             )
         )
+    )
+}
+
+public struct ConversationHistoryScreen: View {
+    private let machine: ConversationHistoryMachine
+    private let onOpenConversation: @MainActor (
+        SavedConversation
+    ) -> Void
+    private let onDismiss: @MainActor () -> Void
+
+    public init(
+        machine: ConversationHistoryMachine,
+        onOpenConversation: @escaping @MainActor (
+            SavedConversation
+        ) -> Void = { _ in },
+        onDismiss: @escaping @MainActor () -> Void = {}
+    ) {
+        self.machine = machine
+        self.onOpenConversation = onOpenConversation
+        self.onDismiss = onDismiss
+    }
+
+    public var body: some View {
+        Group {
+            switch machine.state {
+            case .loading:
+                ProgressView("Loading conversations…")
+            case let .failed(message):
+                VStack(spacing: 16) {
+                    Text(message)
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(BrandTheme.errorText)
+                    Button("Try again") {
+                        machine.send(.appeared)
+                    }
+                    .buttonStyle(BrandPrimaryButton())
+                }
+                .padding()
+            case let .ready(conversations):
+                if conversations.isEmpty {
+                    ContentUnavailableView(
+                        "No conversations yet",
+                        systemImage: "bubble.left.and.bubble.right",
+                        description: Text(
+                            "Start a live conversation and it will "
+                            + "appear here."
+                        )
+                    )
+                } else {
+                    List(conversations) { conversation in
+                        Button {
+                            onOpenConversation(conversation)
+                        } label: {
+                            VStack(
+                                alignment: .leading,
+                                spacing: 4
+                            ) {
+                                Text(conversation.title)
+                                    .foregroundStyle(
+                                        BrandTheme.primaryText
+                                    )
+                                Text(
+                                    conversation.updatedAt.formatted(
+                                        date: .abbreviated,
+                                        time: .shortened
+                                    )
+                                    + " · \(conversation.messageCount) messages"
+                                )
+                                .font(.caption)
+                                .foregroundStyle(
+                                    BrandTheme.secondaryText
+                                )
+                            }
+                        }
+                        .swipeActions {
+                            Button("Delete", role: .destructive) {
+                                machine.send(
+                                    .deleteRequested(conversation.id)
+                                )
+                            }
+                        }
+                    }
+                    .listStyle(.plain)
+                    .refreshable {
+                        machine.send(.appeared)
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: 560)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background { BrandTheme.pageBackground.ignoresSafeArea() }
+        .navigationTitle("History")
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Done") {
+                    onDismiss()
+                }
+            }
+        }
+        .task {
+            machine.send(.appeared)
+        }
+    }
+}
+
+public struct ConversationDetailScreen: View {
+    private let machine: ConversationHistoryMachine
+    private let conversation: SavedConversation
+    private let onContinue: @MainActor () -> Void
+    private let onDismiss: @MainActor () -> Void
+
+    public init(
+        machine: ConversationHistoryMachine,
+        conversation: SavedConversation,
+        onContinue: @escaping @MainActor () -> Void = {},
+        onDismiss: @escaping @MainActor () -> Void = {}
+    ) {
+        self.machine = machine
+        self.conversation = conversation
+        self.onContinue = onContinue
+        self.onDismiss = onDismiss
+    }
+
+    public var body: some View {
+        VStack(spacing: 16) {
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 12) {
+                    ForEach(conversation.messages) { message in
+                        VStack(
+                            alignment: .leading,
+                            spacing: 4
+                        ) {
+                            Text(roleLabel(message.role))
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(
+                                    BrandTheme.secondaryText
+                                )
+                            Text(message.text)
+                                .foregroundStyle(
+                                    BrandTheme.primaryText
+                                )
+                                .frame(
+                                    maxWidth: .infinity,
+                                    alignment: .leading
+                                )
+                        }
+                        .padding(12)
+                        .background(BrandTheme.cardBackground)
+                        .clipShape(
+                            RoundedRectangle(
+                                cornerRadius: 12,
+                                style: .continuous
+                            )
+                        )
+                    }
+                }
+                .padding()
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            VStack(spacing: 12) {
+                Button("Continue with context") {
+                    onContinue()
+                }
+                .buttonStyle(BrandPrimaryButton())
+
+                Button("Delete conversation", role: .destructive) {
+                    machine.send(
+                        .deleteRequested(conversation.id)
+                    )
+                    onDismiss()
+                }
+                .buttonStyle(BrandSecondaryButton())
+            }
+            .padding(.horizontal)
+            .padding(.bottom)
+        }
+        .frame(maxWidth: 560)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background { BrandTheme.pageBackground.ignoresSafeArea() }
+        .navigationTitle(conversation.title)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Back") {
+                    onDismiss()
+                }
+            }
+        }
+    }
+
+    private func roleLabel(
+        _ role: LiveConversationMachine.TranscriptRole
+    ) -> String {
+        switch role {
+        case .user:
+            "You"
+        case .assistant:
+            "Agent P"
+        case .system:
+            "System"
+        }
+    }
+}
+
+private let previewSavedConversation = SavedConversation(
+    id: "preview-conversation",
+    userID: "preview-user",
+    provider: .vertexGemini,
+    createdAt: Date(timeIntervalSince1970: 1),
+    updatedAt: Date(timeIntervalSince1970: 2),
+    messages: [
+        LiveConversationMachine.Transcript(
+            role: .user,
+            text: "Plan my week"
+        ),
+        LiveConversationMachine.Transcript(
+            role: .assistant,
+            text: "Here is a plan."
+        ),
+    ]
+)
+
+#Preview("Conversation history") {
+    ConversationHistoryScreen(
+        machine: ConversationHistoryMachine(
+            userID: "preview-user",
+            state: .ready([previewSavedConversation]),
+            actors: ConversationHistoryMachine.Actors(
+                list: { [previewSavedConversation] },
+                delete: { _ in }
+            )
+        )
+    )
+}
+
+#Preview("Conversation detail") {
+    ConversationDetailScreen(
+        machine: ConversationHistoryMachine(
+            userID: "preview-user",
+            state: .ready([previewSavedConversation]),
+            actors: ConversationHistoryMachine.Actors(
+                list: { [previewSavedConversation] },
+                delete: { _ in }
+            )
+        ),
+        conversation: previewSavedConversation
     )
 }

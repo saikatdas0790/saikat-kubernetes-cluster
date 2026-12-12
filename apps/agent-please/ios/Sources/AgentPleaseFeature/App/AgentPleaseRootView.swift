@@ -90,6 +90,21 @@ public struct AgentPleaseRootView: View {
                                     .accountSettingsRequested(userID: userID)
                                 )
                             },
+                            onOpenHistory: { userID in
+                                navigationMachine.send(
+                                    .conversationHistoryRequested(
+                                        userID: userID
+                                    )
+                                )
+                            },
+                            onOpenConversation: { userID, conversation in
+                                navigationMachine.send(
+                                    .conversationDetailRequested(
+                                        userID: userID,
+                                        conversation: conversation
+                                    )
+                                )
+                            },
                             onSignedOut: {
                                 authMachine.send(.sessionCleared)
                             }
@@ -104,6 +119,61 @@ public struct AgentPleaseRootView: View {
                                         userID: userID
                                     ),
                                     startOnAppear: true,
+                                    onDismiss: {
+                                        navigationMachine.send(.backRequested)
+                                    }
+                                )
+                            case let .liveConversationContinuation(
+                                userID,
+                                context
+                            ):
+                                LiveConversationScreen(
+                                    machine: LiveConversationMachine(
+                                        userID: userID,
+                                        initialContext: context
+                                    ),
+                                    startOnAppear: true,
+                                    initialContext: context,
+                                    onDismiss: {
+                                        navigationMachine.send(.backRequested)
+                                    }
+                                )
+                            case let .conversationHistory(userID):
+                                ConversationHistoryScreen(
+                                    machine: ConversationHistoryMachine(
+                                        userID: userID
+                                    ),
+                                    onOpenConversation: { conversation in
+                                        navigationMachine.send(
+                                            .conversationDetailRequested(
+                                                userID: userID,
+                                                conversation: conversation
+                                            )
+                                        )
+                                    },
+                                    onDismiss: {
+                                        navigationMachine.send(.backRequested)
+                                    }
+                                )
+                            case let .conversationDetail(
+                                userID,
+                                conversation
+                            ):
+                                ConversationDetailScreen(
+                                    machine: ConversationHistoryMachine(
+                                        userID: userID,
+                                        state: .ready([conversation])
+                                    ),
+                                    conversation: conversation,
+                                    onContinue: {
+                                        navigationMachine.send(
+                                            .liveConversationContinuationRequested(
+                                                userID: userID,
+                                                context:
+                                                    conversation.contextText
+                                            )
+                                        )
+                                    },
                                     onDismiss: {
                                         navigationMachine.send(.backRequested)
                                     }

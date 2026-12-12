@@ -140,6 +140,9 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/LiveProvider"
+        context:
+          type: string
+          maxLength: 12000
     LiveAwsCredentials:
       type: object
       required: [accessKeyId, secretAccessKey, sessionToken, expiresAt]

@@ -13,6 +13,7 @@
     marketingSite,
   } from "#lib/marketingContent.js";
   import { homeSessionMachine } from "./_components/HomeSessionMachine.js";
+  import { conversationHistoryMachine } from "./(app)/conversations/ConversationHistoryMachine.js";
   import type { PageProps } from "./$types";
 
   let { data }: PageProps = $props();
@@ -38,6 +39,17 @@
     isSigningOut ? "signingOut" : isSignedOut ? "signedOut" : "ready",
   );
   const isBusy = $derived(isSigningOut);
+  const { snapshot: historySnapshot } = useMachine(
+    conversationHistoryMachine,
+    {
+      input: untrack(() => ({
+        userId: data.user?.id ?? "signed-out",
+      })),
+    },
+  );
+  const recentConversations = $derived(
+    $historySnapshot.context.conversations.slice(0, 4),
+  );
   const structuredData = {
     "@context": "https://schema.org",
     "@graph": [
@@ -135,6 +147,37 @@
         </button>
       </section>
     </div>
+
+    <section class="history-card" aria-labelledby="history-heading">
+      <div class="history-heading-row">
+        <div>
+          <p class="card-eyebrow">Recent</p>
+          <h2 id="history-heading">Conversations</h2>
+        </div>
+        <a class="secondary-link" href="/conversations">View all</a>
+      </div>
+      {#if $historySnapshot.matches("loading")}
+        <p class="history-note">Loading conversations…</p>
+      {:else if recentConversations.length === 0}
+        <p class="history-note">
+          Your conversations will appear here after your first live session.
+        </p>
+      {:else}
+        <ul class="history-list">
+          {#each recentConversations as conversation (conversation.id)}
+            <li>
+              <a href={`/conversations/${conversation.id}`}>
+                <span>{conversation.title}</span>
+                <small>
+                  {new Date(conversation.updatedAt).toLocaleString()} ·
+                  {conversation.messageCount} messages
+                </small>
+              </a>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    </section>
   </AppShell>
 {:else if showSignedOut}
   <main class="landing-shell">
@@ -477,6 +520,67 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
     gap: 1rem;
+  }
+
+  .history-card {
+    display: grid;
+    gap: 1rem;
+    margin-top: 1rem;
+    padding: 1.5rem;
+    border: 1px solid var(--border-color);
+    border-radius: 1rem;
+    background: var(--card-background);
+  }
+
+  .history-heading-row {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .history-heading-row h2 {
+    margin: 0;
+    font-size: 1.35rem;
+  }
+
+  .history-heading-row .secondary-link {
+    flex-shrink: 0;
+  }
+
+  .history-note {
+    margin: 0;
+    color: var(--muted-text-color);
+    line-height: 1.6;
+  }
+
+  .history-list {
+    display: grid;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .history-list a {
+    display: flex;
+    gap: 0.75rem;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.75rem 0.9rem;
+    border-radius: 0.75rem;
+    background: var(--page-background);
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .history-list a:hover {
+    outline: 2px solid var(--accent-color);
+  }
+
+  .history-list small {
+    flex-shrink: 0;
+    color: var(--muted-text-color);
   }
 
   .action-card,

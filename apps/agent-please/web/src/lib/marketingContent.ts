@@ -164,6 +164,45 @@ export const capabilities: Capability[] = [
     ]
   },
   {
+    slug: 'conversation-history',
+    shortTitle: 'Conversation history',
+    title: 'Pick up where you left off',
+    summary:
+      'Live conversations are saved on the device that held them, so you can revisit recent transcripts, continue with context, or delete them when you are done.',
+    metaDescription:
+      'Keep recent live conversations on your web, iOS, or Android device, reopen transcripts, continue with context, and delete local history.',
+    status: 'available',
+    art: 'research',
+    updatedAt: '2026-12-12',
+    highlights: [
+      {
+        title: 'Recent conversations first',
+        description:
+          'Open the app to a recent-first list of saved conversations on web, iOS, and Android, with the full transcript one tap away.'
+      },
+      {
+        title: 'Continue with context',
+        description:
+          'Start a new live session seeded with the recent transcript, so the next conversation can build on the last one.'
+      },
+      {
+        title: 'Local and deletable',
+        description:
+          'Transcripts stay in browser or app-private storage on the device that created them. Delete them from the same device at any time.'
+      }
+    ],
+    sections: [
+      {
+        title: 'Local by default',
+        body: 'Conversation history is stored in IndexedDB on the web and app-private files on iOS and Android. It is not a server-side transcript archive, and signing in on another device does not copy it.'
+      },
+      {
+        title: 'A new session, not a resumed socket',
+        body: 'Continuing creates a fresh live provider session with a bounded recent transcript supplied as context. The old audio connection stays closed, while the new conversation can refer back to what was said.'
+      }
+    ]
+  },
+  {
     slug: 'passkeys-and-device-linking',
     shortTitle: 'Passkeys and device linking',
     title: 'One account, without a password reset',

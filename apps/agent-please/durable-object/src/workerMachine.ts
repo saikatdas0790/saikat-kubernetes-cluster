@@ -245,6 +245,7 @@ type AccountProfileUpdateInput = {
 type LiveSessionInput = SessionInput & {
   sdpOffer?: string;
   excludedProviders?: ('vertex-gemini' | 'amazon-nova-sonic' | 'azure-gpt-live')[];
+  context?: string;
 };
 
 type ThinkingSessionInput = SessionInput & {
@@ -724,6 +725,14 @@ export const workerMachine = setup({
         }
         const headers = new Headers(input.request.headers);
         headers.set('x-agent-please-live-provider', result.provider);
+        if (result.context) {
+          headers.set(
+            'x-agent-please-live-context',
+            isoBase64URL.fromBuffer(
+              textEncoder.encode(result.context)
+            )
+          );
+        }
         return user.fetch(new Request(input.request, { headers }));
       }
     ),
@@ -758,7 +767,8 @@ export const workerMachine = setup({
           ...(input.sdpOffer ? { sdpOffer: input.sdpOffer } : {}),
           ...(input.excludedProviders
             ? { excludedProviders: input.excludedProviders }
-            : {})
+            : {}),
+          ...(input.context ? { context: input.context } : {})
         });
       }
     ),
@@ -3469,7 +3479,8 @@ export const workerMachine = setup({
             userId: context.sessionCookie.userId,
             sessionId: context.sessionCookie.sessionId,
             sdpOffer: context.transition.payload.sdpOffer,
-            excludedProviders: context.transition.payload.excludedProviders
+            excludedProviders: context.transition.payload.excludedProviders,
+            context: context.transition.payload.context
           };
         },
         onDone: {

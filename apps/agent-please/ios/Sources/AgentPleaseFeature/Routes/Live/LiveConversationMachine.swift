@@ -793,31 +793,40 @@ public final class LiveConversationMachine {
         case system
     }
 
-    public nonisolated struct Transcript: Equatable, Sendable, Identifiable {
+    public nonisolated struct Transcript: Equatable, Hashable, Sendable, Identifiable, Codable {
         public let id: UUID
         public let role: TranscriptRole
         public let text: String
         public let isDelta: Bool
         public let appendsWithSpace: Bool
+        public let timestamp: Date
 
         public init(
             id: UUID = UUID(),
             role: TranscriptRole,
             text: String,
             isDelta: Bool = false,
-            appendsWithSpace: Bool = false
+            appendsWithSpace: Bool = false,
+            timestamp: Date = Date()
         ) {
             self.id = id
             self.role = role
             self.text = text
             self.isDelta = isDelta
             self.appendsWithSpace = appendsWithSpace
+            self.timestamp = timestamp
         }
 
         public static func == (lhs: Transcript, rhs: Transcript) -> Bool {
             lhs.role == rhs.role
                 && lhs.text == rhs.text
                 && lhs.isDelta == rhs.isDelta
+        }
+
+        public func hash(into hasher: inout Hasher) {
+            hasher.combine(role)
+            hasher.combine(text)
+            hasher.combine(isDelta)
         }
     }
 
@@ -1231,6 +1240,9 @@ public final class LiveConversationMachine {
         public var excludedProviders: [Provider]
         public var transcripts: [Transcript]
         public var hasAssistantAudioStarted: Bool
+        public var conversationID: String?
+        public var startedAt: Date?
+        public var context: String?
 
         public init(
             id: String,
@@ -1238,7 +1250,10 @@ public final class LiveConversationMachine {
             transport: Transport,
             excludedProviders: [Provider] = [],
             transcripts: [Transcript] = [],
-            hasAssistantAudioStarted: Bool = false
+            hasAssistantAudioStarted: Bool = false,
+            conversationID: String? = nil,
+            startedAt: Date? = nil,
+            context: String? = nil
         ) {
             self.id = id
             self.provider = provider
@@ -1246,14 +1261,40 @@ public final class LiveConversationMachine {
             self.excludedProviders = excludedProviders
             self.transcripts = transcripts
             self.hasAssistantAudioStarted = hasAssistantAudioStarted
+            self.conversationID = conversationID
+            self.startedAt = startedAt
+            self.context = context
         }
     }
 
     public nonisolated struct SessionRequest: Equatable, Sendable {
         public let excludedProviders: [Provider]
+        public let context: String?
+        public let conversationID: String?
+        public let startedAt: Date?
 
-        public init(excludedProviders: [Provider] = []) {
+        public init(
+            excludedProviders: [Provider] = [],
+            context: String? = nil,
+            conversationID: String? = nil,
+            startedAt: Date? = nil
+        ) {
             self.excludedProviders = excludedProviders
+            self.context = context
+            self.conversationID = conversationID
+            self.startedAt = startedAt
+        }
+
+        public init(
+            preserving session: Session,
+            excludedProviders: [Provider]
+        ) {
+            self.init(
+                excludedProviders: excludedProviders,
+                context: session.context,
+                conversationID: session.conversationID,
+                startedAt: session.startedAt
+            )
         }
     }
 
@@ -1341,6 +1382,7 @@ public final class LiveConversationMachine {
         case flushAudio
         case interrupt
         case endConversation
+        case saveConversation(Session)
     }
 
     public nonisolated struct Transition: Equatable, Sendable {
@@ -1403,6 +1445,9 @@ public final class LiveConversationMachine {
         public var closeConnection: @Sendable (
             _ connection: ConnectionResource
         ) async -> Void
+        public var saveConversation: @Sendable (
+            _ conversation: SavedConversation
+        ) async throws -> Void
 
         public init(
             makeAudioResource: @escaping @Sendable () -> AudioEngineResource = {
@@ -1477,7 +1522,10 @@ public final class LiveConversationMachine {
             ) async -> Void = { _, _ in },
             closeConnection: @escaping @Sendable (
                 _ connection: ConnectionResource
-            ) async -> Void = { _ in }
+            ) async -> Void = { _ in },
+            saveConversation: @escaping @Sendable (
+                _ conversation: SavedConversation
+            ) async throws -> Void = { _ in }
         ) {
             self.makeAudioResource = makeAudioResource
             self.requestMicrophonePermission = requestMicrophonePermission
@@ -1494,6 +1542,7 @@ public final class LiveConversationMachine {
             self.interrupt = interrupt
             self.end = end
             self.closeConnection = closeConnection
+            self.saveConversation = saveConversation
         }
     }
 
@@ -1510,6 +1559,7 @@ public final class LiveConversationMachine {
         var audioTask: Task<Void, Never>?
         var audioSendTask: Task<Void, Never>?
         var playbackTask: Task<Void, Never>?
+        var pendingSessionRequest: SessionRequest?
     }
 
     public let userID: String
@@ -1517,22 +1567,77 @@ public final class LiveConversationMachine {
 
     private let actors: Actors
     private var context = Context()
+    private var initialContext: String?
 
     public init(
         userID: String,
         state: State = .idle,
+        initialContext: String? = nil,
         actors: Actors? = nil
     ) {
         self.userID = userID
         self.state = state
+        self.initialContext = initialContext
         self.actors = actors ?? .live()
     }
 
     public func send(_ event: Event) {
-        let transition = Self.transition(from: state, on: event)
+        if case .startRequested = event {
+            context.pendingSessionRequest = SessionRequest(
+                context: initialContext,
+                conversationID: UUID().uuidString,
+                startedAt: Date()
+            )
+            initialContext = nil
+        }
+        var transition = Self.transition(from: state, on: event)
+        if case .requestingPermission = state,
+           case let .permissionResolved(granted, _) = event,
+           granted,
+           case .creatingSession = transition.state {
+            let request = context.pendingSessionRequest
+                ?? SessionRequest()
+            transition = Transition(
+                state: .creatingSession(request),
+                effect: .createSession(request)
+            )
+        }
+        let previousSession = session(in: state)
         state = transition.state
         if let effect = transition.effect {
             run(effect)
+        }
+        let currentSession = session(in: state)
+        let isTerminal: Bool
+        switch state {
+        case .ended, .failed:
+            isTerminal = true
+        default:
+            isTerminal = false
+        }
+        if let currentSession,
+           !currentSession.transcripts.isEmpty,
+           (currentSession.transcripts != previousSession?.transcripts
+            || isTerminal) {
+            run(.saveConversation(currentSession))
+        }
+    }
+
+    private func session(in state: State) -> Session? {
+        switch state {
+        case let .connecting(session),
+             let .listening(session),
+             let .thinking(session),
+             let .speaking(session):
+            session
+        case let .reconnecting(_, session):
+            session
+        case let .failed(_, session):
+            session
+        case let .ended(_, session):
+            session
+        default:
+            nil
         }
     }
 
@@ -1569,19 +1674,34 @@ public final class LiveConversationMachine {
                 )
             )
 
-        case let (.creatingSession, .sessionCreated(session)):
+        case let (.creatingSession(request), .sessionCreated(session)):
+            var createdSession = session
+            createdSession.conversationID = request.conversationID
+            createdSession.startedAt = request.startedAt
+            createdSession.context = request.context
             return Transition(
-                state: .connecting(session),
-                effect: .connect(session)
+                state: .connecting(createdSession),
+                effect: .connect(createdSession)
             )
 
         case let (.creatingSession, .sessionCreationFailed(failure)):
             return Transition(state: .failed(failure, nil))
 
-        case let (.reconnecting(_, _), .sessionCreated(session)):
+        case let (.reconnecting(reconnection, previousSession),
+                  .sessionCreated(session)):
+            var createdSession = session
+            createdSession.conversationID =
+                previousSession?.conversationID
+                ?? reconnection.request.conversationID
+            createdSession.startedAt =
+                previousSession?.startedAt
+                ?? reconnection.request.startedAt
+            createdSession.context =
+                previousSession?.context
+                ?? reconnection.request.context
             return Transition(
-                state: .connecting(session),
-                effect: .connect(session)
+                state: .connecting(createdSession),
+                effect: .connect(createdSession)
             )
 
         case let (.reconnecting(_, _), .sessionCreationFailed(failure)):
@@ -1615,7 +1735,10 @@ public final class LiveConversationMachine {
                     effect: .endConversation
                 )
             }
-            let request = SessionRequest(excludedProviders: excludedProviders)
+            let request = SessionRequest(
+                preserving: session,
+                excludedProviders: excludedProviders
+            )
             let reconnection = Reconnection(
                 request: request,
                 failedProvider: session.provider,
@@ -1648,7 +1771,10 @@ public final class LiveConversationMachine {
                     effect: .endConversation
                 )
             }
-            let request = SessionRequest(excludedProviders: excludedProviders)
+            let request = SessionRequest(
+                preserving: session,
+                excludedProviders: excludedProviders
+            )
             let reconnection = Reconnection(
                 request: request,
                 failedProvider: session.provider,
@@ -1684,7 +1810,10 @@ public final class LiveConversationMachine {
                     effect: .endConversation
                 )
             }
-            let request = SessionRequest(excludedProviders: excludedProviders)
+            let request = SessionRequest(
+                preserving: session,
+                excludedProviders: excludedProviders
+            )
             let reconnection = Reconnection(
                 request: request,
                 failedProvider: session.provider,
@@ -2126,6 +2255,7 @@ public final class LiveConversationMachine {
                     )
                 }
                 let request = SessionRequest(
+                    preserving: updatedSession,
                     excludedProviders: excludedProviders
                 )
                 let reconnection = Reconnection(
@@ -2478,6 +2608,22 @@ public final class LiveConversationMachine {
                 if let connection {
                     await actors.interrupt(connection)
                 }
+            }
+
+        case let .saveConversation(session):
+            guard !session.transcripts.isEmpty else {
+                return
+            }
+            let conversation = SavedConversation(
+                id: session.conversationID ?? session.id,
+                userID: userID,
+                provider: session.provider,
+                createdAt: session.startedAt ?? Date(),
+                updatedAt: Date(),
+                messages: session.transcripts
+            )
+            Task { [actors] in
+                try? await actors.saveConversation(conversation)
             }
 
         case .endConversation:
@@ -3270,6 +3416,305 @@ extension Machine.Actors {
             },
             closeConnection: { connection in
                 await connection.close()
+            },
+            saveConversation: { conversation in
+                try await ConversationStore.shared.save(conversation)
+            }
+        )
+    }
+}
+public nonisolated struct SavedConversation: Codable, Equatable, Hashable, Identifiable, Sendable {
+    public let id: String
+    public let userID: String
+    public let title: String
+    public let provider: LiveConversationMachine.Provider
+    public let createdAt: Date
+    public let updatedAt: Date
+    public let messages: [LiveConversationMachine.Transcript]
+
+    public var messageCount: Int {
+        messages.count
+    }
+
+    public var contextText: String {
+        let text = messages.suffix(20).map { message in
+            let speaker: String
+            switch message.role {
+            case .user:
+                speaker = "You"
+            case .assistant:
+                speaker = "Agent P"
+            case .system:
+                speaker = "System"
+            }
+            return "\(speaker): \(message.text)"
+        }
+        .joined(separator: "\n")
+        let context = """
+            Continue from this earlier conversation. Do not acknowledge or repeat this context unless the user asks; wait for the user's next message.
+
+            \(text)
+            """
+        return String(context.suffix(12_000))
+    }
+
+    public init(
+        id: String,
+        userID: String,
+        provider: LiveConversationMachine.Provider,
+        createdAt: Date,
+        updatedAt: Date,
+        messages: [LiveConversationMachine.Transcript]
+    ) {
+        self.id = id
+        self.userID = userID
+        let firstUserMessage = messages.first { $0.role == .user }
+        let titleSource = firstUserMessage?.text
+            ?? messages.first?.text
+            ?? "Conversation"
+        self.title = String(titleSource.prefix(60))
+        self.provider = provider
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+        self.messages = messages
+    }
+}
+
+public actor ConversationStore {
+    public static let shared = ConversationStore()
+
+    private let fileURL: URL
+
+    public init(fileURL: URL? = nil) {
+        if let fileURL {
+            self.fileURL = fileURL
+        } else {
+            let directory = FileManager.default.urls(
+                for: .applicationSupportDirectory,
+                in: .userDomainMask
+            )[0].appendingPathComponent(
+                "AgentPlease",
+                isDirectory: true
+            )
+            try? FileManager.default.createDirectory(
+                at: directory,
+                withIntermediateDirectories: true
+            )
+            self.fileURL = directory.appendingPathComponent(
+                "conversations.json"
+            )
+        }
+    }
+
+    public func list(userID: String) throws -> [SavedConversation] {
+        try read()
+            .filter { $0.userID == userID }
+            .sorted { $0.updatedAt > $1.updatedAt }
+    }
+
+    public func load(
+        userID: String,
+        conversationID: String
+    ) throws -> SavedConversation? {
+        try read().first {
+            $0.userID == userID && $0.id == conversationID
+        }
+    }
+
+    public func save(_ conversation: SavedConversation) throws {
+        var conversations = try read()
+        if let existing = conversations.first(where: {
+            $0.userID == conversation.userID
+                && $0.id == conversation.id
+        }),
+           existing.updatedAt > conversation.updatedAt {
+            return
+        }
+        conversations.removeAll {
+            $0.userID == conversation.userID
+                && $0.id == conversation.id
+        }
+        conversations.append(conversation)
+        try write(conversations)
+    }
+
+    public func delete(
+        userID: String,
+        conversationID: String
+    ) throws {
+        let conversations = try read().filter {
+            !($0.userID == userID && $0.id == conversationID)
+        }
+        try write(conversations)
+    }
+
+    private func read() throws -> [SavedConversation] {
+        guard FileManager.default.fileExists(atPath: fileURL.path) else {
+            return []
+        }
+        let data = try Data(contentsOf: fileURL)
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return try decoder.decode(
+            [SavedConversation].self,
+            from: data
+        )
+    }
+
+    private func write(_ conversations: [SavedConversation]) throws {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        let data = try encoder.encode(conversations)
+        try data.write(to: fileURL, options: .atomic)
+    }
+}
+
+@MainActor
+@Observable
+public final class ConversationHistoryMachine {
+    public nonisolated enum State: Equatable, Sendable {
+        case loading
+        case ready([SavedConversation])
+        case failed(String)
+    }
+
+    public nonisolated enum Event: Sendable {
+        case appeared
+        case conversationsLoaded([SavedConversation])
+        case loadFailed(String)
+        case deleteRequested(String)
+        case deleteSucceeded(String)
+        case deleteFailed(String)
+    }
+
+    public nonisolated enum Effect: Equatable, Sendable {
+        case load
+        case delete(String)
+    }
+
+    public nonisolated struct Actors: Sendable {
+        public var list: @Sendable () async throws -> [SavedConversation]
+        public var delete: @Sendable (
+            _ conversationID: String
+        ) async throws -> Void
+
+        public init(
+            list: @escaping @Sendable () async throws -> [SavedConversation],
+            delete: @escaping @Sendable (
+                _ conversationID: String
+            ) async throws -> Void
+        ) {
+            self.list = list
+            self.delete = delete
+        }
+    }
+
+    public let userID: String
+    public private(set) var state: State = .loading
+
+    private let actors: Actors
+    private var loadTask: Task<Void, Never>?
+    private var deleteTask: Task<Void, Never>?
+
+    public init(
+        userID: String,
+        state: State = .loading,
+        actors: Actors? = nil
+    ) {
+        self.userID = userID
+        self.state = state
+        self.actors = actors ?? .live(userID: userID)
+    }
+
+    public func send(_ event: Event) {
+        let transition = Self.transition(from: state, on: event)
+        state = transition.state
+        if let effect = transition.effect {
+            run(effect)
+        }
+    }
+
+    public static func transition(
+        from state: State,
+        on event: Event
+    ) -> (state: State, effect: Effect?) {
+        switch (state, event) {
+        case (.loading, .appeared),
+             (.ready, .appeared),
+             (.failed, .appeared):
+            (.loading, .load)
+        case let (_, .conversationsLoaded(conversations)):
+            (.ready(conversations), nil)
+        case let (_, .loadFailed(message)):
+            (.failed(message), nil)
+        case let (.ready(conversations), .deleteRequested(conversationID)):
+            (.ready(conversations), .delete(conversationID))
+        case let (.ready(conversations), .deleteSucceeded(conversationID)):
+            (
+                .ready(
+                    conversations.filter {
+                        $0.id != conversationID
+                    }
+                ),
+                nil
+            )
+        case let (_, .deleteFailed(message)):
+            (.failed(message), nil)
+        default:
+            (state, nil)
+        }
+    }
+
+    private func run(_ effect: Effect) {
+        switch effect {
+        case .load:
+            loadTask?.cancel()
+            loadTask = Task { [weak self, actors] in
+                do {
+                    let conversations = try await actors.list()
+                    self?.send(
+                        .conversationsLoaded(conversations)
+                    )
+                } catch {
+                    self?.send(
+                        .loadFailed(error.localizedDescription)
+                    )
+                }
+            }
+        case let .delete(conversationID):
+            deleteTask?.cancel()
+            deleteTask = Task { [weak self, actors] in
+                do {
+                    try await actors.delete(conversationID)
+                    self?.send(
+                        .deleteSucceeded(conversationID)
+                    )
+                } catch {
+                    self?.send(
+                        .deleteFailed(error.localizedDescription)
+                    )
+                }
+            }
+        }
+    }
+}
+
+extension ConversationHistoryMachine.Actors {
+    @MainActor
+    public static func live(
+        userID: String,
+        store: ConversationStore = .shared
+    ) -> ConversationHistoryMachine.Actors {
+        ConversationHistoryMachine.Actors(
+            list: {
+                try await store.list(userID: userID)
+            },
+            delete: { conversationID in
+                try await store.delete(
+                    userID: userID,
+                    conversationID: conversationID
+                )
             }
         )
     }

@@ -20,6 +20,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -76,12 +77,13 @@ class LiveConversationMachineTest {
 
     private val noopActors = LiveConversationMachine.Actors(
         requestMicrophonePermission = { awaitCancellation() },
-        createSession = { _, _ -> awaitCancellation() },
+        createSession = { _, _, _ -> awaitCancellation() },
         openTransport = { awaitCancellation() },
         microphoneAudio = { emptyFlow() },
         playAudio = { awaitCancellation() },
         stopAudio = {},
-        flushPlayback = {}
+        flushPlayback = {},
+        saveConversation = {}
     )
 
     private fun machineAt(
@@ -925,7 +927,7 @@ class LiveConversationMachineTest {
                     ),
                 actors = LiveConversationMachine.Actors(
                     requestMicrophonePermission = { true },
-                    createSession = { excluded, _ ->
+                    createSession = { excluded, _, _ ->
                         requestedExclusions = excluded
                         session(
                             LiveProvider.amazonMinusNovaMinusSonic
@@ -935,7 +937,8 @@ class LiveConversationMachineTest {
                     microphoneAudio = { emptyFlow() },
                     playAudio = {},
                     stopAudio = {},
-                    flushPlayback = {}
+                    flushPlayback = {},
+                    saveConversation = {}
                 ),
                 scope = this
             )
@@ -976,12 +979,13 @@ class LiveConversationMachineTest {
         val machine = LiveConversationMachine(
             actors = LiveConversationMachine.Actors(
                 requestMicrophonePermission = { true },
-                createSession = { _, _ -> session() },
+                createSession = { _, _, _ -> session() },
                 openTransport = { connection },
                 microphoneAudio = { emptyFlow() },
                 playAudio = { playedAudio.add(it) },
                 stopAudio = {},
-                flushPlayback = {}
+                flushPlayback = {},
+                saveConversation = {}
             ),
             scope = this
         )
@@ -990,14 +994,12 @@ class LiveConversationMachineTest {
             LiveConversationMachine.Event.StartRequested
         )
         advanceUntilIdle()
-        assertEquals(
-            LiveConversationMachine.State.Listening(
-                LiveConversationMachine.State.Conversation(
-                    session = session()
-                )
-            ),
+        val listening =
             machine.state.value
-        )
+                as LiveConversationMachine.State.Listening
+        assertEquals(session(), listening.conversation.session)
+        assertNotNull(listening.conversation.conversationId)
+        assertNotNull(listening.conversation.startedAt)
 
         connection.emit(
             LiveConversationMachine.TransportEvent.Message(
@@ -1038,6 +1040,107 @@ class LiveConversationMachineTest {
                 LiveConversationMachine.State.Ended
         )
         assertTrue(connection.endCalled)
+        machine.dispose()
+    }
+
+    @Test
+    fun endingSavesTheConversationTranscript() = runTest {
+        val saved = mutableListOf<ConversationRecord>()
+        val conversation =
+            LiveConversationMachine.State.Conversation(
+                session = session(),
+                transcript = listOf(
+                    LiveConversationMachine.TranscriptEntry(
+                        LiveConversationMachine.TranscriptRole.User,
+                        "Plan my week"
+                    ),
+                    LiveConversationMachine.TranscriptEntry(
+                        LiveConversationMachine.TranscriptRole
+                            .Assistant,
+                        "Here is a plan."
+                    )
+                )
+            )
+        val machine = LiveConversationMachine(
+            userId = "user-id",
+            initialState =
+                LiveConversationMachine.State.Listening(
+                    conversation
+                ),
+            actors = LiveConversationMachine.Actors(
+                requestMicrophonePermission = { true },
+                createSession = { _, _, _ -> session() },
+                openTransport = { FakeLiveTransportConnection() },
+                microphoneAudio = { emptyFlow() },
+                playAudio = {},
+                stopAudio = {},
+                flushPlayback = {},
+                saveConversation = { saved.add(it) }
+            ),
+            scope = this
+        )
+
+        machine.send(
+            LiveConversationMachine.Event.EndRequested
+        )
+        advanceUntilIdle()
+
+        assertEquals(1, saved.size)
+        assertEquals("user-id", saved.single().userId)
+        assertEquals("session-id", saved.single().id)
+        assertEquals("Plan my week", saved.single().title)
+        assertEquals(2, saved.single().messageCount)
+        assertTrue(
+            saved.single().contextText.contains(
+                "Continue from this earlier conversation."
+            )
+        )
+        assertTrue(
+            saved.single().contextText.contains(
+                "You: Plan my week"
+            )
+        )
+        assertTrue(
+            saved.single().contextText.contains(
+                "Agent P: Here is a plan."
+            )
+        )
+        machine.dispose()
+    }
+
+    @Test
+    fun continuationContextIsSentToTheSessionActor() = runTest {
+        var receivedContext: String? = null
+        val machine = LiveConversationMachine(
+            userId = "user-id",
+            actors = LiveConversationMachine.Actors(
+                requestMicrophonePermission = { true },
+                createSession = { _, _, context ->
+                    receivedContext = context
+                    session()
+                },
+                openTransport = {
+                    FakeLiveTransportConnection()
+                },
+                microphoneAudio = { emptyFlow() },
+                playAudio = {},
+                stopAudio = {},
+                flushPlayback = {},
+                saveConversation = {}
+            ),
+            scope = this,
+            initialContext = "Earlier conversation context"
+        )
+
+        machine.send(
+            LiveConversationMachine.Event.StartRequested
+        )
+        advanceUntilIdle()
+
+        assertEquals(
+            "Earlier conversation context",
+            receivedContext
+        )
         machine.dispose()
     }
 

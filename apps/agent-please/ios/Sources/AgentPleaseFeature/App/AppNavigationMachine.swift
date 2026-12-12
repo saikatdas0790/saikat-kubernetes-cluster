@@ -6,6 +6,15 @@ import Observation
 public final class AppNavigationMachine {
     public nonisolated enum Destination: Hashable, Sendable {
         case liveConversation(userID: String)
+        case liveConversationContinuation(
+            userID: String,
+            context: String
+        )
+        case conversationHistory(userID: String)
+        case conversationDetail(
+            userID: String,
+            conversation: SavedConversation
+        )
         case deviceEnrollment(userID: String)
         case accountSettings(userID: String)
         case remoteAgent
@@ -20,6 +29,15 @@ public final class AppNavigationMachine {
         case sessionStarted
         case sessionEnded
         case liveConversationRequested(userID: String)
+        case liveConversationContinuationRequested(
+            userID: String,
+            context: String
+        )
+        case conversationHistoryRequested(userID: String)
+        case conversationDetailRequested(
+            userID: String,
+            conversation: SavedConversation
+        )
         case deviceEnrollmentRequested(userID: String)
         case accountSettingsRequested(userID: String)
         case remoteAgentRequested
@@ -64,6 +82,39 @@ public final class AppNavigationMachine {
             Transition(
                 state: .active(
                     path: path + [.liveConversation(userID: userID)]
+                )
+            )
+        case let (.active(path),
+                  .liveConversationContinuationRequested(userID, context)):
+            Transition(
+                state: .active(
+                    path: path + [
+                        .liveConversationContinuation(
+                            userID: userID,
+                            context: context
+                        )
+                    ]
+                )
+            )
+        case let (.active(path),
+                  .conversationHistoryRequested(userID)):
+            Transition(
+                state: .active(
+                    path: path + [
+                        .conversationHistory(userID: userID)
+                    ]
+                )
+            )
+        case let (.active(path),
+                  .conversationDetailRequested(userID, conversation)):
+            Transition(
+                state: .active(
+                    path: path + [
+                        .conversationDetail(
+                            userID: userID,
+                            conversation: conversation
+                        )
+                    ]
                 )
             )
         case let (.active(path), .deviceEnrollmentRequested(userID)):

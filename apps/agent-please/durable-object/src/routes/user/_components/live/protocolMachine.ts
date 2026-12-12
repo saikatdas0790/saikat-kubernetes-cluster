@@ -112,6 +112,7 @@ export interface LiveProviderRuntimeOptions {
   fetchImpl?: LiveFetch;
   webSocketFactory?: LiveWebSocketFactory;
   now?: number | (() => number);
+  systemInstructions?: string;
 }
 
 export type LiveFetch = (

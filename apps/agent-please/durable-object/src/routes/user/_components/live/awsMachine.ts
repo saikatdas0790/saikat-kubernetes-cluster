@@ -243,8 +243,12 @@ export const awsMachine = setup({
         environment.LIVE_AWS_ROLE_SESSION_NAME.trim().length > 0
           ? environment.LIVE_AWS_ROLE_SESSION_NAME.trim()
           : DEFAULT_LIVE_AWS_ROLE_SESSION_NAME;
-      const systemInstructions =
-        environment.LIVE_SYSTEM_INSTRUCTIONS?.trim();
+      const systemInstructions = [
+        environment.LIVE_SYSTEM_INSTRUCTIONS?.trim(),
+        input.options.systemInstructions?.trim()
+      ]
+        .filter((value): value is string => Boolean(value))
+        .join('\n\n');
       const amzDateValue =
         typeof input.options.now === 'function'
           ? input.options.now()

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -58,6 +59,8 @@ fun LiveConversationRoute(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     isSignedIn: Boolean = true,
+    userId: String = "anonymous",
+    initialContext: String? = null,
     transportPreference: LiveTransportPreference =
         LiveTransportPreference.Automatic
 ) {
@@ -83,18 +86,23 @@ fun LiveConversationRoute(
     val machine = remember(
         transportActors,
         transportPreference,
-        scope
+        scope,
+        userId,
+        initialContext
     ) {
         LiveConversationMachine(
+            userId = userId,
             actors = liveConversationActors(
                 context = context,
                 transport = transportActors,
                 okHttpClient = okHttpClient,
                 permissionGateway = permissionGateway,
                 scope = scope,
+                userId = userId,
                 transportPreference = transportPreference
             ),
-            scope = scope
+            scope = scope,
+            initialContext = initialContext
         )
     }
     val state by machine.state.collectAsStateWithLifecycle()
@@ -119,7 +127,8 @@ fun LiveConversationRoute(
         state = state,
         onEvent = machine::send,
         onBack = onBack,
-        modifier = modifier
+        modifier = modifier,
+        continuationContext = initialContext
     )
 }
 
@@ -129,7 +138,8 @@ fun LiveConversationScreen(
     state: LiveConversationMachine.State,
     onEvent: (LiveConversationMachine.Event) -> Unit,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    continuationContext: String? = null
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -160,6 +170,19 @@ fun LiveConversationScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                if (!continuationContext.isNullOrBlank()) {
+                    Text(
+                        text =
+                            "Continuing from your earlier " +
+                                "conversation. Agent P can use the " +
+                                "recent transcript as context.",
+                        color = MaterialTheme
+                            .colorScheme
+                            .onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
                 when (state) {
                     LiveConversationMachine.State.Idle ->
                         IdleContent(onEvent = onEvent)
@@ -583,6 +606,412 @@ private fun LiveConversationScreenPreview(
         LiveConversationScreen(
             state = state,
             onEvent = {},
+            onBack = {}
+        )
+    }
+}
+
+@Composable
+fun ConversationHistoryRoute(
+    userId: String,
+    onBack: () -> Unit,
+    onOpenConversation: (ConversationRecord) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val machine = remember(userId, scope) {
+        ConversationHistoryMachine(
+            userId = userId,
+            actors = liveConversationHistoryActors(
+                context = context,
+                userId = userId
+            ),
+            scope = scope
+        )
+    }
+    val state by machine.state.collectAsStateWithLifecycle()
+
+    LaunchedEffect(machine) {
+        machine.send(
+            ConversationHistoryMachine.Event.Appeared
+        )
+    }
+
+    ConversationHistoryScreen(
+        state = state,
+        onEvent = machine::send,
+        onBack = onBack,
+        onOpenConversation = onOpenConversation,
+        modifier = modifier
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ConversationHistoryScreen(
+    state: ConversationHistoryMachine.State,
+    onEvent: (ConversationHistoryMachine.Event) -> Unit,
+    onBack: () -> Unit,
+    onOpenConversation: (ConversationRecord) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            TopAppBar(
+                title = { Text("History") },
+                navigationIcon = {
+                    TextButton(onClick = onBack) {
+                        Text("Back")
+                    }
+                }
+            )
+        }
+    ) { contentPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(contentPadding)
+                .padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 560.dp)
+                    .fillMaxHeight()
+            ) {
+                when (state) {
+                    ConversationHistoryMachine.State.Loading ->
+                        CircularProgressIndicator(
+                            modifier = Modifier.align(
+                                Alignment.CenterHorizontally
+                            )
+                        )
+                    is ConversationHistoryMachine.State.Failed ->
+                        Column(
+                            verticalArrangement =
+                                Arrangement.spacedBy(16.dp)
+                        ) {
+                            Text(
+                                text = state.message,
+                                color =
+                                    MaterialTheme.colorScheme.error,
+                                textAlign = TextAlign.Center
+                            )
+                            BrandPrimaryButton(
+                                text = "Try again",
+                                onClick = {
+                                    onEvent(
+                                        ConversationHistoryMachine
+                                            .Event.Appeared
+                                    )
+                                }
+                            )
+                        }
+                    is ConversationHistoryMachine.State.Ready ->
+                        if (state.conversations.isEmpty()) {
+                            Text(
+                                text =
+                                    "Your saved conversations will " +
+                                        "appear here.",
+                                color = MaterialTheme
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        } else {
+                            LazyColumn(
+                                verticalArrangement =
+                                    Arrangement.spacedBy(8.dp)
+                            ) {
+                                items(
+                                    state.conversations,
+                                    key = { it.id }
+                                ) { conversation ->
+                                    ConversationRow(
+                                        conversation = conversation,
+                                        onOpen = {
+                                            onOpenConversation(
+                                                conversation
+                                            )
+                                        },
+                                        onDelete = {
+                                            onEvent(
+                                                ConversationHistoryMachine
+                                                    .Event
+                                                    .DeleteRequested(
+                                                        conversation.id
+                                                    )
+                                            )
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ConversationRow(
+    conversation: ConversationRecord,
+    onOpen: () -> Unit,
+    onDelete: () -> Unit
+) {
+    Surface(
+        tonalElevation = 1.dp,
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            TextButton(
+                onClick = onOpen,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = conversation.title,
+                        color =
+                            MaterialTheme.colorScheme.onBackground
+                    )
+                    Text(
+                        text =
+                            java.text.DateFormat
+                                .getDateTimeInstance(
+                                    java.text.DateFormat.MEDIUM,
+                                    java.text.DateFormat.SHORT
+                                )
+                                .format(
+                                    java.util.Date(
+                                        conversation.updatedAt
+                                    )
+                                ) +
+                                " · ${conversation.messageCount} " +
+                                "messages",
+                        style =
+                            MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme
+                            .colorScheme
+                            .onSurfaceVariant
+                    )
+                }
+            }
+            TextButton(onClick = onDelete) {
+                Text(
+                    text = "Delete",
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun ConversationDetailRoute(
+    userId: String,
+    conversationId: String,
+    onBack: () -> Unit,
+    onContinue: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val machine = remember(userId, conversationId, scope) {
+        ConversationHistoryMachine(
+            userId = userId,
+            actors = liveConversationHistoryActors(
+                context = context,
+                userId = userId
+            ),
+            scope = scope
+        )
+    }
+    val state by machine.state.collectAsStateWithLifecycle()
+
+    LaunchedEffect(machine) {
+        machine.send(
+            ConversationHistoryMachine.Event.Appeared
+        )
+    }
+
+    when (val currentState = state) {
+        ConversationHistoryMachine.State.Loading ->
+            CircularProgressIndicator()
+        is ConversationHistoryMachine.State.Failed ->
+            Text(
+                text = currentState.message,
+                color = MaterialTheme.colorScheme.error,
+                modifier = modifier.padding(20.dp)
+            )
+        is ConversationHistoryMachine.State.Ready -> {
+            val conversation =
+                currentState.conversations.firstOrNull {
+                    it.id == conversationId
+                }
+            if (conversation == null) {
+                Text(
+                    text = "This conversation is no longer saved.",
+                    color =
+                        MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = modifier.padding(20.dp)
+                )
+            } else {
+                ConversationDetailScreen(
+                    conversation = conversation,
+                    onDelete = {
+                        machine.send(
+                            ConversationHistoryMachine.Event
+                                .DeleteRequested(
+                                    conversation.id
+                                )
+                        )
+                        onBack()
+                    },
+                    onContinue = {
+                        onContinue(conversation.contextText)
+                    },
+                    onBack = onBack,
+                    modifier = modifier
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ConversationDetailScreen(
+    conversation: ConversationRecord,
+    onDelete: () -> Unit,
+    onContinue: () -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            TopAppBar(
+                title = { Text(conversation.title) },
+                navigationIcon = {
+                    TextButton(onClick = onBack) {
+                        Text("Back")
+                    }
+                }
+            )
+        }
+    ) { contentPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(contentPadding)
+                .padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            LazyColumn(
+                modifier = Modifier
+                    .widthIn(max = 560.dp)
+                    .weight(1f),
+                verticalArrangement =
+                    Arrangement.spacedBy(12.dp)
+            ) {
+                items(conversation.messages) { message ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp)
+                    ) {
+                        Text(
+                            text =
+                                when (message.role) {
+                                    "user" -> "You"
+                                    "assistant" -> "Agent P"
+                                    else -> "System"
+                                },
+                            style =
+                                MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme
+                                .colorScheme
+                                .onSurfaceVariant
+                        )
+                        Text(
+                            text = message.text,
+                            color = MaterialTheme
+                                .colorScheme
+                                .onBackground
+                        )
+                    }
+                }
+            }
+            Column(
+                modifier = Modifier.widthIn(max = 560.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                BrandPrimaryButton(
+                    text = "Continue with context",
+                    onClick = onContinue
+                )
+                BrandSecondaryButton(
+                    text = "Delete conversation",
+                    onClick = onDelete
+                )
+            }
+        }
+    }
+}
+
+private val previewConversationRecord = ConversationRecord(
+    id = "preview-conversation",
+    userId = "preview-user",
+    provider = "vertex-gemini",
+    createdAt = 1,
+    updatedAt = 2,
+    messages = listOf(
+        ConversationMessage(
+            role = "user",
+            text = "Plan my week"
+        ),
+        ConversationMessage(
+            role = "assistant",
+            text = "Here is a plan."
+        )
+    )
+)
+
+@Preview(showBackground = true)
+@Composable
+private fun ConversationHistoryScreenPreview() {
+    AgentPleaseTheme {
+        ConversationHistoryScreen(
+            state = ConversationHistoryMachine.State.Ready(
+                listOf(previewConversationRecord)
+            ),
+            onEvent = {},
+            onBack = {},
+            onOpenConversation = {}
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun ConversationDetailScreenPreview() {
+    AgentPleaseTheme {
+        ConversationDetailScreen(
+            conversation = previewConversationRecord,
+            onDelete = {},
+            onContinue = {},
             onBack = {}
         )
     }

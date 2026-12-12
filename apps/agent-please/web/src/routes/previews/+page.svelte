@@ -79,6 +79,7 @@
     openTransport: async () => {
       throw new Error('Preview transports are unavailable.');
     },
+    saveConversation: async () => {},
     now: () => 0
   };
   const liveContext = (

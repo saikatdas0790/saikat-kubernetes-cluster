@@ -89,6 +89,44 @@ describe('AWS SigV4', () => {
   });
 });
 
+describe('AWS live session instructions', () => {
+  test('combines base system instructions with conversation context', async () => {
+    const environment = testEnvironment({
+      LIVE_SYSTEM_INSTRUCTIONS: 'Be concise.',
+      LIVE_AWS_REGION: 'us-west-2',
+      LIVE_AWS_NOVA_MODEL_ID: 'amazon.nova-2-5-sonic',
+      LIVE_AWS_ROLE_ARN: 'arn:aws:iam::123456789012:role/live',
+      LIVE_AWS_ACCESS_KEY_ID: 'AKIDEXAMPLE',
+      LIVE_AWS_SECRET_ACCESS_KEY: 'secret-key'
+    });
+    const fetchImpl = async (): Promise<Response> =>
+      new Response(
+        `<AssumeRoleResponse xmlns="https://sts.amazonaws.com/doc/2011-06-15/">
+          <AssumeRoleResult>
+            <Credentials>
+              <AccessKeyId>ASIAEXAMPLE</AccessKeyId>
+              <SecretAccessKey>temporary-secret</SecretAccessKey>
+              <SessionToken>token</SessionToken>
+              <Expiration>2026-01-02T04:04:05Z</Expiration>
+            </Credentials>
+          </AssumeRoleResult>
+        </AssumeRoleResponse>`,
+        { status: 200 }
+      );
+
+    const transport = await createAwsLiveTransport(environment, {
+      fetchImpl,
+      now: Date.UTC(2026, 0, 2, 3, 4, 5),
+      systemInstructions: 'Earlier transcript'
+    });
+
+    expect(transport).toMatchObject({
+      type: 'aws.websocket',
+      systemInstructions: 'Be concise.\n\nEarlier transcript'
+    });
+  });
+});
+
 describe('AWS STS AssumeRole', () => {
   test('signs the request and returns temporary credentials', async () => {
     const environment = testEnvironment({

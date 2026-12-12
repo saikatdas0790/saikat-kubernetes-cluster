@@ -36,6 +36,7 @@ export type LiveTransport =
 export interface LiveSessionRequest {
   sdpOffer?: string;
   excludedProviders?: LiveProvider[];
+  context?: string;
 }
 
 export interface LiveSessionResponse {
@@ -75,6 +76,165 @@ export interface LiveTranscriptEntry {
   text: string;
 }
 
+export interface ConversationMessage {
+  id: string;
+  role: LiveTranscriptRole;
+  text: string;
+  timestamp: number;
+}
+
+export interface ConversationSummary {
+  id: string;
+  userId: string;
+  title: string;
+  provider: LiveProvider | null;
+  createdAt: number;
+  updatedAt: number;
+  messageCount: number;
+}
+
+export interface ConversationRecord extends ConversationSummary {
+  messages: ConversationMessage[];
+}
+
+export interface ConversationStore {
+  list(userId: string): Promise<ConversationSummary[]>;
+  load(userId: string, conversationId: string): Promise<ConversationRecord | null>;
+  save(record: ConversationRecord): Promise<void>;
+  delete(userId: string, conversationId: string): Promise<void>;
+}
+
+type StoredConversationRecord = ConversationRecord & { key: string };
+
+export function createIndexedDbConversationStore(): ConversationStore {
+  const openDatabase = (): Promise<IDBDatabase> =>
+    new Promise((resolve, reject) => {
+      const request = indexedDB.open('agent-please-conversations', 1);
+      request.onupgradeneeded = () => {
+        const database = request.result;
+        if (!database.objectStoreNames.contains('conversations')) {
+          const store = database.createObjectStore('conversations', {
+            keyPath: 'key'
+          });
+          store.createIndex('userId', 'userId', { unique: false });
+          store.createIndex('updatedAt', 'updatedAt', { unique: false });
+        }
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+
+  const transaction = async <Result>(
+    mode: IDBTransactionMode,
+    operation: (store: IDBObjectStore) => IDBRequest<Result>
+  ): Promise<Result> => {
+    const database = await openDatabase();
+    try {
+      return await new Promise<Result>((resolve, reject) => {
+        const request = operation(
+          database
+            .transaction('conversations', mode)
+            .objectStore('conversations')
+        );
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    } finally {
+      database.close();
+    }
+  };
+
+  return {
+    async list(userId) {
+      const records = await transaction<StoredConversationRecord[]>(
+        'readonly',
+        (store) => store.getAll()
+      );
+      return records
+        .filter((record) => record.userId === userId)
+        .map(({ messages: _messages, key: _key, ...summary }) => summary)
+        .sort((left, right) => right.updatedAt - left.updatedAt);
+    },
+    async load(userId, conversationId) {
+      const record = await transaction<StoredConversationRecord | undefined>(
+        'readonly',
+        (store) => store.get(`${userId}:${conversationId}`)
+      );
+      if (!record || record.userId !== userId) return null;
+      const { key: _key, ...conversation } = record;
+      return conversation;
+    },
+    async save(record) {
+      const key = `${record.userId}:${record.id}`;
+      const existing = await transaction<
+        StoredConversationRecord | undefined
+      >('readonly', (store) => store.get(key));
+      if (existing && existing.updatedAt > record.updatedAt) return;
+      await transaction('readwrite', (store) =>
+        store.put({
+          ...record,
+          key
+        })
+      );
+    },
+    async delete(userId, conversationId) {
+      await transaction('readwrite', (store) =>
+        store.delete(`${userId}:${conversationId}`)
+      );
+    }
+  };
+}
+
+export function conversationTitle(
+  transcripts: LiveTranscriptEntry[]
+): string {
+  const firstUserMessage = transcripts.find(
+    (entry) => entry.role === 'user' && entry.text.trim().length > 0
+  );
+  const title = firstUserMessage?.text.trim() ?? 'Conversation';
+  return title.length > 60 ? `${title.slice(0, 57)}…` : title;
+}
+
+export function conversationContextText(
+  conversation: ConversationRecord
+): string {
+  const messages = conversation.messages
+    .slice(-20)
+    .map(
+      (message) =>
+        `${message.role === 'user' ? 'User' : 'Agent P'}: ${message.text}`
+    )
+    .join('\n');
+  const context = `Continue from this earlier conversation. Do not acknowledge or repeat this context unless the user asks; wait for the user's next message.\n\n${messages}`;
+  return context.length > 12_000 ? context.slice(-12_000) : context;
+}
+
+function conversationRecordFromContext(
+  context: LiveConversationContext,
+  transcripts: LiveTranscriptEntry[]
+): ConversationRecord | null {
+  if (!context.sessionId || transcripts.length === 0) {
+    return null;
+  }
+  const now = context.ports.now();
+  const startedAt = context.conversationStartedAt ?? now;
+  return {
+    id: context.sessionId,
+    userId: context.userId,
+    title: conversationTitle(transcripts),
+    provider: context.provider,
+    createdAt: startedAt,
+    updatedAt: now,
+    messageCount: transcripts.length,
+    messages: transcripts.map((entry) => ({
+      id: entry.id,
+      role: entry.role,
+      text: entry.text,
+      timestamp: now
+    }))
+  };
+}
+
 export type LiveTransportEvent =
   | { type: 'opened' }
   | { type: 'message'; payload: Uint8Array }
@@ -91,6 +251,7 @@ export type LiveConversationActorCommand =
   | {
       type: 'createSession';
       excludedProviders: LiveProvider[];
+      context?: string;
     }
   | {
       type: 'connectTransport';
@@ -146,6 +307,7 @@ export type LiveConversationEvent =
 export interface LiveConversationInput {
   userId: string;
   ports: LiveConversationPorts;
+  initialContext?: string;
 }
 
 export interface LiveConversationContext {
@@ -165,6 +327,9 @@ export interface LiveConversationContext {
   reconnectAttempts: number;
   muted: boolean;
   assistantAudioStarted: boolean;
+  initialContext: string | null;
+  pendingContext: string | null;
+  conversationStartedAt: number | null;
 }
 
 export function createInitialLiveConversationContext(
@@ -184,7 +349,10 @@ export function createInitialLiveConversationContext(
     attempt: 0,
     reconnectAttempts: 0,
     muted: false,
-    assistantAudioStarted: false
+    assistantAudioStarted: false,
+    initialContext: input.initialContext ?? null,
+    pendingContext: input.initialContext ?? null,
+    conversationStartedAt: null
   };
 }
 
@@ -231,7 +399,8 @@ export const liveConversationMachine = setup({
     resetForStart: assign(({ context, spawn }) => ({
       ...createInitialLiveConversationContext({
         userId: context.userId,
-        ports: context.ports
+        ports: context.ports,
+        initialContext: context.initialContext ?? undefined
       }),
       conversationActor: spawn('liveConversation', {
         input: {
@@ -240,11 +409,24 @@ export const liveConversationMachine = setup({
         }
       })
     })),
+    persistTranscripts: ({ context }) => {
+      const record = conversationRecordFromContext(
+        context,
+        context.transcripts
+      );
+      if (record) {
+        void context.ports.saveConversation(record).catch(() => undefined);
+      }
+    },
     stopConversation: enqueueActions(({ context, enqueue }) => {
       if (context.conversationActor) {
         enqueue.stopChild(context.conversationActor);
       }
-      enqueue.assign({ conversationActor: null });
+      enqueue.assign({
+        conversationActor: null,
+        pendingContext: null,
+        initialContext: null
+      });
     }),
     requestPermission: enqueueActions(({ context, enqueue }) => {
       if (context.conversationActor) {
@@ -257,7 +439,8 @@ export const liveConversationMachine = setup({
       if (context.conversationActor) {
         enqueue.sendTo(context.conversationActor, {
           type: 'createSession',
-          excludedProviders: context.excludedProviders
+          excludedProviders: context.excludedProviders,
+          context: context.pendingContext ?? undefined
         });
       }
     }),
@@ -318,43 +501,42 @@ export const liveConversationMachine = setup({
     markAssistantAudio: assign({
       assistantAudioStarted: true
     }),
-    appendTranscript: assign({
-      transcripts: ({ context, event }) => {
-        if (event.type !== 'transport.transcript') {
-          return context.transcripts;
-        }
-        if (event.text.length === 0) return context.transcripts;
+    appendTranscript: enqueueActions(({ context, event, enqueue }) => {
+      if (event.type !== 'transport.transcript') return;
+      if (event.text.length === 0) return;
 
-        if (context.transcripts.length > 0) {
-          const lastEntry =
-            context.transcripts[context.transcripts.length - 1];
-          if (lastEntry && lastEntry.role === event.role) {
-            const needsSpace = event.append
-              ? event.appendWithSpace === true
-              : true;
-            const hasBoundaryWhitespace =
-              lastEntry.text.endsWith(' ') ||
-              event.text.startsWith(' ');
-            const separator =
-              needsSpace && !hasBoundaryWhitespace ? ' ' : '';
-            return [
-              ...context.transcripts.slice(0, -1),
-              {
-                ...lastEntry,
-                text: lastEntry.text + separator + event.text
-              }
-            ];
-          }
-        }
-
-        return [
-          ...context.transcripts,
+      let transcripts = context.transcripts;
+      const lastEntry = transcripts[transcripts.length - 1];
+      if (lastEntry && lastEntry.role === event.role) {
+        const needsSpace = event.append
+          ? event.appendWithSpace === true
+          : true;
+        const hasBoundaryWhitespace =
+          lastEntry.text.endsWith(' ') ||
+          event.text.startsWith(' ');
+        const separator =
+          needsSpace && !hasBoundaryWhitespace ? ' ' : '';
+        transcripts = [
+          ...transcripts.slice(0, -1),
           {
-            id: `${event.role}-${context.transcripts.length}-${context.ports.now()}`,
+            ...lastEntry,
+            text: lastEntry.text + separator + event.text
+          }
+        ];
+      } else {
+        transcripts = [
+          ...transcripts,
+          {
+            id: `${event.role}-${transcripts.length}-${context.ports.now()}`,
             role: event.role,
             text: event.text
           }
         ];
+      }
+      enqueue.assign({ transcripts });
+      const record = conversationRecordFromContext(context, transcripts);
+      if (record) {
+        void context.ports.saveConversation(record).catch(() => undefined);
       }
     }),
     excludeCurrentProvider: assign({
@@ -672,7 +854,9 @@ export const liveConversationMachine = setup({
               provider: ({ event }) => event.session.provider,
               sessionId: ({ event }) => event.session.sessionId,
               transport: ({ event }) => event.session.transport,
-              error: null
+              error: null,
+              conversationStartedAt: ({ context }) =>
+                context.conversationStartedAt ?? context.ports.now()
             })
           },
           {
@@ -1108,7 +1292,7 @@ export const liveConversationMachine = setup({
       }
     },
     failed: {
-      entry: 'stopConversation',
+      entry: ['stopConversation', 'persistTranscripts'],
       on: {
         'conversation.start': {
           target: 'requestingPermission',
@@ -1117,7 +1301,7 @@ export const liveConversationMachine = setup({
       }
     },
     ended: {
-      entry: 'stopConversation',
+      entry: ['stopConversation', 'persistTranscripts'],
       on: {
         'conversation.start': {
           target: 'requestingPermission',
@@ -1272,7 +1456,8 @@ export function createLiveConversationActor() {
             ...(prepared ? { sdpOffer: prepared.offer } : {}),
             ...(command.excludedProviders.length > 0
               ? { excludedProviders: command.excludedProviders }
-              : {})
+              : {}),
+            ...(command.context ? { context: command.context } : {})
           };
           const result = await ports.createLiveSession({
             userId,
@@ -2650,6 +2835,7 @@ export interface LiveConversationPorts {
   openTransport(
     input: LiveTransportOpenInput
   ): Promise<LiveTransportConnection>;
+  saveConversation(record: ConversationRecord): Promise<void>;
   now(): number;
 }
 
@@ -2667,6 +2853,7 @@ export function createBrowserLiveConversationPorts(
     ((input: RequestInfo | URL, init?: RequestInit) =>
       globalThis.fetch(input, init));
   const transport = createLiveTransportConnector(options.transport);
+  const conversationStore = createIndexedDbConversationStore();
 
   return {
     getUserMedia(constraints) {
@@ -2902,6 +3089,9 @@ export function createBrowserLiveConversationPorts(
     },
     openTransport(input) {
       return transport.open(input);
+    },
+    saveConversation(record) {
+      return conversationStore.save(record);
     },
     now() {
       return options.now?.() ?? Date.now();

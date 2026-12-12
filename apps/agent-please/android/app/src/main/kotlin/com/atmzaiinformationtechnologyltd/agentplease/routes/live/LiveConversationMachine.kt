@@ -62,6 +62,9 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -89,9 +92,11 @@ import org.webrtc.SessionDescription
 import org.webrtc.audio.JavaAudioDeviceModule
 
 class LiveConversationMachine(
+    private val userId: String = "anonymous",
     initialState: State = State.Idle,
     private val actors: Actors,
-    private val scope: CoroutineScope
+    private val scope: CoroutineScope,
+    initialContext: String? = null
 ) {
     interface Transport {
         val events: Flow<TransportEvent>
@@ -135,7 +140,10 @@ class LiveConversationMachine(
         data object SignedOut : State
         data object RequestingPermission : State
         data class CreatingSession(
-            val excludedProviders: Set<LiveProvider>
+            val excludedProviders: Set<LiveProvider>,
+            val context: String? = null,
+            val conversationId: String? = null,
+            val startedAt: Long? = null
         ) : State
         data class Connecting(
             override val conversation: Conversation
@@ -170,7 +178,10 @@ class LiveConversationMachine(
             val session: LiveSessionResponse,
             val transcript: List<TranscriptEntry> = emptyList(),
             val excludedProviders: Set<LiveProvider> = emptySet(),
-            val assistantAudioStarted: Boolean = false
+            val assistantAudioStarted: Boolean = false,
+            val conversationId: String? = null,
+            val startedAt: Long? = null,
+            val context: String? = null
         )
     }
 
@@ -217,7 +228,10 @@ class LiveConversationMachine(
     sealed interface Effect {
         data object RequestMicrophonePermission : Effect
         data class CreateSession(
-            val excludedProviders: Set<LiveProvider>
+            val excludedProviders: Set<LiveProvider>,
+            val context: String? = null,
+            val conversationId: String? = null,
+            val startedAt: Long? = null
         ) : Effect
         data class ConnectTransport(
             val session: LiveSessionResponse
@@ -228,6 +242,9 @@ class LiveConversationMachine(
         data object Interrupt : Effect
         data object End : Effect
         data object StopConversation : Effect
+        data class SaveConversation(
+            val conversation: ConversationRecord
+        ) : Effect
     }
 
     data class Transition(
@@ -239,7 +256,8 @@ class LiveConversationMachine(
         val requestMicrophonePermission: suspend () -> Boolean,
         val createSession: suspend (
             excludedProviders: Set<LiveProvider>,
-            sdpOffer: String?
+            sdpOffer: String?,
+            context: String?
         ) -> LiveSessionResponse,
         val openTransport: suspend (
             session: LiveSessionResponse
@@ -247,7 +265,8 @@ class LiveConversationMachine(
         val microphoneAudio: () -> Flow<ByteArray>,
         val playAudio: suspend (ByteArray) -> Unit,
         val stopAudio: () -> Unit,
-        val flushPlayback: () -> Unit
+        val flushPlayback: () -> Unit,
+        val saveConversation: suspend (ConversationRecord) -> Unit
     )
 
     private val _state = MutableStateFlow(initialState)
@@ -256,6 +275,10 @@ class LiveConversationMachine(
     private var transport: Transport? = null
     private var transportEventsJob: Job? = null
     private var microphoneJob: Job? = null
+    private var initialContext: String? = initialContext
+    private var pendingContext: String? = null
+    private var pendingConversationId: String? = null
+    private var pendingStartedAt: Long? = null
     private val playbackChannel =
         Channel<ByteArray>(Channel.UNLIMITED)
 
@@ -278,10 +301,77 @@ class LiveConversationMachine(
     }
 
     fun send(event: Event) {
-        val transition = transition(_state.value, event)
+        if (event == Event.StartRequested) {
+            pendingContext = initialContext
+            pendingConversationId =
+                java.util.UUID.randomUUID().toString()
+            pendingStartedAt = System.currentTimeMillis()
+            initialContext = null
+        }
+        var transition = transition(_state.value, event)
+        if (_state.value == State.RequestingPermission &&
+            event is Event.MicrophonePermissionResult &&
+            event.granted &&
+            transition.state is State.CreatingSession
+        ) {
+            val request = State.CreatingSession(
+                excludedProviders = emptySet(),
+                context = pendingContext,
+                conversationId = pendingConversationId,
+                startedAt = pendingStartedAt
+            )
+            transition = Transition(
+                request,
+                Effect.CreateSession(
+                    excludedProviders = emptySet(),
+                    context = pendingContext,
+                    conversationId = pendingConversationId,
+                    startedAt = pendingStartedAt
+                )
+            )
+        }
+        val previousConversation = _state.value.conversationOrNull
         _state.value = transition.state
         transition.effect?.let(::run)
+        val currentConversation = _state.value.conversationOrNull
+        val isTerminal =
+            _state.value is State.Ended ||
+                _state.value is State.Failed
+        if (currentConversation != null &&
+            currentConversation.transcript.isNotEmpty() &&
+            (currentConversation.transcript !=
+                previousConversation?.transcript || isTerminal)
+        ) {
+            val now = System.currentTimeMillis()
+            run(
+                Effect.SaveConversation(
+                    ConversationRecord(
+                        id = currentConversation.conversationId
+                            ?: currentConversation.session.sessionId,
+                        userId = userId,
+                        provider = currentConversation.session.provider.value,
+                        createdAt = currentConversation.startedAt ?: now,
+                        updatedAt = now,
+                        messages = currentConversation.transcript.map {
+                            ConversationMessage(
+                                role = it.role.name.lowercase(),
+                                text = it.text
+                            )
+                        }
+                    )
+                )
+            )
+        }
     }
+
+    private val State.conversationOrNull: State.Conversation?
+        get() =
+            when (this) {
+                is State.Active -> conversation
+                is State.Failed -> conversation
+                is State.Ended -> conversation
+                else -> null
+            }
 
     fun dispose() {
         stopTransport()
@@ -314,7 +404,8 @@ class LiveConversationMachine(
                     try {
                         val session = actors.createSession(
                             effect.excludedProviders,
-                            null
+                            null,
+                            effect.context
                         )
                         send(Event.SessionCreated(session))
                     } catch (error: CancellationException) {
@@ -444,6 +535,17 @@ class LiveConversationMachine(
                 actors.flushPlayback()
                 actors.stopAudio()
             }
+            is Effect.SaveConversation ->
+                scope.launch {
+                    try {
+                        actors.saveConversation(
+                            effect.conversation
+                        )
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (_: Throwable) {
+                    }
+                }
         }
     }
 
@@ -494,7 +596,12 @@ class LiveConversationMachine(
                         val conversation = State.Conversation(
                             session = on.session,
                             excludedProviders =
-                                from.excludedProviders
+                                from.excludedProviders,
+                            conversationId =
+                                from.conversationId,
+                            startedAt =
+                                from.startedAt,
+                            context = from.context
                         )
                         Transition(
                             State.Connecting(conversation),
@@ -894,10 +1001,26 @@ class LiveConversationMachine(
                                                     provider
                                             Transition(
                                                 State.CreatingSession(
-                                                    excluded
+                                                    excludedProviders =
+                                                        excluded,
+                                                    context =
+                                                        conversation.context,
+                                                    conversationId =
+                                                        conversation
+                                                            .conversationId,
+                                                    startedAt =
+                                                        conversation.startedAt
                                                 ),
                                                 Effect.CreateSession(
-                                                    excluded
+                                                    excludedProviders =
+                                                        excluded,
+                                                    context =
+                                                        conversation.context,
+                                                    conversationId =
+                                                        conversation
+                                                            .conversationId,
+                                                    startedAt =
+                                                        conversation.startedAt
                                                 )
                                             )
                                         } else {
@@ -943,10 +1066,26 @@ class LiveConversationMachine(
                                             provider
                                     Transition(
                                         State.CreatingSession(
-                                            excluded
+                                            excludedProviders =
+                                                excluded,
+                                            context =
+                                                conversation.context,
+                                            conversationId =
+                                                conversation
+                                                    .conversationId,
+                                            startedAt =
+                                                conversation.startedAt
                                         ),
                                         Effect.CreateSession(
-                                            excluded
+                                            excludedProviders =
+                                                excluded,
+                                            context =
+                                                conversation.context,
+                                            conversationId =
+                                                conversation
+                                                    .conversationId,
+                                            startedAt =
+                                                conversation.startedAt
                                         )
                                     )
                                 } else {
@@ -993,7 +1132,15 @@ class LiveConversationMachine(
                                         conversation
                                     ),
                                     Effect.CreateSession(
-                                        reconnectProviders
+                                        excludedProviders =
+                                            reconnectProviders,
+                                        context =
+                                            conversation.context,
+                                        conversationId =
+                                            conversation
+                                                .conversationId,
+                                        startedAt =
+                                            conversation.startedAt
                                     )
                                 )
                             }
@@ -1030,10 +1177,26 @@ class LiveConversationMachine(
                                             provider
                                     Transition(
                                         State.CreatingSession(
-                                            excluded
+                                            excludedProviders =
+                                                excluded,
+                                            context =
+                                                conversation.context,
+                                            conversationId =
+                                                conversation
+                                                    .conversationId,
+                                            startedAt =
+                                                conversation.startedAt
                                         ),
                                         Effect.CreateSession(
-                                            excluded
+                                            excludedProviders =
+                                                excluded,
+                                            context =
+                                                conversation.context,
+                                            conversationId =
+                                                conversation
+                                                    .conversationId,
+                                            startedAt =
+                                                conversation.startedAt
                                         )
                                     )
                                 } else {
@@ -1058,10 +1221,26 @@ class LiveConversationMachine(
                                         .excludedProviders + provider
                                 Transition(
                                     State.CreatingSession(
-                                        excluded
+                                        excludedProviders =
+                                            excluded,
+                                        context =
+                                            conversation.context,
+                                        conversationId =
+                                            conversation
+                                                .conversationId,
+                                        startedAt =
+                                            conversation.startedAt
                                     ),
                                     Effect.CreateSession(
-                                        excluded
+                                        excludedProviders =
+                                            excluded,
+                                        context =
+                                            conversation.context,
+                                        conversationId =
+                                            conversation
+                                                .conversationId,
+                                        startedAt =
+                                            conversation.startedAt
                                     )
                                 )
                             }
@@ -1084,7 +1263,15 @@ class LiveConversationMachine(
                                         conversation
                                     ),
                                     Effect.CreateSession(
-                                        reconnectProviders
+                                        excludedProviders =
+                                            reconnectProviders,
+                                        context =
+                                            conversation.context,
+                                        conversationId =
+                                            conversation
+                                                .conversationId,
+                                        startedAt =
+                                            conversation.startedAt
                                     )
                                 )
                             }
@@ -1264,7 +1451,7 @@ fun liveConversationActors(
 
     return LiveConversationMachine.Actors(
         requestMicrophonePermission = permissionGateway::request,
-        createSession = { excludedProviders, sdpOffer ->
+        createSession = { excludedProviders, sdpOffer, sessionContext ->
             val offer = if (sdpOffer != null) {
                 sdpOffer
             } else {
@@ -1733,7 +1920,8 @@ fun liveConversationActors(
                 sdpOffer = offer,
                 excludedProviders = excludedProviders
                     .sortedBy { it.value }
-                    .ifEmpty { null }
+                    .ifEmpty { null },
+                context = sessionContext
             )
             when (
                 val result = TransitionTransportMachine.perform(
@@ -2988,7 +3176,14 @@ fun liveConversationActors(
             }
         },
         stopAudio = { audioIo.value.stop() },
-        flushPlayback = { audioIo.value.flushPlayback() }
+        flushPlayback = { audioIo.value.flushPlayback() },
+        saveConversation = { conversation ->
+            withContext(Dispatchers.IO) {
+                ConversationStore(
+                    context.applicationContext
+                ).save(conversation)
+            }
+        }
     )
 }
 
@@ -3320,4 +3515,293 @@ private class LiveAudioIo(context: Context) {
         private const val SAMPLE_RATE = 24_000
         private const val FRAME_BYTES = 24_000 / 10 * 2
     }
+}
+
+@Serializable
+data class ConversationMessage(
+    val role: String,
+    val text: String
+)
+
+@Serializable
+data class ConversationRecord(
+    val id: String,
+    val userId: String,
+    val provider: String,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val messages: List<ConversationMessage>
+) {
+    val title: String
+        get() {
+            val source =
+                messages.firstOrNull { it.role == "user" }?.text
+                    ?: messages.firstOrNull()?.text
+                    ?: "Conversation"
+            return source.take(60)
+        }
+
+    val messageCount: Int
+        get() = messages.size
+
+    val contextText: String
+        get() {
+            val text = messages.takeLast(20).joinToString("\n") {
+                val speaker =
+                    when (it.role) {
+                        "user" -> "You"
+                        "assistant" -> "Agent P"
+                        else -> "System"
+                    }
+                "$speaker: ${it.text}"
+            }
+            val context =
+                "Continue from this earlier conversation. Do not " +
+                    "acknowledge or repeat this context unless the " +
+                    "user asks; wait for the user's next message.\n\n" +
+                    text
+            return context.takeLast(12_000)
+        }
+}
+
+class ConversationStore(context: Context) {
+    private val file =
+        java.io.File(context.filesDir, "conversations.json")
+    private val json = Json {
+        ignoreUnknownKeys = true
+        prettyPrint = true
+    }
+
+    fun list(userId: String): List<ConversationRecord> =
+        synchronized(lock) {
+            read()
+                .filter { it.userId == userId }
+                .sortedByDescending { it.updatedAt }
+        }
+
+    fun save(conversation: ConversationRecord) {
+        synchronized(lock) {
+            val existing = read().firstOrNull {
+                it.userId == conversation.userId &&
+                    it.id == conversation.id
+            }
+            if (existing != null &&
+                existing.updatedAt > conversation.updatedAt
+            ) {
+                return
+            }
+            val conversations =
+                read().filterNot {
+                    it.userId == conversation.userId &&
+                        it.id == conversation.id
+                } + conversation
+            write(conversations)
+        }
+    }
+
+    fun delete(userId: String, conversationId: String) {
+        synchronized(lock) {
+            write(
+                read().filterNot {
+                    it.userId == userId && it.id == conversationId
+                }
+            )
+        }
+    }
+
+    private fun read(): List<ConversationRecord> {
+        if (!file.exists()) {
+            return emptyList()
+        }
+        return json.decodeFromString(
+            file.readText()
+        )
+    }
+
+    private fun write(conversations: List<ConversationRecord>) {
+        val serialized = json.encodeToString(conversations)
+        val temporary =
+            java.io.File(
+                file.parentFile,
+                "${file.name}.tmp"
+            )
+        temporary.writeText(serialized)
+        if (!temporary.renameTo(file)) {
+            file.writeText(serialized)
+            temporary.delete()
+        }
+    }
+
+    companion object {
+        private val lock = Any()
+    }
+}
+
+class ConversationHistoryMachine(
+    private val userId: String,
+    initialState: State = State.Loading,
+    private val actors: Actors,
+    private val scope: CoroutineScope
+) {
+    sealed interface State {
+        data object Loading : State
+        data class Ready(
+            val conversations: List<ConversationRecord>
+        ) : State
+        data class Failed(val message: String) : State
+    }
+
+    sealed interface Event {
+        data object Appeared : Event
+        data class ConversationsLoaded(
+            val conversations: List<ConversationRecord>
+        ) : Event
+        data class LoadFailed(val message: String) : Event
+        data class DeleteRequested(
+            val conversationId: String
+        ) : Event
+        data class DeleteSucceeded(
+            val conversationId: String
+        ) : Event
+        data class DeleteFailed(val message: String) : Event
+    }
+
+    sealed interface Effect {
+        data object Load : Effect
+        data class Delete(
+            val conversationId: String
+        ) : Effect
+    }
+
+    data class Transition(
+        val state: State,
+        val effect: Effect? = null
+    )
+
+    data class Actors(
+        val list: suspend () -> List<ConversationRecord>,
+        val delete: suspend (String) -> Unit
+    )
+
+    private val _state =
+        MutableStateFlow(initialState)
+    val state: StateFlow<State> =
+        _state.asStateFlow()
+
+    fun send(event: Event) {
+        val transition = transition(_state.value, event)
+        _state.value = transition.state
+        transition.effect?.let(::run)
+    }
+
+    private fun run(effect: Effect) {
+        scope.launch {
+            when (effect) {
+                Effect.Load -> {
+                    try {
+                        send(
+                            Event.ConversationsLoaded(
+                                actors.list()
+                            )
+                        )
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (error: Throwable) {
+                        send(
+                            Event.LoadFailed(
+                                error.message
+                                    ?: error.toString()
+                            )
+                        )
+                    }
+                }
+                is Effect.Delete -> {
+                    try {
+                        actors.delete(effect.conversationId)
+                        send(
+                            Event.DeleteSucceeded(
+                                effect.conversationId
+                            )
+                        )
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (error: Throwable) {
+                        send(
+                            Event.DeleteFailed(
+                                error.message
+                                    ?: error.toString()
+                            )
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    companion object {
+        fun transition(
+            from: State,
+            on: Event
+        ): Transition =
+            when (from) {
+                State.Loading ->
+                    when (on) {
+                        Event.Appeared ->
+                            Transition(State.Loading, Effect.Load)
+                        is Event.ConversationsLoaded ->
+                            Transition(State.Ready(on.conversations))
+                        is Event.LoadFailed ->
+                            Transition(State.Failed(on.message))
+                        else -> Transition(from)
+                    }
+                is State.Ready ->
+                    when (on) {
+                        Event.Appeared ->
+                            Transition(State.Loading, Effect.Load)
+                        is Event.ConversationsLoaded ->
+                            Transition(State.Ready(on.conversations))
+                        is Event.LoadFailed ->
+                            Transition(State.Failed(on.message))
+                        is Event.DeleteRequested ->
+                            Transition(from, Effect.Delete(on.conversationId))
+                        is Event.DeleteSucceeded ->
+                            Transition(
+                                State.Ready(
+                                    from.conversations.filterNot {
+                                        it.id == on.conversationId
+                                    }
+                                )
+                            )
+                        is Event.DeleteFailed ->
+                            Transition(State.Failed(on.message))
+                    }
+                is State.Failed ->
+                    when (on) {
+                        Event.Appeared ->
+                            Transition(State.Loading, Effect.Load)
+                        else -> Transition(from)
+                    }
+            }
+    }
+}
+
+fun liveConversationHistoryActors(
+    context: Context,
+    userId: String
+): ConversationHistoryMachine.Actors {
+    val applicationContext = context.applicationContext
+    return ConversationHistoryMachine.Actors(
+        list = {
+            withContext(Dispatchers.IO) {
+                ConversationStore(applicationContext)
+                    .list(userId)
+            }
+        },
+        delete = { conversationId ->
+            withContext(Dispatchers.IO) {
+                ConversationStore(applicationContext)
+                    .delete(userId, conversationId)
+            }
+        }
+    )
 }

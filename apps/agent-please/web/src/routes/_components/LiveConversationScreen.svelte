@@ -12,6 +12,7 @@
 
   type LiveConversationScreenProps = {
     userId: string;
+    initialContext?: string;
     initialSnapshot?: SnapshotFrom<typeof liveConversationMachine>;
     interactive?: boolean;
     ports?: LiveConversationPorts;
@@ -19,13 +20,14 @@
 
   let {
     userId,
+    initialContext = '',
     initialSnapshot,
     interactive = true,
     ports = browserLiveConversationPorts
   }: LiveConversationScreenProps = $props();
 
   const { snapshot, send } = useMachine(liveConversationMachine, {
-    input: untrack(() => ({ userId, ports })),
+    input: untrack(() => ({ userId, ports, initialContext })),
     snapshot: untrack(() => initialSnapshot)
   });
 

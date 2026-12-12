@@ -67,6 +67,7 @@ export interface LiveSessionRequestedCommand {
   sessionId: string;
   sdpOffer?: string;
   excludedProviders?: LiveProvider[];
+  context?: string;
 }
 
 export interface ThinkingSessionRequestedCommand {
@@ -259,7 +260,12 @@ export type ThinkingSessionResult =
   | { ok: false; error: { code: string; message: string; retryable: boolean } };
 
 export type LiveTicketConsumeResult =
-  | { ok: true; kind: 'liveTicket'; provider: LiveProvider }
+  | {
+      ok: true;
+      kind: 'liveTicket';
+      provider: LiveProvider;
+      context?: string;
+    }
   | { ok: false; error: { code: string; message: string; retryable: boolean } };
 
 export type PairingStartResult =
@@ -560,9 +566,20 @@ export const userMachine = setup({
               ticket TEXT PRIMARY KEY,
               user_id TEXT NOT NULL REFERENCES user_profile(id) ON DELETE CASCADE,
               provider TEXT NOT NULL,
+              context TEXT,
               expires_at INTEGER NOT NULL
             ) STRICT
           `);
+          const liveTicketColumns = sql
+            .exec<{ name: string }>('PRAGMA table_info(live_tickets)')
+            .toArray();
+          if (
+            !liveTicketColumns.some(
+              (column) => column.name === 'context'
+            )
+          ) {
+            sql.exec('ALTER TABLE live_tickets ADD COLUMN context TEXT');
+          }
           sql.exec(`
             CREATE TABLE IF NOT EXISTS device_pairings (
               id TEXT PRIMARY KEY,
@@ -911,7 +928,10 @@ export const userMachine = setup({
         };
         const result = await createLiveProviderSession(input.environment, user, {
           sdpOffer: input.command.sdpOffer,
-          excludedProviders: input.command.excludedProviders ?? []
+          excludedProviders: input.command.excludedProviders ?? [],
+          ...(input.command.context
+            ? { systemInstructions: input.command.context }
+            : {})
         });
         if (result.relayTicket) {
           input.storage.sql.exec(
@@ -919,10 +939,11 @@ export const userMachine = setup({
             Date.now()
           );
           input.storage.sql.exec(
-            'INSERT OR REPLACE INTO live_tickets (ticket, user_id, provider, expires_at) VALUES (?, ?, ?, ?)',
+            'INSERT OR REPLACE INTO live_tickets (ticket, user_id, provider, context, expires_at) VALUES (?, ?, ?, ?, ?)',
             result.relayTicket,
             user.id,
             result.provider,
+            input.command.context ?? null,
             Date.now() + 60_000
           );
         }
@@ -997,9 +1018,10 @@ export const userMachine = setup({
           .exec<{
             user_id: string;
             provider: LiveProvider;
+            context: string | null;
             expires_at: number;
           }>(
-            'SELECT user_id, provider, expires_at FROM live_tickets WHERE ticket = ?',
+            'SELECT user_id, provider, context, expires_at FROM live_tickets WHERE ticket = ?',
             input.command.ticket
           )
           .toArray()[0];
@@ -1021,7 +1043,12 @@ export const userMachine = setup({
           'DELETE FROM live_tickets WHERE ticket = ?',
           input.command.ticket
         );
-        return { ok: true, kind: 'liveTicket', provider: ticket.provider };
+        return {
+          ok: true,
+          kind: 'liveTicket',
+          provider: ticket.provider,
+          ...(ticket.context ? { context: ticket.context } : {})
+        };
       })
     ),
     revokeSession: fromPromise<SessionResult, SessionInput>(async ({ input }) =>
@@ -2968,6 +2995,7 @@ type UserFetchContext = {
   user: PasskeyUser | null;
   clientSocket: WebSocket | null;
   serverSocket: WebSocket | null;
+  context: string;
   response: Response | null;
 };
 
@@ -2977,13 +3005,15 @@ const relayAttachment = fromPromise<
     environment: WorkerEnvironment;
     serverSocket: WebSocket;
     user: PasskeyUser;
+    context: string;
   }
 >(async ({ input }) => {
   try {
     await attachVertexRelay(
       input.environment,
       input.serverSocket,
-      input.user
+      input.user,
+      { systemInstructions: input.context }
     );
   } catch (error) {
     const liveError = error instanceof LiveProviderError ? error : null;
@@ -3068,6 +3098,17 @@ export const userFetchMachine = setup({
     user: null,
     clientSocket: null,
     serverSocket: null,
+    context: (() => {
+      try {
+        const encoded =
+          input.request.headers.get('x-agent-please-live-context');
+        return encoded
+          ? new TextDecoder().decode(isoBase64URL.toBuffer(encoded))
+          : '';
+      } catch {
+        return '';
+      }
+    })(),
     response: null
   }),
   initial: 'validating',
@@ -3219,7 +3260,8 @@ export const userFetchMachine = setup({
             input: {
               environment: context.environment,
               serverSocket: context.serverSocket as WebSocket,
-              user: context.user as PasskeyUser
+              user: context.user as PasskeyUser,
+              context: context.context
             }
           }).start();
           relayActor.subscribe({

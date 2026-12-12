@@ -30,6 +30,7 @@ export type TransitionRequest =
       payload: {
         sdpOffer?: string;
         excludedProviders?: LiveProvider[];
+        context?: string;
       };
     }
   | {
@@ -395,8 +396,12 @@ export const transitionRequestMachine = setup({
             const payload = context.envelope?.payload ?? {};
             const sdpOffer = payload.sdpOffer;
             const excludedProviders = payload.excludedProviders;
+            const conversationContext = payload.context;
             return !(
               (sdpOffer !== undefined && typeof sdpOffer !== 'string') ||
+              (conversationContext !== undefined &&
+                (typeof conversationContext !== 'string' ||
+                  conversationContext.length > 12_000)) ||
               (excludedProviders !== undefined &&
                 (!Array.isArray(excludedProviders) ||
                   excludedProviders.some(
@@ -413,6 +418,7 @@ export const transitionRequestMachine = setup({
               const payload = context.envelope?.payload ?? {};
               const sdpOffer = payload.sdpOffer;
               const excludedProviders = payload.excludedProviders;
+              const conversationContext = payload.context;
               return {
                 type: 'live.session.requested',
                 payload: {
@@ -422,6 +428,9 @@ export const transitionRequestMachine = setup({
                         excludedProviders:
                           excludedProviders as LiveProvider[]
                       }
+                    : {}),
+                  ...(typeof conversationContext === 'string'
+                    ? { context: conversationContext }
                     : {})
                 }
               };

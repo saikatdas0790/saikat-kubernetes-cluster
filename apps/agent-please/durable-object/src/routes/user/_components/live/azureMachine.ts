@@ -116,8 +116,14 @@ export const azureMachine = setup({
           }
         }
       };
-      if (input.environment.LIVE_SYSTEM_INSTRUCTIONS !== undefined) {
-        session.instructions = input.environment.LIVE_SYSTEM_INSTRUCTIONS;
+      const instructions = [
+        input.environment.LIVE_SYSTEM_INSTRUCTIONS?.trim(),
+        input.options.systemInstructions?.trim()
+      ]
+        .filter((value): value is string => Boolean(value))
+        .join('\n\n');
+      if (instructions.length > 0) {
+        session.instructions = instructions;
       }
 
       const fetchImpl =

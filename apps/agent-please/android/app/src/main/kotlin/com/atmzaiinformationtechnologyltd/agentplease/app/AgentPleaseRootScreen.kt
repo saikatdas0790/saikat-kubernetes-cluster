@@ -1,5 +1,6 @@
 package com.atmzaiinformationtechnologyltd.agentplease.app
 
+import android.net.Uri
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -22,6 +23,9 @@ import com.atmzaiinformationtechnologyltd.agentplease.routes.deviceenrollment.De
 import com.atmzaiinformationtechnologyltd.agentplease.routes.home.HomeMachine
 import com.atmzaiinformationtechnologyltd.agentplease.routes.home.HomeScreen
 import com.atmzaiinformationtechnologyltd.agentplease.routes.home.liveHomeActors
+import com.atmzaiinformationtechnologyltd.agentplease.routes.live.ConversationDetailRoute
+import com.atmzaiinformationtechnologyltd.agentplease.routes.live.ConversationHistoryRoute
+import com.atmzaiinformationtechnologyltd.agentplease.routes.live.ConversationRecord
 import com.atmzaiinformationtechnologyltd.agentplease.routes.live.LiveConversationRoute
 import com.atmzaiinformationtechnologyltd.agentplease.routes.settings.AccountSettingsRoute
 import com.atmzaiinformationtechnologyltd.agentplease.shared.theme.AgentPleaseTheme
@@ -144,17 +148,88 @@ fun AgentPleaseRootRoute(
                 onOpenSettings = {
                     navController.navigate("settings")
                 },
+                onOpenHistory = { userId ->
+                    navController.navigate("history/$userId")
+                },
+                onOpenConversation = { userId, conversation ->
+                    navController.navigate(
+                        "conversation/$userId/${conversation.id}"
+                    )
+                },
                 onSignedOut = {
                     authMachine.send(AuthMachine.Event.SessionCleared)
                 }
             )
         }
-        composable("live") {
+        composable(
+            route = "live?context={context}",
+            arguments = listOf(
+                navArgument("context") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                }
+            )
+        ) { backStackEntry ->
             LiveConversationRoute(
                 transportActors = transportActors,
                 onBack = { navController.popBackStack() },
                 isSignedIn =
-                    authState is AuthMachine.State.Authenticated
+                    authState is AuthMachine.State.Authenticated,
+                userId = (authState as?
+                    AuthMachine.State.Authenticated)?.user?.id
+                    ?: "anonymous",
+                initialContext = backStackEntry.arguments
+                    ?.getString("context")
+            )
+        }
+        composable(
+            route = "history/{userId}",
+            arguments = listOf(
+                navArgument("userId") {
+                    type = NavType.StringType
+                }
+            )
+        ) { backStackEntry ->
+            val userId = backStackEntry.arguments
+                ?.getString("userId")
+                .orEmpty()
+            ConversationHistoryRoute(
+                userId = userId,
+                onBack = { navController.popBackStack() },
+                onOpenConversation = { conversation ->
+                    navController.navigate(
+                        "conversation/$userId/${conversation.id}"
+                    )
+                }
+            )
+        }
+        composable(
+            route = "conversation/{userId}/{conversationId}",
+            arguments = listOf(
+                navArgument("userId") {
+                    type = NavType.StringType
+                },
+                navArgument("conversationId") {
+                    type = NavType.StringType
+                }
+            )
+        ) { backStackEntry ->
+            val userId = backStackEntry.arguments
+                ?.getString("userId")
+                .orEmpty()
+            val conversationId = backStackEntry.arguments
+                ?.getString("conversationId")
+                .orEmpty()
+            ConversationDetailRoute(
+                userId = userId,
+                conversationId = conversationId,
+                onBack = { navController.popBackStack() },
+                onContinue = { context ->
+                    navController.navigate(
+                        "live?context=${Uri.encode(context)}"
+                    )
+                }
             )
         }
         composable("settings") {
@@ -199,6 +274,11 @@ fun AgentPleaseRootScreen(
     onLinkDevice: (String) -> Unit,
     onStartLiveConversation: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenHistory: (String) -> Unit = {},
+    onOpenConversation: (
+        String,
+        ConversationRecord
+    ) -> Unit = { _, _ -> },
     onSignedOut: () -> Unit,
     modifier: Modifier = Modifier,
     previewHomeState: HomeMachine.State? = null
@@ -210,6 +290,8 @@ fun AgentPleaseRootScreen(
             onLinkDevice = onLinkDevice,
             onStartLiveConversation = onStartLiveConversation,
             onOpenSettings = onOpenSettings,
+            onOpenHistory = onOpenHistory,
+            onOpenConversation = onOpenConversation,
             modifier = modifier
         )
     } else if (authState is AuthMachine.State.Authenticated) {
@@ -240,6 +322,8 @@ fun AgentPleaseRootScreen(
             onLinkDevice = onLinkDevice,
             onStartLiveConversation = onStartLiveConversation,
             onOpenSettings = onOpenSettings,
+            onOpenHistory = onOpenHistory,
+            onOpenConversation = onOpenConversation,
             modifier = modifier
         )
     } else {

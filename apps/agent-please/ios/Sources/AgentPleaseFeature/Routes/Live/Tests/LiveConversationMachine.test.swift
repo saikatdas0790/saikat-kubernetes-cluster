@@ -503,4 +503,128 @@ struct LiveConversationMachineTests {
         ])
         #expect(providers == [.vertexGemini, .amazonNovaSonic])
     }
+
+    @Test func savedConversationsKeepTheLatestTranscript() async throws {
+        actor Recorder {
+            var conversations: [SavedConversation] = []
+
+            func record(_ conversation: SavedConversation) {
+                conversations.append(conversation)
+            }
+        }
+
+        let recorder = Recorder()
+        let session = liveSession(
+            transcripts: [
+                LiveConversationMachine.Transcript(
+                    role: .user,
+                    text: "Plan my week"
+                ),
+                LiveConversationMachine.Transcript(
+                    role: .assistant,
+                    text: "Here is a plan."
+                ),
+            ]
+        )
+        let actors = LiveConversationMachine.Actors(
+            saveConversation: { conversation in
+                await recorder.record(conversation)
+            }
+        )
+        let machine = LiveConversationMachine(
+            userID: "user-id",
+            state: .listening(session),
+            actors: actors
+        )
+
+        machine.send(.endRequested)
+        try await waitForLiveState(machine) {
+            if case .ended = $0.state {
+                return true
+            }
+            return false
+        }
+
+        let clock = ContinuousClock()
+        let deadline = clock.now.advanced(by: .seconds(1))
+        while await recorder.conversations.isEmpty,
+              clock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        let saved = await recorder.conversations
+        #expect(saved.count == 1)
+        #expect(saved.first?.userID == "user-id")
+        #expect(saved.first?.id == "session-id")
+        #expect(saved.first?.title == "Plan my week")
+        #expect(saved.first?.messageCount == 2)
+        #expect(
+            saved.first?.contextText.contains(
+                "Continue from this earlier conversation."
+            ) == true
+        )
+        #expect(
+            saved.first?.contextText.contains(
+                "You: Plan my week"
+            ) == true
+        )
+        #expect(
+            saved.first?.contextText.contains(
+                "Agent P: Here is a plan."
+            ) == true
+        )
+    }
+
+    @Test func continuationContextIsSentWithTheSessionRequest() async throws {
+        actor Recorder {
+            var requests: [LiveConversationMachine.SessionRequest] = []
+
+            func record(
+                _ request: LiveConversationMachine.SessionRequest
+            ) {
+                requests.append(request)
+            }
+        }
+
+        let recorder = Recorder()
+        let session = liveSession()
+        let actors = LiveConversationMachine.Actors(
+            createSession: { _, request, _ in
+                await recorder.record(request)
+                return session
+            },
+            connect: { _, _ in idleConnection() },
+            nextFrame: { _ in
+                try await Task.sleep(for: .seconds(60))
+                return nil
+            },
+            startAudio: { _, _ in
+                AsyncStream { continuation in
+                    continuation.finish()
+                }
+            }
+        )
+        let machine = LiveConversationMachine(
+            userID: "user-id",
+            initialContext: "Earlier conversation context",
+            actors: actors
+        )
+
+        machine.send(.startRequested)
+        machine.send(.permissionResolved(granted: true, message: nil))
+        try await waitForLiveState(machine) {
+            if case .listening = $0.state {
+                return true
+            }
+            return false
+        }
+
+        let requests = await recorder.requests
+        #expect(requests.count == 1)
+        #expect(
+            requests.first?.context
+                == "Earlier conversation context"
+        )
+        #expect(requests.first?.conversationID != nil)
+        #expect(requests.first?.startedAt != nil)
+    }
 }

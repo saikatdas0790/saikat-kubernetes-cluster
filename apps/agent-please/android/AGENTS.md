@@ -14,7 +14,7 @@ Mirror the web route hierarchy and iOS feature folders:
 - `routes/home/` — signed-in home machine and screen.
 - `routes/deviceenrollment/` — device-linking route, pairing machine, QR rendering, screen.
 - `routes/settings/` — WebAuthn account metadata editing. `AccountSettingsMachine` writes one user-entered value to both `user.name` and `user.displayName`, then sends `SignalCurrentUserDetailsRequest` on Android 15+ where Credential Manager supports it; the signal is account-wide and best-effort, not a per-passkey rename. The value is not a uniqueness key.
-- `routes/live/` — `LiveConversationMachine.kt` owns state, transitions, transport actors, and audio actors; `LiveConversationScreen.kt` is the UI. Transcript fragments from one speaker form one bubble per turn; the transcript scrolls independently and follows new text while the call controls stay pinned below it. Tests are separate.
+- `routes/live/` — `LiveConversationMachine.kt` owns state, transitions, transport actors, and audio actors; `LiveConversationScreen.kt` is the UI. Transcript fragments from one speaker form one bubble per turn; the transcript scrolls independently and follows new text while the call controls stay pinned below it. `ConversationStore` saves transcripts to app-private `conversations.json`; `ConversationHistoryMachine` owns recent-first list/delete state, and the history/detail composables use it for local transcript review and deletion. Continuing starts a new live session with a bounded recent transcript passed as `LiveSessionRequest.context`. Tests are separate.
 - `shared/transport/` — generated OpenAPI bindings and the transition transport.
 - `shared/theme/` — brand-token Material color schemes.
 - `components/atoms|organisms/` — reusable native controls, promoted only after
@@ -113,7 +113,11 @@ surface and permission launcher.
 `AgentPleaseRootRoute` owns the Navigation Compose back stack. Route-level
 Done/Close actions must call the route's `onBack` (which pops the stack), not only
 send a machine event that resets the screen in place. System back and top-bar
-back must reach the same destination.
+back must reach the same destination. The signed-in home includes recent
+conversations, and the `history/{userId}` and
+`conversation/{userId}/{conversationId}` routes open the full list and transcript
+detail. The live route accepts an optional `context` query argument for
+continuation.
 
 ## Build and test
 

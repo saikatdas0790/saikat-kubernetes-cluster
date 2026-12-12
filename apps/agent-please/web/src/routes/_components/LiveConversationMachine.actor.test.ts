@@ -60,6 +60,7 @@ function createHarness() {
       transportInput = input;
       return connection;
     }),
+    saveConversation: vi.fn(async () => {}),
     now: () => 1_000
   };
 

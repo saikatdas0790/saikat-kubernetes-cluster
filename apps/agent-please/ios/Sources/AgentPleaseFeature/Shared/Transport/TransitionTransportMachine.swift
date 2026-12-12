@@ -321,7 +321,8 @@ public nonisolated struct TransitionTransportMachine: TransitionTransport {
                                 )
                             }
                             return generated
-                        }
+                        },
+                        context: request.context
                     )
                 )
             )

@@ -585,7 +585,14 @@ export const vertexMachine = setup({
             environment.VERTEX_LIVE_MODEL.trim().length > 0
               ? environment.VERTEX_LIVE_MODEL.trim()
               : DEFAULT_VERTEX_LIVE_MODEL,
-          systemInstructions: environment.LIVE_SYSTEM_INSTRUCTIONS
+          systemInstructions: [
+            environment.LIVE_SYSTEM_INSTRUCTIONS?.trim(),
+            context.operation.type === 'relay.attach'
+              ? context.operation.options.systemInstructions?.trim()
+              : undefined
+          ]
+            .filter((value): value is string => Boolean(value))
+            .join('\n\n')
         };
       } else {
         return {};
