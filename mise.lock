@@ -80,7 +80,7 @@ checksum = "sha256:b71cb83e77382ae06700840a2ee647550637d437e0b42a72ddb2c4769000d
 url = "https://awscli.amazonaws.com/AWSCLIV2-2.43.3.pkg"
 
 [[tools.azure-cli]]
-version = "2.94.0"
+version = "2.94.1"
 backend = "pypi:azure-cli"
 
 [tools.azure-cli.options]
