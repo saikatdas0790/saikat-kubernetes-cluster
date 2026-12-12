@@ -15,6 +15,7 @@ public final class HomeMachine {
         case signOutRequested
         case signOutCompleted
         case signOutFailed(String)
+        case userUpdated(PasskeyUser)
     }
 
     public nonisolated enum Effect: Equatable, Sendable {
@@ -70,6 +71,10 @@ public final class HomeMachine {
         case (.signingOut, .signOutCompleted):
             Transition(state: .signedOut)
         case let (.signingOut(user), .signOutFailed(message)):
+            Transition(state: .failed(user, message))
+        case let (.signedIn, .userUpdated(user)):
+            Transition(state: .signedIn(user))
+        case let (.failed(_, message), .userUpdated(user)):
             Transition(state: .failed(user, message))
         default:
             Transition(state: state)

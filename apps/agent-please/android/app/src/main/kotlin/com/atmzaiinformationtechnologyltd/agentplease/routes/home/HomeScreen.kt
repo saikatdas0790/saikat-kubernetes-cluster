@@ -33,6 +33,7 @@ fun HomeScreen(
     onEvent: (HomeMachine.Event) -> Unit,
     onLinkDevice: (String) -> Unit,
     onStartLiveConversation: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Scaffold(
@@ -69,7 +70,8 @@ fun HomeScreen(
                             onEvent = onEvent,
                             onLinkDevice = onLinkDevice,
                             onStartLiveConversation =
-                                onStartLiveConversation
+                                onStartLiveConversation,
+                            onOpenSettings = onOpenSettings
                         )
                     is HomeMachine.State.SigningOut ->
                         CircularProgressIndicator()
@@ -83,7 +85,8 @@ fun HomeScreen(
                                 onEvent = onEvent,
                                 onLinkDevice = onLinkDevice,
                                 onStartLiveConversation =
-                                    onStartLiveConversation
+                                    onStartLiveConversation,
+                                onOpenSettings = onOpenSettings
                             )
                             Text(
                                 text = state.message,
@@ -107,7 +110,8 @@ private fun HomeContent(
     user: PasskeyUser,
     onEvent: (HomeMachine.Event) -> Unit,
     onLinkDevice: (String) -> Unit,
-    onStartLiveConversation: () -> Unit
+    onStartLiveConversation: () -> Unit,
+    onOpenSettings: () -> Unit
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -133,6 +137,10 @@ private fun HomeContent(
             onClick = { onLinkDevice(user.id) }
         )
         BrandSecondaryButton(
+            text = "Account settings",
+            onClick = onOpenSettings
+        )
+        BrandSecondaryButton(
             text = "Sign out",
             onClick = { onEvent(HomeMachine.Event.SignOutRequested) }
         )
@@ -153,7 +161,8 @@ private fun HomeScreenSignedInPreview() {
             state = HomeMachine.State.SignedIn(previewUser),
             onEvent = {},
             onLinkDevice = {},
-            onStartLiveConversation = {}
+            onStartLiveConversation = {},
+            onOpenSettings = {}
         )
     }
 }
@@ -169,7 +178,8 @@ private fun HomeScreenFailedPreview() {
             ),
             onEvent = {},
             onLinkDevice = {},
-            onStartLiveConversation = {}
+            onStartLiveConversation = {},
+            onOpenSettings = {}
         )
     }
 }

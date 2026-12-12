@@ -91,6 +91,14 @@ export interface SessionRevokeCommand {
   sessionId: string;
 }
 
+export interface AccountProfileUpdateCommand {
+  type: 'account.profile.update';
+  commandId: string;
+  userId: string;
+  name: string;
+  displayName: string;
+}
+
 export interface PairingStartCommand {
   type: 'pairing.start';
   commandId: string;
@@ -181,6 +189,7 @@ export type UserCommand =
   | ThinkingSessionRequestedCommand
   | LiveTicketConsumeCommand
   | SessionRevokeCommand
+  | AccountProfileUpdateCommand
   | PairingStartCommand
   | PairingStatusCommand
   | PairingCancelCommand
@@ -225,6 +234,10 @@ export type LoginResult =
 
 export type SessionResult =
   | { ok: true; kind: 'session'; user: PasskeyUser }
+  | { ok: false; error: { code: string; message: string; retryable: boolean } };
+
+export type AccountProfileResult =
+  | { ok: true; kind: 'accountProfile'; user: PasskeyUser }
   | { ok: false; error: { code: string; message: string; retryable: boolean } };
 
 export type LiveSessionResult =
@@ -304,6 +317,7 @@ export type UserResult =
   | RegistrationResult
   | LoginResult
   | SessionResult
+  | AccountProfileResult
   | LiveSessionResult
   | ThinkingSessionResult
   | LiveTicketConsumeResult
@@ -384,6 +398,11 @@ type PersistLoginInput = {
 type SessionInput = {
   storage: DurableObjectStorage;
   command: SessionReadCommand | Extract<UserCommand, { type: 'session.revoke' }>;
+};
+
+type AccountProfileUpdateInput = {
+  storage: DurableObjectStorage;
+  command: AccountProfileUpdateCommand;
 };
 
 type LiveSessionInput = {
@@ -1038,6 +1057,84 @@ export const userMachine = setup({
             displayName: userRow.display_name
           }
         };
+      })
+    ),
+    updateAccountProfile: fromPromise<
+      AccountProfileResult,
+      AccountProfileUpdateInput
+    >(async ({ input }) =>
+      input.storage.transactionSync(() => {
+        const { sql } = input.storage;
+        const existingCommand = sql
+          .exec<{ result_json: string }>(
+            'SELECT result_json FROM processed_commands WHERE command_id = ?',
+            input.command.commandId
+          )
+          .toArray()[0];
+        if (existingCommand) {
+          return JSON.parse(
+            existingCommand.result_json
+          ) as AccountProfileResult;
+        }
+        const name = input.command.name.trim();
+        const displayName = input.command.displayName.trim();
+        if (
+          name.length === 0 ||
+          name.length > 200 ||
+          displayName.length === 0 ||
+          displayName.length > 200 ||
+          /[\u0000-\u001f\u007f]/.test(name) ||
+          /[\u0000-\u001f\u007f]/.test(displayName)
+        ) {
+          return {
+            ok: false,
+            error: {
+              code: 'invalid_account_profile',
+              message:
+                'The account name and display name must each be between 1 and 200 characters.',
+              retryable: false
+            }
+          };
+        }
+        const existingUser = sql
+          .exec<{ id: string }>(
+            'SELECT id FROM user_profile WHERE id = ?',
+            input.command.userId
+          )
+          .toArray()[0];
+        if (!existingUser) {
+          return {
+            ok: false,
+            error: {
+              code: 'user_not_found',
+              message: 'The user is not registered.',
+              retryable: false
+            }
+          };
+        }
+        sql.exec(
+          'UPDATE user_profile SET name = ?, display_name = ? WHERE id = ?',
+          name,
+          displayName,
+          input.command.userId
+        );
+        const result: AccountProfileResult = {
+          ok: true,
+          kind: 'accountProfile',
+          user: {
+            id: input.command.userId,
+            name,
+            displayName
+          }
+        };
+        sql.exec(
+          'INSERT INTO processed_commands (command_id, command_type, result_json, created_at) VALUES (?, ?, ?, ?)',
+          input.command.commandId,
+          'account.profile.update',
+          JSON.stringify(result),
+          Date.now()
+        );
+        return result;
       })
     ),
     startPairing: fromPromise<UserResult, PairingStartInput>(async ({ input }) => {
@@ -1923,6 +2020,12 @@ export const userMachine = setup({
         },
         {
           guard: ({ context }) =>
+            context.queuedCommands[0]?.type === 'account.profile.update',
+          target: 'updatingAccountProfile',
+          actions: 'dequeueCommand'
+        },
+        {
+          guard: ({ context }) =>
             context.queuedCommands[0]?.type === 'live.session.requested',
           target: 'requestingLiveSession',
           actions: 'dequeueCommand'
@@ -1999,6 +2102,10 @@ export const userMachine = setup({
         },
         'session.read': {
           target: 'readingSession',
+          actions: 'activateCommand'
+        },
+        'account.profile.update': {
+          target: 'updatingAccountProfile',
           actions: 'activateCommand'
         },
         'live.session.requested': {
@@ -2245,6 +2352,47 @@ export const userMachine = setup({
                   event.error instanceof Error
                     ? event.error.message
                     : 'The session could not be read.',
+                retryable: true
+              }
+            })
+          })
+        }
+      }
+    },
+    updatingAccountProfile: {
+      on: {
+        '*': { actions: 'queueCommand' }
+      },
+      invoke: {
+        src: 'updateAccountProfile',
+        input: ({ context }) => {
+          if (context.activeCommand?.type !== 'account.profile.update') {
+            throw new Error('An account profile update command is required.');
+          }
+          return { storage: context.storage, command: context.activeCommand };
+        },
+        onDone: [
+          {
+            guard: ({ event }) => event.output.ok,
+            target: 'completed',
+            actions: assign({ result: ({ event }) => event.output })
+          },
+          {
+            target: 'failed',
+            actions: assign({ result: ({ event }) => event.output })
+          }
+        ],
+        onError: {
+          target: 'failed',
+          actions: assign({
+            result: ({ event }) => ({
+              ok: false,
+              error: {
+                code: 'account_profile_update_failed',
+                message:
+                  event.error instanceof Error
+                    ? event.error.message
+                    : 'The account profile could not be updated.',
                 retryable: true
               }
             })

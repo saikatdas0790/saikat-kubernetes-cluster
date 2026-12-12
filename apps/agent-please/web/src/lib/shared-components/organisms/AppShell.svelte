@@ -14,7 +14,8 @@
   const navigationLinks = [
     { href: '/', label: 'Home' },
     { href: '/live', label: 'Live conversation' },
-    { href: '/link-device', label: 'Link a device' }
+    { href: '/link-device', label: 'Link a device' },
+    { href: '/settings', label: 'Settings' }
   ];
 </script>
 

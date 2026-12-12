@@ -86,6 +86,7 @@ public final class AuthMachine {
         case pairingCompleted(PasskeyUser)
         case pairingCompletionFailed(String)
         case retryRequested
+        case userUpdated(PasskeyUser)
         case sessionCleared
     }
 
@@ -306,6 +307,8 @@ public final class AuthMachine {
             Transition(state: .failed(message))
         case (.failed, .retryRequested):
             Transition(state: .idle)
+        case let (.authenticated, .userUpdated(user)):
+            Transition(state: .authenticated(user))
         case (.authenticated, .sessionCleared):
             Transition(state: .idle)
         default:

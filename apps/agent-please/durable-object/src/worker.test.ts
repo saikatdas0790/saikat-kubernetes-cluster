@@ -335,6 +335,102 @@ describe('worker transition endpoint', () => {
     expect(userScopedBody.payload.error.code).toBe('session_missing');
   });
 
+  test('updates account metadata for the authenticated user', async () => {
+    const userId = crypto.randomUUID();
+    const currentTime = Date.now();
+    const commands: CapturedCommand[] = [];
+    const environment = {
+      ...env,
+      USER: {
+        getByName: () => ({
+          transition: async (command: CapturedCommand) => {
+            commands.push(command);
+            if (command.type === 'account.profile.update') {
+              return {
+                ok: true,
+                kind: 'accountProfile',
+                user: {
+                  id: userId,
+                  name: command.name,
+                  displayName: command.displayName
+                }
+              };
+            }
+            throw new Error(`Unexpected command: ${command.type}`);
+          }
+        })
+      }
+    } as unknown as typeof env;
+    const cookie = `agent_please_session=${await sealSessionValue(env, {
+      sessionId: 'session-id',
+      userId,
+      expiresAt: currentTime + 60_000
+    })}`;
+
+    const response = await runWorker(
+      new Request(`https://agentp.lease/user/${userId}/transition`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', cookie },
+        body: JSON.stringify({
+          type: 'account.profile.update',
+          payload: {
+            name: '  ada@example.com  ',
+            displayName: '  Ada Lovelace  '
+          }
+        })
+      }),
+      environment,
+      currentTime
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      type: 'account.profile.updated',
+      payload: {
+        user: {
+          id: userId,
+          name: 'ada@example.com',
+          displayName: 'Ada Lovelace'
+        }
+      }
+    });
+    expect(commands[0]).toMatchObject({
+      type: 'account.profile.update',
+      userId,
+      name: 'ada@example.com',
+      displayName: 'Ada Lovelace'
+    });
+  });
+
+  test('rejects account metadata updates without a session or for another user', async () => {
+    const userId = crypto.randomUUID();
+    const otherUserId = crypto.randomUUID();
+    const currentTime = Date.now();
+    const cookie = `agent_please_session=${await sealSessionValue(env, {
+      sessionId: 'session-id',
+      userId,
+      expiresAt: currentTime + 60_000
+    })}`;
+
+    const missingSession = await postTransition(userId, {
+      type: 'account.profile.update',
+      payload: { name: 'ada@example.com', displayName: 'Ada' }
+    });
+    expect(missingSession.status).toBe(401);
+
+    const otherUser = await postTransition(
+      otherUserId,
+      {
+        type: 'account.profile.update',
+        payload: { name: 'ada@example.com', displayName: 'Ada' }
+      },
+      cookie
+    );
+    expect(otherUser.status).toBe(400);
+    expect(await otherUser.json()).toMatchObject({
+      type: 'worker.invalid_transition'
+    });
+  });
+
   test('reports a missing login challenge', async () => {
     const response = await postTransition(crypto.randomUUID(), {
       type: 'login.submitted',

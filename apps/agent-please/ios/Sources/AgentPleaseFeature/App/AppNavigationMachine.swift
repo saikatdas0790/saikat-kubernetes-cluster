@@ -7,6 +7,7 @@ public final class AppNavigationMachine {
     public nonisolated enum Destination: Hashable, Sendable {
         case liveConversation(userID: String)
         case deviceEnrollment(userID: String)
+        case accountSettings(userID: String)
         case remoteAgent
     }
 
@@ -20,6 +21,7 @@ public final class AppNavigationMachine {
         case sessionEnded
         case liveConversationRequested(userID: String)
         case deviceEnrollmentRequested(userID: String)
+        case accountSettingsRequested(userID: String)
         case remoteAgentRequested
         case backRequested
         case pathChanged([Destination])
@@ -68,6 +70,12 @@ public final class AppNavigationMachine {
             Transition(
                 state: .active(
                     path: path + [.deviceEnrollment(userID: userID)]
+                )
+            )
+        case let (.active(path), .accountSettingsRequested(userID)):
+            Transition(
+                state: .active(
+                    path: path + [.accountSettings(userID: userID)]
                 )
             )
         case let (.active(path), .remoteAgentRequested):

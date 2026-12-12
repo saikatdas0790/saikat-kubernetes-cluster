@@ -107,6 +107,13 @@ public struct MacRootView: View {
             Text(user.name)
                 .font(.caption)
                 .foregroundStyle(.secondary)
+            Link(
+                "Account settings",
+                destination: DesktopAuthConfiguration.live()
+                    .webBaseURL
+                    .appending(path: "settings")
+            )
+            .buttonStyle(.borderless)
             Button("Sign Out") {
                 authMachine.send(.signOutRequested)
             }

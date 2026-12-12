@@ -224,6 +224,23 @@ class AuthMachineTest {
     }
 
     @Test
+    fun accountMetadataUpdatesTheAuthenticatedUser() {
+        val updatedUser = user.copy(
+            name = "ada@example.com",
+            displayName = "Ada Lovelace"
+        )
+        val transition = AuthMachine.transition(
+            AuthMachine.State.Authenticated(user),
+            AuthMachine.Event.UserUpdated(updatedUser)
+        )
+
+        assertEquals(
+            AuthMachine.State.Authenticated(updatedUser),
+            transition.state
+        )
+    }
+
+    @Test
     fun pairingCodeNormalizationMatchesTheWebContract() {
         assertEquals(
             "alpha bravo delta",

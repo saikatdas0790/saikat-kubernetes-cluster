@@ -1,0 +1,56 @@
+{
+  "batch": "nano-banana-3-account-settings-01",
+  "generatedAt": "2026-12-12T13:10:00+04:00",
+  "provider": "Google Cloud Gemini Enterprise Agent Platform (Vertex AI)",
+  "account": "saikat@atmz.ai",
+  "serviceAccount": "agent-please-live@saikat-1-510608.iam.gserviceaccount.com",
+  "project": "saikat-1-510608",
+  "location": "global",
+  "model": "Nano Banana 3",
+  "modelResource": "gemini-nano-banana-3",
+  "api": "generateContent",
+  "sourcePromptKey": "imagePrompts.candidPoseLibrary.poses.agent-p-3d-account-settings",
+  "identityPrompt": "Use the panda character in the reference image and preserve the design exactly: round black panda ears, black eye patches shaped like a subtle spy mask, oversized glossy anime eyes with teal irises and bright highlights, natural black-and-white coat, short black tuxedo jacket with satin lapels, white shirt front and cuffs, tiny black bow tie, coral pocket square, one small gold P pin, visible cream belly, short arms, and small rounded paws. Premium 3D animated-feature style, 2.5-head-tall chibi proportions, soft tactile fur, soft warm studio lighting, clean silhouette, transparent background. No text, no logos, no weapons, no existing character likeness, no extra fingers, no claws, no white outline, no outer glow, no drop shadow.",
+  "posePrompt": "Full-body pose standing beside a small blank rounded account card, holding a small gold key with a blank cream label tag in one paw and gently presenting the card with the other paw. The card has only two plain soft teal lines suggesting account details, with no readable text. Calm capable expression, looking at the viewer, as if the account's sign-in details are being kept clear and up to date. Keep both feet visible with generous clear space around the silhouette.",
+  "referenceAssetPaths": [
+    "apps/agent-please/brand/agent-p/agent-p-reference.jpg"
+  ],
+  "output": {
+    "aspectRatio": "1:1",
+    "imageSize": "2K",
+    "background": "TRANSPARENT",
+    "format": "image/png"
+  },
+  "assets": [
+    {
+      "path": "agent-p-3d-account-settings-01.png",
+      "width": 2048,
+      "height": 2048,
+      "hasAlpha": true,
+      "sha256": "c3b4b3aa983267b528ae0130304d17ffeba84c487d5cc46fd3d1630086691345",
+      "approvalStatus": "candidate",
+      "review": "Rejected for the key geometry: the bit, bow, and tag cluster together at the top with an awkward bare stem."
+    },
+    {
+      "path": "agent-p-3d-account-settings-02.png",
+      "width": 2048,
+      "height": 2048,
+      "hasAlpha": true,
+      "sha256": "f73a874aa97ee07656bc0e75ab6db9cd5abdcc11a66d969cae2c914220c1260e",
+      "reviewedBy": "gemini-3.8-flash",
+      "approvalStatus": "approved",
+      "review": "Selected for the cleaner key anatomy and balanced account-card presentation. No readable text; alpha extrema 0-255 with transparent corners.",
+      "automatedReview": {
+        "alpha_extrema": [0, 255],
+        "corner_alpha": [0, 0, 0, 4],
+        "usable": true
+      }
+    }
+  ],
+  "exports": {
+    "web": "apps/agent-please/web/static/agent-p/agent-p-3d-account-settings.webp",
+    "ios": "apps/agent-please/ios/Sources/AgentPleaseFeature/Resources/Assets.xcassets/AgentPAccountSettings.imageset",
+    "android": "apps/agent-please/android/app/src/main/res/drawable-nodpi/agent_p_account_settings.png"
+  },
+  "motionStudy": "Not required; the card-and-key pose communicates account metadata without animation."
+}

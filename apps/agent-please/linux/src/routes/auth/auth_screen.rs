@@ -82,6 +82,10 @@ pub fn auth_screen(
                 ui.add_space(4.0);
                 ui.label(RichText::new(&user.name).color(muted_color));
                 ui.add_space(12.0);
+                if ui.button("Account settings").clicked() {
+                    machine.send(Event::AccountSettingsRequested);
+                }
+                ui.add_space(8.0);
                 if ui.button("Sign Out").clicked() {
                     machine.send(Event::SignOutRequested);
                 }

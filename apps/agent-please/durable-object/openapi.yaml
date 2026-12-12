@@ -656,6 +656,25 @@ components:
           enum: [session.read]
         payload:
           $ref: "#/components/schemas/EmptyPayload"
+    AccountProfileUpdateRequest:
+      type: object
+      required: [type, payload]
+      properties:
+        type:
+          type: string
+          enum: [account.profile.update]
+        payload:
+          type: object
+          required: [name, displayName]
+          properties:
+            name:
+              type: string
+              minLength: 1
+              maxLength: 200
+            displayName:
+              type: string
+              minLength: 1
+              maxLength: 200
     SessionEndedRequest:
       type: object
       required: [type, payload]
@@ -743,6 +762,7 @@ components:
         - $ref: "#/components/schemas/LoginOptionsRequest"
         - $ref: "#/components/schemas/LoginSubmittedRequest"
         - $ref: "#/components/schemas/SessionReadRequest"
+        - $ref: "#/components/schemas/AccountProfileUpdateRequest"
         - $ref: "#/components/schemas/SessionEndedRequest"
         - $ref: "#/components/schemas/LiveSessionRequestedRequest"
         - $ref: "#/components/schemas/ThinkingSessionRequestedRequest"
@@ -759,6 +779,7 @@ components:
           login.options.requested: "#/components/schemas/LoginOptionsRequest"
           login.submitted: "#/components/schemas/LoginSubmittedRequest"
           session.read: "#/components/schemas/SessionReadRequest"
+          account.profile.update: "#/components/schemas/AccountProfileUpdateRequest"
           session.ended: "#/components/schemas/SessionEndedRequest"
           live.session.requested: "#/components/schemas/LiveSessionRequestedRequest"
           thinking.session.requested: "#/components/schemas/ThinkingSessionRequestedRequest"
@@ -861,6 +882,19 @@ components:
           enum: [session.ended]
         payload:
           $ref: "#/components/schemas/EmptyPayload"
+    AccountProfileUpdatedResponse:
+      type: object
+      required: [type, payload]
+      properties:
+        type:
+          type: string
+          enum: [account.profile.updated]
+        payload:
+          type: object
+          required: [user]
+          properties:
+            user:
+              $ref: "#/components/schemas/PasskeyUser"
     PairingStartedResponse:
       type: object
       required: [type, payload]
@@ -939,6 +973,7 @@ components:
         - $ref: "#/components/schemas/LoginOptionsIssuedResponse"
         - $ref: "#/components/schemas/LoginCompletedResponse"
         - $ref: "#/components/schemas/SessionReadResponse"
+        - $ref: "#/components/schemas/AccountProfileUpdatedResponse"
         - $ref: "#/components/schemas/SessionEndedResponse"
         - $ref: "#/components/schemas/LiveSessionCreatedResponse"
         - $ref: "#/components/schemas/LiveSessionFailedResponse"
@@ -957,6 +992,7 @@ components:
           login.options.issued: "#/components/schemas/LoginOptionsIssuedResponse"
           login.completed: "#/components/schemas/LoginCompletedResponse"
           session.read: "#/components/schemas/SessionReadResponse"
+          account.profile.updated: "#/components/schemas/AccountProfileUpdatedResponse"
           session.ended: "#/components/schemas/SessionEndedResponse"
           live.session.created: "#/components/schemas/LiveSessionCreatedResponse"
           live.session.failed: "#/components/schemas/LiveSessionFailedResponse"

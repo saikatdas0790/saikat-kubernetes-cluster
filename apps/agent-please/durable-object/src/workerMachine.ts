@@ -235,6 +235,13 @@ type SessionInput = {
   sessionId: string;
 };
 
+type AccountProfileUpdateInput = {
+  environment: WorkerEnvironment;
+  userId: string;
+  name: string;
+  displayName: string;
+};
+
 type LiveSessionInput = SessionInput & {
   sdpOffer?: string;
   excludedProviders?: ('vertex-gemini' | 'amazon-nova-sonic' | 'azure-gpt-live')[];
@@ -776,6 +783,19 @@ export const workerMachine = setup({
         commandId: crypto.randomUUID(),
         userId: input.userId,
         sessionId: input.sessionId
+      });
+    }),
+    updateAccountProfile: fromPromise<
+      UserResult,
+      AccountProfileUpdateInput
+    >(async ({ input }) => {
+      const user = input.environment.USER.getByName(input.userId);
+      return user.transition({
+        type: 'account.profile.update',
+        commandId: crypto.randomUUID(),
+        userId: input.userId,
+        name: input.name,
+        displayName: input.displayName
       });
     }),
     startPairing: fromPromise<UserResult, PairingStartInput>(async ({ input }) => {
@@ -1610,6 +1630,7 @@ export const workerMachine = setup({
         {
           guard: ({ context }) =>
             (context.transition?.type === 'session.read' ||
+              context.transition?.type === 'account.profile.update' ||
               context.transition?.type === 'live.session.requested' ||
               context.transition?.type === 'thinking.session.requested' ||
               context.transition?.type === 'session.ended') &&
@@ -3016,6 +3037,12 @@ export const workerMachine = setup({
         },
         {
           guard: ({ context }) =>
+            context.transition?.type === 'account.profile.update' &&
+            context.userId === context.sessionCookie?.userId,
+          target: 'updatingAccountProfile'
+        },
+        {
+          guard: ({ context }) =>
             context.transition?.type === 'live.session.requested',
           target: 'requestingLiveSession'
         },
@@ -3045,6 +3072,25 @@ export const workerMachine = setup({
             context.transition?.type === 'pairing.cancelled' &&
             context.userId === context.sessionCookie?.userId,
           target: 'cancellingPairing'
+        },
+        {
+          target: 'responding',
+          actions: assign({
+            response: () =>
+              Response.json(
+                {
+                  type: 'worker.invalid_transition',
+                  payload: {
+                    error: {
+                      code: 'invalid_transition',
+                      message:
+                        'The transition cannot be dispatched to this user.'
+                    }
+                  }
+                },
+                { status: 400, headers: jsonHeaders }
+              )
+          })
         }
       ]
     },
@@ -3325,6 +3371,79 @@ export const workerMachine = setup({
                         event.error instanceof Error
                           ? event.error.message
                           : 'The session could not be read.',
+                      retryable: true
+                    }
+                  }
+                },
+                { status: 500, headers: jsonHeaders }
+              )
+          })
+        }
+      }
+    },
+    updatingAccountProfile: {
+      invoke: {
+        src: 'updateAccountProfile',
+        input: ({ context }) => {
+          if (
+            !context.sessionCookie ||
+            context.transition?.type !== 'account.profile.update'
+          ) {
+            throw new Error('An account profile update is required.');
+          }
+          return {
+            environment: context.environment,
+            userId: context.sessionCookie.userId,
+            name: context.transition.payload.name,
+            displayName: context.transition.payload.displayName
+          };
+        },
+        onDone: {
+          target: 'responding',
+          actions: assign({
+            response: ({ event }) => {
+              const result = event.output;
+              if (result.ok && result.kind === 'accountProfile') {
+                return Response.json(
+                  {
+                    type: 'account.profile.updated',
+                    payload: { user: result.user }
+                  },
+                  { headers: jsonHeaders }
+                );
+              }
+              const error = result.ok
+                ? {
+                    code: 'unexpected_result',
+                    message:
+                      'The account profile update returned an unexpected result.',
+                    retryable: false
+                  }
+                : result.error;
+              return Response.json(
+                { type: 'account.profile.update.failed', payload: { error } },
+                {
+                  status: result.ok ? 500 : result.error.retryable ? 500 : 400,
+                  headers: jsonHeaders
+                }
+              );
+            }
+          })
+        },
+        onError: {
+          target: 'responding',
+          actions: assign({
+            response: ({ event }) =>
+              Response.json(
+                {
+                  type: 'account.profile.update.failed',
+                  payload: {
+                    error: {
+                      code: 'account_profile_update_failed',
+                      message:
+                        event.error instanceof Error
+                          ? event.error.message
+                          : 'The account profile could not be updated.',
                       retryable: true
                     }
                   }

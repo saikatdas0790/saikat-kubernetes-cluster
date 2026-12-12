@@ -110,6 +110,7 @@ pub enum Event {
     RestoreCompleted(Result<Option<AuthSession>, String>),
     SignOutRequested,
     SignOutCompleted(Result<(), String>),
+    AccountSettingsRequested,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -126,6 +127,7 @@ pub enum Effect {
     },
     RestoreSession,
     SignOut,
+    OpenAccountSettings,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -246,6 +248,11 @@ impl AuthMachine {
                     let _ = sender.send(Event::SignOutCompleted(sign_out()));
                 });
             }
+            Effect::OpenAccountSettings => {
+                thread::spawn(move || {
+                    let _ = webbrowser::open("https://agentp.lease/settings");
+                });
+            }
         }
     }
 }
@@ -332,6 +339,10 @@ pub fn transition(state: &State, event: &Event) -> Transition {
         (State::Authenticated { .. }, Event::SignOutRequested) => Transition {
             state: State::Loading,
             effects: vec![Effect::SignOut],
+        },
+        (State::Authenticated { .. }, Event::AccountSettingsRequested) => Transition {
+            state: state.clone(),
+            effects: vec![Effect::OpenAccountSettings],
         },
         (State::Loading, Event::SignOutCompleted(Ok(()))) => Transition {
             state: State::SignedOut,

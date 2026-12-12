@@ -157,6 +157,7 @@ class AuthMachine(
         data class PairingCompleted(val user: PasskeyUser) : Event
         data class PairingCompletionFailed(val message: String) : Event
         data object RetryRequested : Event
+        data class UserUpdated(val user: PasskeyUser) : Event
         data object SessionCleared : Event
     }
 
@@ -773,6 +774,8 @@ class AuthMachine(
                             }
                     }
                 is State.Authenticated -> when (on) {
+                    is Event.UserUpdated ->
+                        Transition(State.Authenticated(on.user))
                     Event.SessionCleared -> Transition(State.Idle)
                     else -> Transition(from)
                 }

@@ -22,6 +22,10 @@ export type TransitionRequest =
   | { type: 'login.submitted'; payload: { credential: AuthenticationResponseJSON } }
   | { type: 'session.read'; payload: Record<string, unknown> }
   | {
+      type: 'account.profile.update';
+      payload: { name: string; displayName: string };
+    }
+  | {
       type: 'live.session.requested';
       payload: {
         sdpOffer?: string;
@@ -206,6 +210,11 @@ export const transitionRequestMachine = setup({
           })
         },
         {
+          guard: ({ context }) =>
+            context.envelope?.type === 'account.profile.update',
+          target: 'validatingAccountProfileUpdate'
+        },
+        {
           guard: ({ context }) => context.envelope?.type === 'session.ended',
           target: 'valid',
           actions: assign({
@@ -338,6 +347,40 @@ export const transitionRequestMachine = setup({
               payload: {
                 credential: context.envelope?.payload
                   .credential as AuthenticationResponseJSON
+              }
+            })
+          })
+        },
+        { target: 'invalid' }
+      ]
+    },
+    validatingAccountProfileUpdate: {
+      always: [
+        {
+          guard: ({ context }) => {
+            const payload = context.envelope?.payload ?? {};
+            const name = payload.name;
+            const displayName = payload.displayName;
+            return (
+              typeof name === 'string' &&
+              name.trim().length > 0 &&
+              name.trim().length <= 200 &&
+              typeof displayName === 'string' &&
+              displayName.trim().length > 0 &&
+              displayName.trim().length <= 200 &&
+              !/[\u0000-\u001f\u007f]/.test(name) &&
+              !/[\u0000-\u001f\u007f]/.test(displayName)
+            );
+          },
+          target: 'valid',
+          actions: assign({
+            result: ({ context }): TransitionRequest => ({
+              type: 'account.profile.update',
+              payload: {
+                name: (context.envelope?.payload.name as string).trim(),
+                displayName: (
+                  context.envelope?.payload.displayName as string
+                ).trim()
               }
             })
           })

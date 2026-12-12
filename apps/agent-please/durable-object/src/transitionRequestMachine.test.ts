@@ -80,6 +80,48 @@ describe('transition request machine', () => {
     ).resolves.toBeNull();
   });
 
+  test('parses and trims an account profile update', async () => {
+    await expect(
+      parseTransition({
+        type: 'account.profile.update',
+        payload: {
+          name: '  ada@example.com  ',
+          displayName: '  Ada Lovelace  '
+        }
+      })
+    ).resolves.toEqual({
+      type: 'account.profile.update',
+      payload: {
+        name: 'ada@example.com',
+        displayName: 'Ada Lovelace'
+      }
+    });
+  });
+
+  test('rejects invalid account profile updates', async () => {
+    await expect(
+      parseTransition({
+        type: 'account.profile.update',
+        payload: { name: ' ', displayName: 'Ada' }
+      })
+    ).resolves.toBeNull();
+    await expect(
+      parseTransition({
+        type: 'account.profile.update',
+        payload: { name: 'ada@example.com', displayName: '' }
+      })
+    ).resolves.toBeNull();
+    await expect(
+      parseTransition({
+        type: 'account.profile.update',
+        payload: {
+          name: 'ada@example.com',
+          displayName: 'x'.repeat(201)
+        }
+      })
+    ).resolves.toBeNull();
+  });
+
   test('rejects malformed JSON and unknown transition types', async () => {
     await expect(parseTransition('{')).resolves.toBeNull();
     await expect(

@@ -170,6 +170,20 @@ struct AuthMachineTests {
         #expect(transition.state == .idle)
     }
 
+    @Test func accountMetadataUpdatesTheAuthenticatedUser() {
+        let updatedUser = PasskeyUser(
+            id: user.id,
+            name: "ada@example.com",
+            displayName: "Ada Lovelace"
+        )
+        let transition = AuthMachine.transition(
+            from: .authenticated(user),
+            on: .userUpdated(updatedUser)
+        )
+
+        #expect(transition.state == .authenticated(updatedUser))
+    }
+
     @Test func base64URLRoundTripsBinaryData() {
         let data = Data([0, 1, 2, 250, 255])
         let encoded = AuthMachine.Base64URL.encode(data)
@@ -306,6 +320,20 @@ struct HomeMachineTests {
         )
         #expect(transition.effect == nil)
     }
+
+    @Test func accountMetadataUpdatesTheHomeUser() {
+        let updatedUser = AuthMachine.User(
+            id: user.id,
+            name: "ada@example.com",
+            displayName: "Ada Lovelace"
+        )
+        let transition = HomeMachine.transition(
+            from: .signedIn(user),
+            on: .userUpdated(updatedUser)
+        )
+
+        #expect(transition.state == .signedIn(updatedUser))
+    }
 }
 
 #if os(iOS) || os(visionOS)
@@ -414,6 +442,15 @@ struct AppNavigationMachineTests {
             machine.path == [
                 .liveConversation(userID: "user-1"),
                 .deviceEnrollment(userID: "user-1")
+            ]
+        )
+
+        machine.send(.accountSettingsRequested(userID: "user-1"))
+        #expect(
+            machine.path == [
+                .liveConversation(userID: "user-1"),
+                .deviceEnrollment(userID: "user-1"),
+                .accountSettings(userID: "user-1")
             ]
         )
     }

@@ -183,6 +183,7 @@ These are brand behaviors, not just visual rules:
 | `apps/agent-please/brand/explorations/nano-banana-3-talking-head-01/` | Three aligned head-and-shoulders viseme frames (closed, small, wide) generated from `agent-p-reference.jpg`; the mouth-only edits keep framing pixel-stable for talking animation. Web exports live in `web/static/agent-p/agent-p-head-*.webp`. |
 | `apps/agent-please/brand/explorations/nano-banana-3-playful-01/` | Four transparent visual-pun candidates for the AP/PA, panda, and secret-agent story. |
 | `apps/agent-please/brand/explorations/nano-banana-3-direct-desktop-control-01/` | Transparent phone-to-laptop direct-control pose with prompts and review provenance; web export is `agent-p-3d-direct-desktop-control.webp`, with iOS exports for the Remote Agent screen. |
+| `apps/agent-please/brand/explorations/nano-banana-3-account-settings-01/` | Transparent account-card-and-key pose for WebAuthn account settings, with prompts and review provenance; exports are `agent-p-3d-account-settings.webp` and the native settings assets. |
 | `apps/agent-please/brand/explorations/omni-1.2-flash-motion-01/` | Four Omni 1.2 Flash motion studies for the state vocabulary, with prompts and interaction provenance. |
 | `apps/agent-please/brand/explorations/omni-1.2-flash-playful-01/` | Two playful Omni 1.2 Flash motion studies: paws-for-approval and a secret-agent entrance. |
 | `apps/agent-please/web/static/agent-p/` | Optimized 1024 px WebP exports consumed by the web app; native exports come from the same masters. |

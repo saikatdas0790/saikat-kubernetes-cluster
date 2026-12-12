@@ -13,6 +13,7 @@ Mirror the web route hierarchy and iOS feature folders:
 - `routes/auth/` — auth machine, actors, passkey ceremonies, QR scanner.
 - `routes/home/` — signed-in home machine and screen.
 - `routes/deviceenrollment/` — device-linking route, pairing machine, QR rendering, screen.
+- `routes/settings/` — WebAuthn account metadata editing. `AccountSettingsMachine` saves the account profile and sends `SignalCurrentUserDetailsRequest` on Android 15+ where Credential Manager supports it; the signal is account-wide and best-effort, not a per-passkey rename.
 - `routes/live/` — `LiveConversationMachine.kt` owns state, transitions, transport actors, and audio actors; `LiveConversationScreen.kt` is the UI. Transcript fragments from one speaker form one bubble per turn; the transcript scrolls independently and follows new text while the call controls stay pinned below it. Tests are separate.
 - `shared/transport/` — generated OpenAPI bindings and the transition transport.
 - `shared/theme/` — brand-token Material color schemes.
@@ -87,6 +88,8 @@ and signing-certificate fingerprints for both app links and passkeys. The
 current entry is the local debug keystore. Before release, add the Play App
 Signing certificate fingerprint to that route and to the production
 `WEBAUTHN_ANDROID_ORIGINS` value; otherwise release passkeys will not verify.
+
+Credential Manager's Signal API is available on Android 15+ (API 35) with credentials 1.6.0+. `SignalCurrentUserDetailsRequest` carries `rpId`, the base64url-encoded user handle, `user.name`, and `user.displayName`; the user handle is the UTF-8 bytes of the stable user id, matching registration. Provider updates are best-effort and rate-limited, and there is no per-credential native rename API.
 
 `MainActivity` handles `https://agentp.lease/link` app links and forwards the
 URL to `AuthMachine` as a `LinkRequested` event. Pairing codes normalize to the

@@ -34,6 +34,7 @@ public nonisolated enum UserTransition: Sendable {
     case loginSubmitted(AuthMachine.AuthenticationCredential)
     case sessionRead
     case sessionEnded
+    case accountProfileUpdate(name: String, displayName: String)
     case liveSessionRequested(
         LiveConversationMachine.SessionRequest,
         sdpOffer: String?
@@ -59,6 +60,7 @@ public nonisolated enum UserTransitionResult: Sendable {
     case loginCompleted(AuthMachine.User)
     case sessionRead(AuthMachine.User)
     case sessionEnded
+    case accountProfileUpdated(AuthMachine.User)
     case liveSessionCreated(LiveConversationMachine.Session)
     case liveSessionFailed(LiveConversationMachine.TransportFailure)
     case pairingStarted(DeviceEnrollmentMachine.StartedPairing)
@@ -289,6 +291,16 @@ public nonisolated struct TransitionTransportMachine: TransitionTransport {
                     payload: .init()
                 )
             )
+        case let .accountProfileUpdate(name, displayName):
+            .account_period_profile_period_update(
+                Components.Schemas.AccountProfileUpdateRequest(
+                    _type: .account_period_profile_period_update,
+                    payload: .init(
+                        name: name,
+                        displayName: displayName
+                    )
+                )
+            )
         case let .liveSessionRequested(request, sdpOffer):
             .live_period_session_period_requested(
                 Components.Schemas.LiveSessionRequestedRequest(
@@ -381,6 +393,8 @@ public nonisolated struct TransitionTransportMachine: TransitionTransport {
             .sessionRead(user(from: value.payload.user))
         case .session_period_ended:
             .sessionEnded
+        case let .account_period_profile_period_updated(value):
+            .accountProfileUpdated(user(from: value.payload.user))
         case let .live_period_session_period_created(value):
             .liveSessionCreated(try liveSession(from: value.payload, request: request))
         case let .live_period_session_period_failed(value):

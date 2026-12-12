@@ -343,3 +343,12 @@ fn sign_out_actor_failure_reports_the_error() {
         }
     );
 }
+
+#[test]
+fn account_settings_opens_the_browser_from_an_authenticated_session() {
+    let authenticated = State::Authenticated { user: user() };
+    let transition = AuthMachine::transition(&authenticated, &Event::AccountSettingsRequested);
+
+    assert_eq!(transition.state, authenticated);
+    assert_eq!(transition.effects, vec![Effect::OpenAccountSettings]);
+}

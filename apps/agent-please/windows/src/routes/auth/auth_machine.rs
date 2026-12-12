@@ -119,6 +119,7 @@ pub enum Event {
     SessionRestored(Result<Option<AuthSession>, String>),
     SignOutRequested,
     SessionEnded(Result<(), String>),
+    AccountSettingsRequested,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -135,6 +136,7 @@ pub enum Effect {
     },
     RestoreSession,
     SignOut,
+    OpenAccountSettings,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -297,6 +299,10 @@ impl DesktopAuthMachine {
                 state: State::SignedOut,
                 effects: vec![Effect::SignOut],
             },
+            (State::Authenticated { .. }, Event::AccountSettingsRequested) => Transition {
+                state: state.clone(),
+                effects: vec![Effect::OpenAccountSettings],
+            },
             (State::SignedOut, Event::SessionEnded(Ok(()))) => Transition {
                 state: State::SignedOut,
                 effects: Vec::new(),
@@ -368,6 +374,11 @@ impl DesktopAuthMachine {
                 let actor = Arc::clone(&self.actors.sign_out);
                 thread::spawn(move || {
                     let _ = sender.send(Event::SessionEnded(actor()));
+                });
+            }
+            Effect::OpenAccountSettings => {
+                thread::spawn(move || {
+                    let _ = webbrowser::open("https://agentp.lease/settings");
                 });
             }
         }

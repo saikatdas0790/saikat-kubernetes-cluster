@@ -23,6 +23,7 @@ import com.atmzaiinformationtechnologyltd.agentplease.routes.home.HomeMachine
 import com.atmzaiinformationtechnologyltd.agentplease.routes.home.HomeScreen
 import com.atmzaiinformationtechnologyltd.agentplease.routes.home.liveHomeActors
 import com.atmzaiinformationtechnologyltd.agentplease.routes.live.LiveConversationRoute
+import com.atmzaiinformationtechnologyltd.agentplease.routes.settings.AccountSettingsRoute
 import com.atmzaiinformationtechnologyltd.agentplease.shared.theme.AgentPleaseTheme
 import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.PasskeyUser
 import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.SessionCookieJar
@@ -140,6 +141,9 @@ fun AgentPleaseRootRoute(
                 onStartLiveConversation = {
                     navController.navigate("live")
                 },
+                onOpenSettings = {
+                    navController.navigate("settings")
+                },
                 onSignedOut = {
                     authMachine.send(AuthMachine.Event.SessionCleared)
                 }
@@ -152,6 +156,22 @@ fun AgentPleaseRootRoute(
                 isSignedIn =
                     authState is AuthMachine.State.Authenticated
             )
+        }
+        composable("settings") {
+            val authenticatedUser =
+                (authState as? AuthMachine.State.Authenticated)?.user
+            if (authenticatedUser != null) {
+                AccountSettingsRoute(
+                    user = authenticatedUser,
+                    transportActors = transportActors,
+                    onBack = { navController.popBackStack() },
+                    onUserUpdated = { updatedUser ->
+                        authMachine.send(
+                            AuthMachine.Event.UserUpdated(updatedUser)
+                        )
+                    }
+                )
+            }
         }
         composable(
             route = "device-enrollment/{userId}",
@@ -178,6 +198,7 @@ fun AgentPleaseRootScreen(
     onAuthEvent: (AuthMachine.Event) -> Unit,
     onLinkDevice: (String) -> Unit,
     onStartLiveConversation: () -> Unit,
+    onOpenSettings: () -> Unit,
     onSignedOut: () -> Unit,
     modifier: Modifier = Modifier,
     previewHomeState: HomeMachine.State? = null
@@ -188,12 +209,13 @@ fun AgentPleaseRootScreen(
             onEvent = {},
             onLinkDevice = onLinkDevice,
             onStartLiveConversation = onStartLiveConversation,
+            onOpenSettings = onOpenSettings,
             modifier = modifier
         )
     } else if (authState is AuthMachine.State.Authenticated) {
         val scope = rememberCoroutineScope()
         val homeMachine = remember(
-            authState.user.id,
+            authState.user,
             transportActors,
             scope
         ) {
@@ -217,6 +239,7 @@ fun AgentPleaseRootScreen(
             onEvent = homeMachine::send,
             onLinkDevice = onLinkDevice,
             onStartLiveConversation = onStartLiveConversation,
+            onOpenSettings = onOpenSettings,
             modifier = modifier
         )
     } else {
@@ -248,6 +271,7 @@ private fun AgentPleaseRootScreenSignedOutPreview() {
             onAuthEvent = {},
             onLinkDevice = {},
             onStartLiveConversation = {},
+            onOpenSettings = {},
             onSignedOut = {}
         )
     }
@@ -263,6 +287,7 @@ private fun AgentPleaseRootScreenSignedInPreview() {
             onAuthEvent = {},
             onLinkDevice = {},
             onStartLiveConversation = {},
+            onOpenSettings = {},
             onSignedOut = {},
             previewHomeState = HomeMachine.State.SignedIn(previewUser)
         )

@@ -85,6 +85,11 @@ public struct AgentPleaseRootView: View {
                             onOpenRemoteAgent: {
                                 navigationMachine.send(.remoteAgentRequested)
                             },
+                            onOpenSettings: { userID in
+                                navigationMachine.send(
+                                    .accountSettingsRequested(userID: userID)
+                                )
+                            },
                             onSignedOut: {
                                 authMachine.send(.sessionCleared)
                             }
@@ -112,6 +117,26 @@ public struct AgentPleaseRootView: View {
                                         navigationMachine.send(.backRequested)
                                     }
                                 )
+                            case let .accountSettings(userID):
+                                if case let .authenticated(user) =
+                                    authMachine.state {
+                                    AccountSettingsScreen(
+                                        machine: AccountSettingsMachine(
+                                            user: user,
+                                            actors: .live(userID: userID)
+                                        ),
+                                        onDismiss: {
+                                            navigationMachine.send(
+                                                .backRequested
+                                            )
+                                        },
+                                        onUserUpdated: { updatedUser in
+                                            authMachine.send(
+                                                .userUpdated(updatedUser)
+                                            )
+                                        }
+                                    )
+                                }
                             case .remoteAgent:
                                 if case let .authenticated(user) =
                                     authMachine.state {
@@ -139,8 +164,12 @@ public struct AgentPleaseRootView: View {
             if case let .authenticated(user) = state {
                 if homeMachine == nil {
                     homeMachine = HomeMachine(user: user)
+                } else {
+                    homeMachine?.send(.userUpdated(user))
                 }
-                navigationMachine.send(.sessionStarted)
+                if navigationMachine.state == .inactive {
+                    navigationMachine.send(.sessionStarted)
+                }
             } else {
                 homeMachine = nil
                 navigationMachine.send(.sessionEnded)

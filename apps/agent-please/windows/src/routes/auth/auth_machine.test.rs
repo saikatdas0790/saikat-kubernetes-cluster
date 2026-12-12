@@ -484,3 +484,13 @@ fn apply_returns_effects_without_running_them_for_reactor() {
     assert_eq!(machine.state, State::Loading);
     assert_eq!(effects, vec![Effect::RestoreSession]);
 }
+
+#[test]
+fn account_settings_opens_the_browser_from_an_authenticated_session() {
+    let authenticated = State::Authenticated { user: user() };
+    let transition =
+        DesktopAuthMachine::transition(&authenticated, &Event::AccountSettingsRequested);
+
+    assert_eq!(transition.state, authenticated);
+    assert_eq!(transition.effects, vec![Effect::OpenAccountSettings]);
+}

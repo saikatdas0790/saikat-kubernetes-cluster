@@ -398,6 +398,47 @@ describe('user machine', () => {
     });
   });
 
+  test('updates account metadata and returns the stored result for a replay', async () => {
+    const stub = env.USER.getByName('account-profile-user');
+    await runInDurableObject(stub, async (_instance: User, state) => {
+      const actor = startDesktopActor(state);
+      try {
+        await registerDesktopUser(actor);
+        const updateCommand = {
+          type: 'account.profile.update',
+          commandId: 'account-profile:1',
+          userId: user.id,
+          name: 'ada@example.com',
+          displayName: 'Ada Lovelace'
+        } as const;
+        const updated = await finishCommand(actor, updateCommand);
+        expect(updated).toEqual({
+          ok: true,
+          kind: 'accountProfile',
+          user: {
+            id: user.id,
+            name: 'ada@example.com',
+            displayName: 'Ada Lovelace'
+          }
+        });
+        expect(await finishCommand(actor, updateCommand)).toEqual(updated);
+
+        const profile = state.storage.sql
+          .exec<{ name: string; display_name: string }>(
+            'SELECT name, display_name FROM user_profile WHERE id = ?',
+            user.id
+          )
+          .one();
+        expect(profile).toEqual({
+          name: 'ada@example.com',
+          display_name: 'Ada Lovelace'
+        });
+      } finally {
+        actor.stop();
+      }
+    });
+  });
+
   test('creates and exchanges a desktop handoff', async () => {
     const stub = env.USER.getByName('desktop-handoff-user');
     await runInDurableObject(stub, async (_instance: User, state) => {

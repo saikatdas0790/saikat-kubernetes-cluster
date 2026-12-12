@@ -33,7 +33,7 @@ export const marketingSite = {
   title: 'Agent Please — Your personal agent, on your side',
   description:
     'A private, cross-platform personal agent for live conversation and everyday help, designed around your interests rather than an engagement feed.',
-  updatedAt: '2026-12-11'
+  updatedAt: '2026-12-12'
 } as const;
 
 export const agentPStory = {
@@ -199,6 +199,45 @@ export const capabilities: Capability[] = [
       {
         title: 'Built on platform security',
         body: 'The web app uses WebAuthn. iOS uses AuthenticationServices and Android uses Credential Manager. Desktop companions open the system browser for the same passkey session instead of embedding a webview, keeping the credential ceremony in the browser you already trust.'
+      }
+    ]
+  },
+  {
+    slug: 'account-settings',
+    shortTitle: 'Account settings',
+    title: 'A sign-in name you can update',
+    summary:
+      'Set the account name and display name your passkey provider uses, then update them from settings without repeating account creation.',
+    metaDescription:
+      'Update WebAuthn account metadata from settings and let supported passkey providers refresh the sign-in name for existing passkeys.',
+    status: 'available',
+    art: 'accountSettings',
+    updatedAt: '2026-12-12',
+    highlights: [
+      {
+        title: 'No sign-up detour',
+        description:
+          'Create your account with a passkey first. Add a meaningful account name later from settings, when it is useful.'
+      },
+      {
+        title: 'Account-wide metadata',
+        description:
+          'WebAuthn user.name and displayName describe the account, not an individual passkey title in your password manager.'
+      },
+      {
+        title: 'Provider sync where supported',
+        description:
+          'Agent Please signals the updated metadata to supporting browsers and passkey providers. A provider can still keep its own edited title.'
+      }
+    ],
+    sections: [
+      {
+        title: 'What changes',
+        body: 'The account profile stores your chosen name and display name. New passkeys use those values, and supported providers receive a metadata update for the existing account.'
+      },
+      {
+        title: 'What stays the same',
+        body: 'Your stable WebAuthn user handle does not change, and this is not a per-passkey rename. Provider support is best-effort, so the settings screen does not promise that every native chooser will update.'
       }
     ]
   },

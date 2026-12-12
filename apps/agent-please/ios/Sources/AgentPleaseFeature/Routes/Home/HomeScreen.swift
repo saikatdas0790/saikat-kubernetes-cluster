@@ -5,6 +5,7 @@ public struct HomeScreen: View {
     private let onStartLiveConversation: @MainActor (String) -> Void
     private let onLinkDevice: @MainActor (String) -> Void
     private let onOpenRemoteAgent: @MainActor () -> Void
+    private let onOpenSettings: @MainActor (String) -> Void
     private let onSignedOut: @MainActor () -> Void
 
     public init(
@@ -12,12 +13,14 @@ public struct HomeScreen: View {
         onStartLiveConversation: @escaping @MainActor (String) -> Void = { _ in },
         onLinkDevice: @escaping @MainActor (String) -> Void = { _ in },
         onOpenRemoteAgent: @escaping @MainActor () -> Void = {},
+        onOpenSettings: @escaping @MainActor (String) -> Void = { _ in },
         onSignedOut: @escaping @MainActor () -> Void = {}
     ) {
         self.machine = machine
         self.onStartLiveConversation = onStartLiveConversation
         self.onLinkDevice = onLinkDevice
         self.onOpenRemoteAgent = onOpenRemoteAgent
+        self.onOpenSettings = onOpenSettings
         self.onSignedOut = onSignedOut
     }
 
@@ -96,6 +99,13 @@ public struct HomeScreen: View {
                 onOpenRemoteAgent()
             } label: {
                 Text("Desktop agent")
+            }
+            .buttonStyle(BrandSecondaryButton())
+
+            Button {
+                onOpenSettings(user.id)
+            } label: {
+                Text("Account settings")
             }
             .buttonStyle(BrandSecondaryButton())
 

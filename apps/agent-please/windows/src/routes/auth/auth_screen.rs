@@ -63,6 +63,13 @@ pub fn render(state: &AuthState, context: &mut ViewContext<HomeScreen>) -> View 
             .children((
                 TextBlock::new().text(format!("Signed in as {}", user.display_name)),
                 Button::new()
+                    .content("Account settings")
+                    .on_click(
+                        context.message(Message::Auth(
+                            AuthEvent::AccountSettingsRequested,
+                        ))
+                    ),
+                Button::new()
                     .content("Sign out")
                     .on_click(context.message(Message::Auth(AuthEvent::SignOutRequested))),
             ))

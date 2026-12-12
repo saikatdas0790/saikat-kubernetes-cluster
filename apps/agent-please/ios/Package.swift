@@ -31,6 +31,7 @@ let package = Package(
                 "Routes/Auth/Tests",
                 "Routes/Live/Tests",
                 "Routes/RemoteAgent/Tests",
+                "Routes/Settings/Tests",
             ],
             resources: [.process("Resources")],
             swiftSettings: [
@@ -57,6 +58,11 @@ let package = Package(
                 .product(name: "WebRTCTransport", package: "apple-transport"),
             ],
             path: "Sources/AgentPleaseFeature/Routes/RemoteAgent/Tests"
+        ),
+        .testTarget(
+            name: "AgentPleaseFeatureSettingsTests",
+            dependencies: ["AgentPleaseFeature"],
+            path: "Sources/AgentPleaseFeature/Routes/Settings/Tests"
         ),
     ]
 )

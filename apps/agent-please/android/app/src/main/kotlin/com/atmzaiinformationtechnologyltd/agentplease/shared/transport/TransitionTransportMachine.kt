@@ -1,6 +1,9 @@
 package com.atmzaiinformationtechnologyltd.agentplease.shared.transport
 
 import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.generated.infrastructure.Serializer
+import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.generated.models.AccountProfileUpdatedResponse
+import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.generated.models.AccountProfileUpdateRequest
+import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.generated.models.AccountProfileUpdateRequestPayload
 import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.generated.models.ErrorResponse
 import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.generated.models.LoginCompletedResponse
 import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.generated.models.LoginOptionsIssuedResponse
@@ -272,6 +275,17 @@ class TransitionTransportMachine(
                                                 .sessionPeriodEnded,
                                             payload = emptyMap<String, Any>()
                                         )
+                                    is UserTransition.AccountProfileUpdate ->
+                                        AccountProfileUpdateRequest(
+                                            type = AccountProfileUpdateRequest
+                                                .Type
+                                                .accountPeriodProfilePeriodUpdate,
+                                            payload = AccountProfileUpdateRequestPayload(
+                                                name = request.transition.name,
+                                                displayName =
+                                                    request.transition.displayName
+                                            )
+                                        )
                                     is UserTransition.LiveSessionRequested ->
                                         LiveSessionRequestedRequest(
                                             type = LiveSessionRequestedRequest
@@ -464,6 +478,17 @@ class TransitionTransportMachine(
                                                 Result.User(
                                                     UserTransitionResult
                                                         .SessionEnded
+                                                )
+                                            )
+                                        )
+                                    is AccountProfileUpdatedResponse ->
+                                        Transition(
+                                            State.Succeeded(
+                                                Result.User(
+                                                    UserTransitionResult
+                                                        .AccountProfileUpdated(
+                                                            actual.payload.user
+                                                        )
                                                 )
                                             )
                                         )
