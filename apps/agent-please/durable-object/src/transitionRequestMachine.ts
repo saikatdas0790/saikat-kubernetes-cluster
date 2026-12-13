@@ -6,8 +6,13 @@ import { assign, fromPromise, setup } from 'xstate';
 import type { LiveProvider } from './routes/user/_components/live/protocolMachine.js';
 import {
   THINKING_PROVIDERS,
+  VISION_PROVIDERS,
   type ThinkingProvider
 } from './routes/user/_components/thinking/thinkingProviderMachine.js';
+import type {
+  DecisionJsonValue,
+  DecisionQuestions
+} from './routes/user/_components/thinking/decisionProviderMachine.js';
 
 export type TransitionRequest =
   | {
@@ -31,12 +36,26 @@ export type TransitionRequest =
         sdpOffer?: string;
         excludedProviders?: LiveProvider[];
         context?: string;
+        requiresVideo?: boolean;
       };
     }
   | {
       type: 'thinking.session.requested';
       payload: {
         excludedProviders?: ThinkingProvider[];
+      };
+    }
+  | {
+      type: 'vision.session.requested';
+      payload: {
+        excludedProviders?: ThinkingProvider[];
+      };
+    }
+  | {
+      type: 'decision.requested';
+      payload: {
+        state: DecisionJsonValue;
+        questions: DecisionQuestions;
       };
     }
   | { type: 'session.ended'; payload: Record<string, unknown> }
@@ -204,6 +223,16 @@ export const transitionRequestMachine = setup({
           target: 'validatingThinkingSession'
         },
         {
+          guard: ({ context }) =>
+            context.envelope?.type === 'vision.session.requested',
+          target: 'validatingVisionSession'
+        },
+        {
+          guard: ({ context }) =>
+            context.envelope?.type === 'decision.requested',
+          target: 'validatingDecision'
+        },
+        {
           guard: ({ context }) => context.envelope?.type === 'session.read',
           target: 'valid',
           actions: assign({
@@ -355,6 +384,102 @@ export const transitionRequestMachine = setup({
         { target: 'invalid' }
       ]
     },
+    validatingVisionSession: {
+      always: [
+        {
+          guard: ({ context }) => {
+            const excludedProviders =
+              context.envelope?.payload.excludedProviders;
+            return !(
+              excludedProviders !== undefined &&
+              (!Array.isArray(excludedProviders) ||
+                excludedProviders.some(
+                  (provider) =>
+                    typeof provider !== 'string' ||
+                    !VISION_PROVIDERS.includes(
+                      provider as ThinkingProvider
+                    )
+                ))
+            );
+          },
+          target: 'valid',
+          actions: assign({
+            result: ({ context }): TransitionRequest => {
+              const excludedProviders =
+                context.envelope?.payload.excludedProviders;
+              return {
+                type: 'vision.session.requested',
+                payload: {
+                  ...(Array.isArray(excludedProviders)
+                    ? {
+                        excludedProviders:
+                          excludedProviders as ThinkingProvider[]
+                      }
+                    : {})
+                }
+              };
+            }
+          })
+        },
+        { target: 'invalid' }
+      ]
+    },
+    validatingDecision: {
+      always: [
+        {
+          guard: ({ context }) => {
+            const payload = context.envelope?.payload ?? {};
+            const state = payload.state;
+            const questions = payload.questions;
+            if (
+              state === undefined ||
+              typeof questions !== 'object' ||
+              questions === null ||
+              Array.isArray(questions)
+            ) {
+              return false;
+            }
+            const entries = Object.entries(questions);
+            if (entries.length === 0 || entries.length > 32) {
+              return false;
+            }
+            if (JSON.stringify(payload).length > 200_000) {
+              return false;
+            }
+            return entries.every(([, question]) => {
+              if (
+                typeof question !== 'object' ||
+                question === null ||
+                Array.isArray(question)
+              ) {
+                return false;
+              }
+              const candidate = question as Record<string, unknown>;
+              return (
+                (candidate.type === 'noul' ||
+                  candidate.type === 'choice' ||
+                  candidate.type === 'score') &&
+                typeof candidate.instructions === 'string'
+              );
+            });
+          },
+          target: 'valid',
+          actions: assign({
+            result: ({ context }): TransitionRequest => {
+              const payload = context.envelope?.payload ?? {};
+              return {
+                type: 'decision.requested',
+                payload: {
+                  state: payload.state as DecisionJsonValue,
+                  questions: payload.questions as DecisionQuestions
+                }
+              };
+            }
+          })
+        },
+        { target: 'invalid' }
+      ]
+    },
     validatingAccountProfileUpdate: {
       always: [
         {
@@ -397,11 +522,14 @@ export const transitionRequestMachine = setup({
             const sdpOffer = payload.sdpOffer;
             const excludedProviders = payload.excludedProviders;
             const conversationContext = payload.context;
+            const requiresVideo = payload.requiresVideo;
             return !(
               (sdpOffer !== undefined && typeof sdpOffer !== 'string') ||
               (conversationContext !== undefined &&
                 (typeof conversationContext !== 'string' ||
                   conversationContext.length > 12_000)) ||
+              (requiresVideo !== undefined &&
+                typeof requiresVideo !== 'boolean') ||
               (excludedProviders !== undefined &&
                 (!Array.isArray(excludedProviders) ||
                   excludedProviders.some(
@@ -419,6 +547,7 @@ export const transitionRequestMachine = setup({
               const sdpOffer = payload.sdpOffer;
               const excludedProviders = payload.excludedProviders;
               const conversationContext = payload.context;
+              const requiresVideo = payload.requiresVideo;
               return {
                 type: 'live.session.requested',
                 payload: {
@@ -431,6 +560,9 @@ export const transitionRequestMachine = setup({
                     : {}),
                   ...(typeof conversationContext === 'string'
                     ? { context: conversationContext }
+                    : {}),
+                  ...(typeof requiresVideo === 'boolean'
+                    ? { requiresVideo }
                     : {})
                 }
               };

@@ -126,6 +126,66 @@ struct LiveConversationMachineTests {
         #expect(stale.effect == nil)
     }
 
+    @Test func videoFramesAreSentOnlyForTheActiveSession() {
+        let session = liveSession()
+        let frame = Data([1, 2, 3])
+        let transition = LiveConversationMachine.transition(
+            from: .listening(session),
+            on: .videoFrameCaptured(
+                sessionID: session.id,
+                frame,
+                mimeType: "image/jpeg"
+            )
+        )
+        #expect(transition.state == .listening(session))
+        #expect(
+            transition.effect
+                == .sendVideo(frame, mimeType: "image/jpeg")
+        )
+
+        let stale = LiveConversationMachine.transition(
+            from: .listening(session),
+            on: .videoFrameCaptured(
+                sessionID: "stale",
+                frame,
+                mimeType: "image/jpeg"
+            )
+        )
+        #expect(stale.effect == nil)
+    }
+
+    @Test func visualSessionRequirementSurvivesReconnect() {
+        let request = LiveConversationMachine.SessionRequest(
+            requiresVideo: true
+        )
+        let connecting = LiveConversationMachine.transition(
+            from: .creatingSession(request),
+            on: .sessionCreated(liveSession())
+        )
+        guard case let .connecting(session) = connecting.state else {
+            Issue.record("Expected a connecting state")
+            return
+        }
+        #expect(session.requiresVideo)
+
+        let reconnecting = LiveConversationMachine.transition(
+            from: connecting.state,
+            on: .connectionFailed(
+                sessionID: session.id,
+                LiveConversationMachine.TransportFailure(
+                    message: "Connection lost",
+                    retryable: true
+                )
+            )
+        )
+        guard case let .reconnecting(reconnection, _) =
+            reconnecting.state else {
+            Issue.record("Expected a reconnecting state")
+            return
+        }
+        #expect(reconnection.request.requiresVideo)
+    }
+
     @Test func providerFailureBeforeAudioReconnectsWithExcludedProvider() {
         let session = liveSession()
         let failure = LiveConversationMachine.TransportFailure(

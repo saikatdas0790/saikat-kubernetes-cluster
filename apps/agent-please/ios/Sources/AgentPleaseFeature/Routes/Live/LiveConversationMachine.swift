@@ -869,6 +869,7 @@ public final class LiveConversationMachine {
         public let nextFrame: @Sendable () async throws -> TransportFrame?
         public let sendAudio: @Sendable (Data) async throws -> Void
         public let sendText: @Sendable (String) async throws -> Void
+        public let sendVideo: @Sendable (Data, String) async throws -> Void
         public let interrupt: @Sendable () async throws -> Void
         public let end: @Sendable () async -> Void
         public let close: @Sendable () async -> Void
@@ -877,6 +878,7 @@ public final class LiveConversationMachine {
             nextFrame: @escaping @Sendable () async throws -> TransportFrame?,
             sendAudio: @escaping @Sendable (Data) async throws -> Void,
             sendText: @escaping @Sendable (String) async throws -> Void,
+            sendVideo: @escaping @Sendable (Data, String) async throws -> Void = { _, _ in },
             interrupt: @escaping @Sendable () async throws -> Void,
             end: @escaping @Sendable () async -> Void,
             close: @escaping @Sendable () async -> Void
@@ -884,6 +886,7 @@ public final class LiveConversationMachine {
             self.nextFrame = nextFrame
             self.sendAudio = sendAudio
             self.sendText = sendText
+            self.sendVideo = sendVideo
             self.interrupt = interrupt
             self.end = end
             self.close = close
@@ -1243,6 +1246,7 @@ public final class LiveConversationMachine {
         public var conversationID: String?
         public var startedAt: Date?
         public var context: String?
+        public var requiresVideo: Bool
 
         public init(
             id: String,
@@ -1253,7 +1257,8 @@ public final class LiveConversationMachine {
             hasAssistantAudioStarted: Bool = false,
             conversationID: String? = nil,
             startedAt: Date? = nil,
-            context: String? = nil
+            context: String? = nil,
+            requiresVideo: Bool = false
         ) {
             self.id = id
             self.provider = provider
@@ -1264,6 +1269,7 @@ public final class LiveConversationMachine {
             self.conversationID = conversationID
             self.startedAt = startedAt
             self.context = context
+            self.requiresVideo = requiresVideo
         }
     }
 
@@ -1272,17 +1278,20 @@ public final class LiveConversationMachine {
         public let context: String?
         public let conversationID: String?
         public let startedAt: Date?
+        public let requiresVideo: Bool
 
         public init(
             excludedProviders: [Provider] = [],
             context: String? = nil,
             conversationID: String? = nil,
-            startedAt: Date? = nil
+            startedAt: Date? = nil,
+            requiresVideo: Bool = false
         ) {
             self.excludedProviders = excludedProviders
             self.context = context
             self.conversationID = conversationID
             self.startedAt = startedAt
+            self.requiresVideo = requiresVideo
         }
 
         public init(
@@ -1293,7 +1302,8 @@ public final class LiveConversationMachine {
                 excludedProviders: excludedProviders,
                 context: session.context,
                 conversationID: session.conversationID,
-                startedAt: session.startedAt
+                startedAt: session.startedAt,
+                requiresVideo: session.requiresVideo
             )
         }
     }
@@ -1364,6 +1374,11 @@ public final class LiveConversationMachine {
         case connectionEnded(sessionID: String)
         case transportFrame(sessionID: String, TransportFrame)
         case audioCaptured(sessionID: String, Data)
+        case videoFrameCaptured(
+            sessionID: String,
+            Data,
+            mimeType: String
+        )
         case audioFailed(sessionID: String, String)
         case textSubmitted(String)
         case interruptRequested
@@ -1378,6 +1393,7 @@ public final class LiveConversationMachine {
         case startAudio(Session)
         case sendAudio(Data)
         case sendText(String)
+        case sendVideo(Data, mimeType: String)
         case playAudio(Data)
         case flushAudio
         case interrupt
@@ -1424,6 +1440,11 @@ public final class LiveConversationMachine {
         public var sendText: @Sendable (
             _ connection: ConnectionResource,
             _ text: String
+        ) async -> Void
+        public var sendVideo: @Sendable (
+            _ connection: ConnectionResource,
+            _ data: Data,
+            _ mimeType: String
         ) async -> Void
         public var playAudio: @Sendable (
             _ audio: AudioEngineResource,
@@ -1503,6 +1524,11 @@ public final class LiveConversationMachine {
                 _ connection: ConnectionResource,
                 _ text: String
             ) async -> Void = { _, _ in },
+            sendVideo: @escaping @Sendable (
+                _ connection: ConnectionResource,
+                _ data: Data,
+                _ mimeType: String
+            ) async -> Void = { _, _, _ in },
             playAudio: @escaping @Sendable (
                 _ audio: AudioEngineResource,
                 _ data: Data
@@ -1536,6 +1562,7 @@ public final class LiveConversationMachine {
             self.startAudio = startAudio
             self.sendAudio = sendAudio
             self.sendText = sendText
+            self.sendVideo = sendVideo
             self.playAudio = playAudio
             self.flushAudio = flushAudio
             self.stopAudio = stopAudio
@@ -1623,6 +1650,10 @@ public final class LiveConversationMachine {
         }
     }
 
+    public var activeSession: Session? {
+        session(in: state)
+    }
+
     private func session(in state: State) -> Session? {
         switch state {
         case let .connecting(session),
@@ -1679,6 +1710,7 @@ public final class LiveConversationMachine {
             createdSession.conversationID = request.conversationID
             createdSession.startedAt = request.startedAt
             createdSession.context = request.context
+            createdSession.requiresVideo = request.requiresVideo
             return Transition(
                 state: .connecting(createdSession),
                 effect: .connect(createdSession)
@@ -1699,6 +1731,9 @@ public final class LiveConversationMachine {
             createdSession.context =
                 previousSession?.context
                 ?? reconnection.request.context
+            createdSession.requiresVideo =
+                previousSession?.requiresVideo
+                ?? reconnection.request.requiresVideo
             return Transition(
                 state: .connecting(createdSession),
                 effect: .connect(createdSession)
@@ -2277,6 +2312,38 @@ public final class LiveConversationMachine {
         where session.id == sessionID:
             return Transition(state: state, effect: .sendAudio(audio))
 
+        case let (.listening(session),
+                  .videoFrameCaptured(sessionID, data, mimeType))
+        where session.id == sessionID:
+            return Transition(
+                state: state,
+                effect: .sendVideo(data, mimeType: mimeType)
+            )
+
+        case let (.thinking(session),
+                  .videoFrameCaptured(sessionID, data, mimeType))
+        where session.id == sessionID:
+            return Transition(
+                state: state,
+                effect: .sendVideo(data, mimeType: mimeType)
+            )
+
+        case let (.speaking(session),
+                  .videoFrameCaptured(sessionID, data, mimeType))
+        where session.id == sessionID:
+            return Transition(
+                state: state,
+                effect: .sendVideo(data, mimeType: mimeType)
+            )
+
+        case let (.connecting(session),
+                  .videoFrameCaptured(sessionID, data, mimeType))
+        where session.id == sessionID:
+            return Transition(
+                state: state,
+                effect: .sendVideo(data, mimeType: mimeType)
+            )
+
         case let (.speaking(session), .audioCaptured(sessionID, audio))
         where session.id == sessionID:
             return Transition(state: state, effect: .sendAudio(audio))
@@ -2578,6 +2645,16 @@ public final class LiveConversationMachine {
                 await actors.sendText(connection, text)
             }
 
+        case let .sendVideo(data, mimeType):
+            guard let connection = context.connection else {
+                return
+            }
+            let previousTask = context.audioSendTask
+            context.audioSendTask = Task { [actors] in
+                await previousTask?.value
+                await actors.sendVideo(connection, data, mimeType)
+            }
+
         case let .playAudio(audio):
             guard let audioResource = context.audio else {
                 return
@@ -2720,6 +2797,14 @@ final class RelayConnectionResource: @unchecked Sendable {
         try await sendJSON([
             "type": "input_text",
             "text": text,
+        ])
+    }
+
+    func sendVideo(_ video: Data, mimeType: String) async throws {
+        try await sendJSON([
+            "type": "input_video",
+            "video": video.base64EncodedString(),
+            "mimeType": mimeType,
         ])
     }
 
@@ -3245,6 +3330,12 @@ extension Machine.Actors {
                         nextFrame: { try await resource.nextFrame() },
                         sendAudio: { try await resource.sendAudio($0) },
                         sendText: { try await resource.sendText($0) },
+                        sendVideo: { data, mimeType in
+                            try await resource.sendVideo(
+                                data,
+                                mimeType: mimeType
+                            )
+                        },
                         interrupt: { try await resource.interrupt() },
                         end: { await resource.end() },
                         close: { resource.close() }
@@ -3397,6 +3488,9 @@ extension Machine.Actors {
             },
             sendText: { connection, text in
                 try? await connection.sendText(text)
+            },
+            sendVideo: { connection, data, mimeType in
+                try? await connection.sendVideo(data, mimeType)
             },
             playAudio: { audio, data in
                 await audio.play(data)

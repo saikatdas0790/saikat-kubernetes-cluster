@@ -14,6 +14,15 @@ export const DEFAULT_THINKING_VERTEX_LOCATION = 'us';
 export const DEFAULT_THINKING_VERTEX_MODEL = 'gemini-4-neon';
 export const DEFAULT_THINKING_AZURE_DEPLOYMENT = 'gpt-6.2-sol';
 export const DEFAULT_THINKING_AZURE_SCOPE = 'https://ai.azure.com/.default';
+export const DEFAULT_VISION_AWS_MODEL_ID = 'us.zai.glm-5.4';
+export const DEFAULT_VISION_PROVIDER_ORDER: readonly ThinkingProvider[] = [
+  'google-gemini-neon',
+  'azure-gpt-sol',
+  'amazon-glm'
+];
+export const VISION_PROVIDERS: readonly ThinkingProvider[] = [
+  ...DEFAULT_VISION_PROVIDER_ORDER
+];
 export const AWS_STS_ENDPOINT = 'https://sts.amazonaws.com/';
 export const AWS_STS_SIGNING_REGION = 'us-east-1';
 
@@ -25,8 +34,11 @@ export const THINKING_PROVIDERS: readonly ThinkingProvider[] = [
   'azure-gpt-sol'
 ];
 
+export type ModelProviderRole = 'reasoning' | 'vision';
+
 export type ThinkingProvider =
   | 'amazon-ergo'
+  | 'amazon-glm'
   | 'google-gemini-neon'
   | 'azure-gpt-sol';
 
@@ -39,7 +51,7 @@ export interface ThinkingAwsCredentials {
 
 export type ThinkingProviderSession =
   | {
-      provider: 'amazon-ergo';
+      provider: 'amazon-ergo' | 'amazon-glm';
       transport: {
         type: 'aws.bedrock';
         region: string;
@@ -73,6 +85,7 @@ export interface ThinkingProviderRuntimeOptions {
   excludedProviders?: readonly ThinkingProvider[];
   fetchImpl?: typeof fetch;
   now?: number;
+  role?: ModelProviderRole;
 }
 
 export class ThinkingProviderError extends Error {
@@ -135,6 +148,7 @@ export class ThinkingProviderError extends Error {
 type ThinkingProviderInput = {
   environment: WorkerEnvironment;
   options: ThinkingProviderRuntimeOptions;
+  role?: ModelProviderRole;
 };
 
 type ThinkingProviderContext = ThinkingProviderInput & {
@@ -147,33 +161,63 @@ type ThinkingProviderContext = ThinkingProviderInput & {
 
 function configuredProviders(
   environment: WorkerEnvironment,
-  excludedProviders: readonly ThinkingProvider[]
+  excludedProviders: readonly ThinkingProvider[],
+  role: ModelProviderRole
 ): ThinkingProvider[] {
-  const requestedOrder = environment.THINKING_PROVIDER_ORDER;
+  const requestedOrder =
+    role === 'vision'
+      ? environment.VISION_PROVIDER_ORDER
+      : environment.THINKING_PROVIDER_ORDER;
+  const defaultOrder =
+    role === 'vision'
+      ? DEFAULT_VISION_PROVIDER_ORDER
+      : THINKING_PROVIDERS;
   const order: ThinkingProvider[] = [];
   const seen = new Set<ThinkingProvider>();
   const rawOrder =
     typeof requestedOrder === 'string' && requestedOrder.trim().length > 0
       ? requestedOrder
-      : THINKING_PROVIDERS.join(',');
+      : defaultOrder.join(',');
   for (const entry of rawOrder.split(',')) {
     const provider = entry.trim() as ThinkingProvider;
-    if (!THINKING_PROVIDERS.includes(provider) || seen.has(provider)) continue;
+    const allowed =
+      role === 'vision'
+        ? DEFAULT_VISION_PROVIDER_ORDER.includes(provider)
+        : THINKING_PROVIDERS.includes(provider);
+    if (!allowed || seen.has(provider)) continue;
     seen.add(provider);
     order.push(provider);
   }
 
   const awsRoleArn =
+    (role === 'vision'
+      ? environment.VISION_AWS_ROLE_ARN?.trim()
+      : undefined) ||
     environment.THINKING_AWS_ROLE_ARN?.trim() ||
     environment.LIVE_AWS_ROLE_ARN?.trim();
   const awsAccessKeyId =
+    (role === 'vision'
+      ? environment.VISION_AWS_ACCESS_KEY_ID?.trim()
+      : undefined) ||
     environment.THINKING_AWS_ACCESS_KEY_ID?.trim() ||
     environment.LIVE_AWS_ACCESS_KEY_ID?.trim();
   const awsSecretAccessKey =
+    (role === 'vision'
+      ? environment.VISION_AWS_SECRET_ACCESS_KEY?.trim()
+      : undefined) ||
     environment.THINKING_AWS_SECRET_ACCESS_KEY?.trim() ||
     environment.LIVE_AWS_SECRET_ACCESS_KEY?.trim();
   const configured: Record<ThinkingProvider, boolean> = {
     'amazon-ergo':
+      role === 'reasoning' &&
+      typeof awsRoleArn === 'string' &&
+      awsRoleArn.length > 0 &&
+      typeof awsAccessKeyId === 'string' &&
+      awsAccessKeyId.length > 0 &&
+      typeof awsSecretAccessKey === 'string' &&
+      awsSecretAccessKey.length > 0,
+    'amazon-glm':
+      role === 'vision' &&
       typeof awsRoleArn === 'string' &&
       awsRoleArn.length > 0 &&
       typeof awsAccessKeyId === 'string' &&
@@ -212,15 +256,25 @@ function configuredProviders(
 async function assumeThinkingAwsRole(
   input: ThinkingProviderInput
 ): Promise<ThinkingProviderSession> {
-  const provider = 'amazon-ergo';
+  const role = input.role ?? 'reasoning';
+  const provider = role === 'vision' ? 'amazon-glm' : 'amazon-ergo';
   const environment = input.environment;
   const roleArn =
+    (role === 'vision'
+      ? environment.VISION_AWS_ROLE_ARN?.trim()
+      : undefined) ||
     environment.THINKING_AWS_ROLE_ARN?.trim() ||
     environment.LIVE_AWS_ROLE_ARN?.trim();
   const accessKeyId =
+    (role === 'vision'
+      ? environment.VISION_AWS_ACCESS_KEY_ID?.trim()
+      : undefined) ||
     environment.THINKING_AWS_ACCESS_KEY_ID?.trim() ||
     environment.LIVE_AWS_ACCESS_KEY_ID?.trim();
   const secretAccessKey =
+    (role === 'vision'
+      ? environment.VISION_AWS_SECRET_ACCESS_KEY?.trim()
+      : undefined) ||
     environment.THINKING_AWS_SECRET_ACCESS_KEY?.trim() ||
     environment.LIVE_AWS_SECRET_ACCESS_KEY?.trim();
   if (!roleArn || !accessKeyId || !secretAccessKey) {
@@ -233,10 +287,23 @@ async function assumeThinkingAwsRole(
   }
 
   const region =
-    environment.THINKING_AWS_REGION?.trim() || DEFAULT_THINKING_AWS_REGION;
+    (role === 'vision'
+      ? environment.VISION_AWS_REGION?.trim()
+      : undefined) ||
+    environment.THINKING_AWS_REGION?.trim() ||
+    DEFAULT_THINKING_AWS_REGION;
   const modelId =
-    environment.THINKING_AWS_MODEL_ID?.trim() || DEFAULT_THINKING_AWS_MODEL_ID;
+    (role === 'vision'
+      ? environment.VISION_AWS_MODEL_ID?.trim()
+      : undefined) ||
+    environment.THINKING_AWS_MODEL_ID?.trim() ||
+    (role === 'vision'
+      ? DEFAULT_VISION_AWS_MODEL_ID
+      : DEFAULT_THINKING_AWS_MODEL_ID);
   const roleSessionName =
+    (role === 'vision'
+      ? environment.VISION_AWS_ROLE_SESSION_NAME?.trim()
+      : undefined) ||
     environment.THINKING_AWS_ROLE_SESSION_NAME?.trim() ||
     DEFAULT_THINKING_AWS_ROLE_SESSION_NAME;
   const now = input.options.now ?? Date.now();
@@ -254,7 +321,9 @@ async function assumeThinkingAwsRole(
         ],
         Resource: [
           `arn:aws:bedrock:${region}:${accountId}:inference-profile/${modelId}`,
-          `arn:aws:bedrock:${region}:${accountId}:project/default`,
+          ...(role === 'reasoning'
+            ? [`arn:aws:bedrock:${region}:${accountId}:project/default`]
+            : []),
           ...['us-east-1', 'us-east-2', 'us-west-1', 'us-west-2'].map(
             (destinationRegion) =>
               `arn:aws:bedrock:${destinationRegion}::foundation-model/${baseModelId}`
@@ -400,9 +469,15 @@ async function createGoogleThinkingSession(
       type: 'google.vertex',
       projectId,
       location:
+        (input.role === 'vision'
+          ? input.environment.VISION_VERTEX_LOCATION?.trim()
+          : undefined) ||
         input.environment.THINKING_VERTEX_LOCATION?.trim() ||
         DEFAULT_THINKING_VERTEX_LOCATION,
       modelId:
+        (input.role === 'vision'
+          ? input.environment.VISION_VERTEX_MODEL?.trim()
+          : undefined) ||
         input.environment.THINKING_VERTEX_MODEL?.trim() ||
         DEFAULT_THINKING_VERTEX_MODEL,
       accessToken: grant.accessToken,
@@ -437,6 +512,9 @@ async function createAzureThinkingSession(
         type: 'azure.responses',
         endpoint,
         deployment:
+          (input.role === 'vision'
+            ? environment.VISION_AZURE_DEPLOYMENT?.trim()
+            : undefined) ||
           environment.THINKING_AZURE_DEPLOYMENT?.trim() ||
           DEFAULT_THINKING_AZURE_DEPLOYMENT,
         accessToken: directToken,
@@ -527,6 +605,9 @@ async function createAzureThinkingSession(
       type: 'azure.responses',
       endpoint,
       deployment:
+        (input.role === 'vision'
+          ? environment.VISION_AZURE_DEPLOYMENT?.trim()
+          : undefined) ||
         environment.THINKING_AZURE_DEPLOYMENT?.trim() ||
         DEFAULT_THINKING_AZURE_DEPLOYMENT,
       accessToken,
@@ -560,6 +641,7 @@ export const thinkingProviderMachine = setup({
   id: 'thinkingProvider',
   context: ({ input }) => ({
     ...input,
+    role: input.role ?? 'reasoning',
     providers: [],
     providerIndex: 0,
     errors: [],
@@ -574,7 +656,8 @@ export const thinkingProviderMachine = setup({
         providers: ({ context }) =>
           configuredProviders(
             context.environment,
-            context.options.excludedProviders ?? []
+            context.options.excludedProviders ?? [],
+            context.role ?? 'reasoning'
           )
       }),
       always: [
@@ -589,7 +672,8 @@ export const thinkingProviderMachine = setup({
       always: [
         {
           guard: ({ context }) =>
-            context.providers[context.providerIndex] === 'amazon-ergo',
+            context.providers[context.providerIndex] === 'amazon-ergo' ||
+            context.providers[context.providerIndex] === 'amazon-glm',
           target: 'creatingAws'
         },
         {
@@ -610,7 +694,8 @@ export const thinkingProviderMachine = setup({
         src: 'createAws',
         input: ({ context }) => ({
           environment: context.environment,
-          options: context.options
+          options: context.options,
+          role: context.role
         }),
         onDone: {
           target: 'succeeded',
@@ -634,7 +719,8 @@ export const thinkingProviderMachine = setup({
         src: 'createGoogle',
         input: ({ context }) => ({
           environment: context.environment,
-          options: context.options
+          options: context.options,
+          role: context.role
         }),
         onDone: {
           target: 'succeeded',
@@ -661,7 +747,8 @@ export const thinkingProviderMachine = setup({
         src: 'createAzure',
         input: ({ context }) => ({
           environment: context.environment,
-          options: context.options
+          options: context.options,
+          role: context.role
         }),
         onDone: {
           target: 'succeeded',
@@ -700,9 +787,13 @@ export const thinkingProviderMachine = setup({
         failure: ({ context }) =>
           context.errors[context.errors.length - 1] ??
           new ThinkingProviderError({
-            provider: 'amazon-ergo',
+            provider:
+              context.role === 'vision' ? 'amazon-glm' : 'amazon-ergo',
             code: 'not_configured',
-            message: 'No thinking provider is configured for this user.',
+            message:
+              context.role === 'vision'
+                ? 'No vision provider is configured for this user.'
+                : 'No thinking provider is configured for this user.',
             retryable: false
           })
       })
@@ -715,7 +806,7 @@ export async function createThinkingProviderSession(
   options: ThinkingProviderRuntimeOptions = {}
 ): Promise<ThinkingProviderSession> {
   const actor = createActor(thinkingProviderMachine, {
-    input: { environment, options }
+    input: { environment, options, role: options.role ?? 'reasoning' }
   }).start();
   try {
     const snapshot = await waitFor(
@@ -727,9 +818,13 @@ export async function createThinkingProviderSession(
       throw (
         snapshot.context.failure ??
         new ThinkingProviderError({
-          provider: 'amazon-ergo',
+          provider:
+            options.role === 'vision' ? 'amazon-glm' : 'amazon-ergo',
           code: 'not_configured',
-          message: 'No thinking provider is configured for this user.',
+          message:
+            options.role === 'vision'
+              ? 'No vision provider is configured for this user.'
+              : 'No thinking provider is configured for this user.',
           retryable: false
         })
       );
@@ -738,4 +833,14 @@ export async function createThinkingProviderSession(
   } finally {
     actor.stop();
   }
+}
+
+export async function createVisionProviderSession(
+  environment: WorkerEnvironment,
+  options: ThinkingProviderRuntimeOptions = {}
+): Promise<ThinkingProviderSession> {
+  return createThinkingProviderSession(environment, {
+    ...options,
+    role: 'vision'
+  });
 }

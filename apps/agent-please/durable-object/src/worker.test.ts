@@ -213,6 +213,22 @@ function createDesktopEnvironment(user: PasskeyUser) {
               }
             };
           }
+          if (command.type === 'vision.session.requested') {
+            return {
+              ok: true,
+              kind: 'visionSession',
+              sessionId: 'vision-session-id',
+              provider: 'google-gemini-neon',
+              transport: {
+                type: 'google.vertex',
+                projectId: 'project',
+                location: 'us',
+                modelId: 'gemini-4-neon',
+                accessToken: 'token',
+                expiresAt: '2026-12-09T20:45:00Z'
+              }
+            };
+          }
           throw new Error(`Unexpected command: ${command.type}`);
         }
       })
@@ -857,6 +873,62 @@ describe('worker transition endpoint', () => {
     expect(commands).toContainEqual(
       expect.objectContaining({
         type: 'thinking.session.requested',
+        userId,
+        sessionId
+      })
+    );
+  });
+
+  test('creates a vision session for an authenticated user', async () => {
+    const userId = crypto.randomUUID();
+    const user: PasskeyUser = {
+      id: userId,
+      name: 'ada@example.com',
+      displayName: 'Ada Lovelace'
+    };
+    const currentTime = Date.now();
+    const sessionId = crypto.randomUUID();
+    const { commands, environment } = createDesktopEnvironment(user);
+    const sessionValue = await sealSessionValue(env, {
+      sessionId,
+      userId,
+      expiresAt: currentTime + 3_600_000
+    });
+
+    const response = await runWorker(
+      new Request(`https://agentp.lease/user/${userId}/transition`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          cookie: `agent_please_session=${sessionValue}`
+        },
+        body: JSON.stringify({
+          type: 'vision.session.requested',
+          payload: {}
+        })
+      }),
+      environment,
+      currentTime
+    );
+    expect(response.status).toBe(200);
+    const body = await response.json<{
+      type: string;
+      payload: {
+        sessionId: string;
+        provider: string;
+        transport: { type: string; modelId: string };
+      };
+    }>();
+    expect(body.type).toBe('vision.session.created');
+    expect(body.payload.sessionId).toBe('vision-session-id');
+    expect(body.payload.provider).toBe('google-gemini-neon');
+    expect(body.payload.transport).toMatchObject({
+      type: 'google.vertex',
+      modelId: 'gemini-4-neon'
+    });
+    expect(commands).toContainEqual(
+      expect.objectContaining({
+        type: 'vision.session.requested',
         userId,
         sessionId
       })

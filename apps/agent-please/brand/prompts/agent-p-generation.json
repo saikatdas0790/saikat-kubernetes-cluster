@@ -78,6 +78,16 @@
       "aspectRatio": "16:9",
       "outputs": 4
     },
+    "visualContext": {
+      "identityPrompt": "Use the panda character in the reference image and preserve the design exactly: round black panda ears, black eye patches shaped like a subtle spy mask, oversized glossy anime eyes with teal irises and bright highlights, natural black-and-white coat, short black tuxedo jacket with satin lapels, white shirt front and cuffs, tiny black bow tie, coral pocket square, one small gold P pin, visible cream belly, short arms, and small rounded paws. Premium 3D animated-feature style, 2.5-head-tall chibi proportions, soft tactile fur, soft warm studio lighting, clean silhouette, transparent background.",
+      "posePrompt": "Full-body pose standing beside a floating translucent tablet that shows a simple camera viewfinder and two gentle window outlines, holding a small magnifier toward the tablet as if helping the agent understand what the user is seeing. One paw gestures invitingly toward the viewer, keeping the human in control. The tablet uses plain soft teal shapes only, with no interface text, logos, surveillance targets, or private data. Warm attentive expression, looking at the viewer. Keep both feet visible with generous clear space around the silhouette.",
+      "referenceAssetPaths": [
+        "apps/agent-please/brand/agent-p/agent-p-reference.jpg"
+      ],
+      "aspectRatio": "1:1",
+      "imageSize": "2K",
+      "background": "TRANSPARENT"
+    },
     "appIcon": {
       "prompt": "Create a simple Agent P app icon: a front-facing chibi panda head with round black ears, spy-mask eye patches, oversized glossy anime eyes, and a tiny bow tie, centered on a warm cream squircle with a small coral accent and gold glint. No text, no border, readable at 32 pixels, premium but friendly.",
       "aspectRatio": "1:1",

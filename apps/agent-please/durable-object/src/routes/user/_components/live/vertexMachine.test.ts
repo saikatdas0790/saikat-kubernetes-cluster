@@ -518,12 +518,60 @@ describe('Vertex protocol mapping', () => {
     expect(mapClientMessageToVertex({ type: 'input_text', text: 'hi' })).toEqual(
       { realtimeInput: { text: 'hi' } }
     );
+    expect(
+      mapClientMessageToVertex({
+        type: 'input_video',
+        video: 'jpeg-data',
+        mimeType: 'image/jpeg'
+      })
+    ).toEqual({
+      realtimeInput: {
+        video: { data: 'jpeg-data', mimeType: 'image/jpeg' }
+      }
+    });
     expect(mapClientMessageToVertex({ type: 'interrupt' })).toEqual({
       clientContent: { turnComplete: true }
     });
     expect(mapClientMessageToVertex({ type: 'end' })).toEqual({
       clientContent: { turnComplete: true }
     });
+  });
+
+  test('parses bounded video frames and rejects unsupported payloads', () => {
+    expect(
+      protocolTransition({
+        type: 'clientMessage.parse',
+        value: {
+          type: 'input_video',
+          video: 'jpeg-data',
+          mimeType: 'image/jpeg'
+        }
+      })
+    ).toEqual({
+      type: 'input_video',
+      video: 'jpeg-data',
+      mimeType: 'image/jpeg'
+    });
+    expect(
+      protocolTransition({
+        type: 'clientMessage.parse',
+        value: {
+          type: 'input_video',
+          video: 'x'.repeat(4_000_001),
+          mimeType: 'image/jpeg'
+        }
+      })
+    ).toBeNull();
+    expect(
+      protocolTransition({
+        type: 'clientMessage.parse',
+        value: {
+          type: 'input_video',
+          video: 'gif-data',
+          mimeType: 'image/gif'
+        }
+      })
+    ).toBeNull();
   });
 });
 
@@ -615,9 +663,21 @@ describe('attachVertexRelay', () => {
       realtimeInput: { text: 'hello' }
     });
 
-    client.json({ type: 'interrupt' });
+    client.json({
+      type: 'input_video',
+      video: 'jpeg-data',
+      mimeType: 'image/jpeg'
+    });
     await flushAsync();
     expect(JSON.parse(provider.sent[3])).toEqual({
+      realtimeInput: {
+        video: { data: 'jpeg-data', mimeType: 'image/jpeg' }
+      }
+    });
+
+    client.json({ type: 'interrupt' });
+    await flushAsync();
+    expect(JSON.parse(provider.sent[4])).toEqual({
       clientContent: { turnComplete: true }
     });
   });

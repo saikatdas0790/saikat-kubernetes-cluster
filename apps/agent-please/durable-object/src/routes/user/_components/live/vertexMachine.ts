@@ -823,6 +823,19 @@ export const vertexMachine = setup({
             message: { realtimeInput: { text: message.text } }
           };
         }
+        if (message.type === 'input_video') {
+          return {
+            type: 'clientMessage',
+            message: {
+              realtimeInput: {
+                video: {
+                  data: message.video,
+                  mimeType: message.mimeType
+                }
+              }
+            }
+          };
+        }
         if (message.type === 'interrupt' || message.type === 'end') {
           return {
             type: 'clientMessage',
@@ -949,6 +962,15 @@ export const vertexMachine = setup({
         } else if (message.type === 'input_text') {
           providerMessage = {
             realtimeInput: { text: message.text }
+          };
+        } else if (message.type === 'input_video') {
+          providerMessage = {
+            realtimeInput: {
+              video: {
+                data: message.video,
+                mimeType: message.mimeType
+              }
+            }
           };
         } else if (
           message.type === 'interrupt' ||

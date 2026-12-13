@@ -7,6 +7,8 @@ public struct LiveConversationScreen: View {
     private let onDismiss: @MainActor () -> Void
 
     @State private var draft = ""
+    @State private var screenCaptureMachine = ScreenCaptureMachine()
+    @Environment(\.scenePhase) private var scenePhase
 
     public init(
         machine: LiveConversationMachine,
@@ -70,6 +72,48 @@ public struct LiveConversationScreen: View {
             if startOnAppear, machine.state == .idle {
                 machine.send(.startRequested)
             }
+        }
+        .task(id: screenCaptureMachine.state) {
+            guard case .capturing = screenCaptureMachine.state else {
+                return
+            }
+            for await frame in screenCaptureMachine.frames {
+                guard !Task.isCancelled,
+                      let session = machine.activeSession,
+                      session.provider == .vertexGemini else {
+                    continue
+                }
+                machine.send(
+                    .videoFrameCaptured(
+                        sessionID: session.id,
+                        frame.jpegData,
+                        mimeType: "image/jpeg"
+                    )
+                )
+            }
+        }
+        .onChange(of: machine.state) { _, state in
+            switch state {
+            case .idle, .ended, .failed:
+                screenCaptureMachine.send(.stopRequested)
+            default:
+                break
+            }
+        }
+        .onChange(of: machine.activeSession?.provider) { _, provider in
+            if provider != .vertexGemini {
+                screenCaptureMachine.send(.stopRequested)
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background {
+                screenCaptureMachine.send(
+                    .applicationDidEnterBackground
+                )
+            }
+        }
+        .onDisappear {
+            screenCaptureMachine.send(.stopRequested)
         }
     }
 
@@ -208,6 +252,8 @@ public struct LiveConversationScreen: View {
                     .buttonStyle(BrandSecondaryButton())
                 }
 
+                screenSharingControls
+
                 Button("End conversation", role: .destructive) {
                     machine.send(.endRequested)
                 }
@@ -236,6 +282,61 @@ public struct LiveConversationScreen: View {
                 }
                 .buttonStyle(BrandSecondaryButton())
             }
+        }
+    }
+
+
+    @ViewBuilder
+    private var screenSharingControls: some View {
+        if machine.activeSession?.provider == .vertexGemini {
+            switch screenCaptureMachine.state {
+            case .idle:
+                HStack(spacing: 8) {
+                    Button("Share screen") {
+                        screenCaptureMachine.send(
+                            .fullDisplayRequested
+                        )
+                    }
+                    .buttonStyle(BrandSecondaryButton())
+
+                    Button("Share app only") {
+                        screenCaptureMachine.send(
+                            .inAppCaptureRequested
+                        )
+                    }
+                    .buttonStyle(BrandSecondaryButton())
+                }
+            case .failed:
+                HStack(spacing: 8) {
+                    Button("Retry screen sharing") {
+                        screenCaptureMachine.send(
+                            .fullDisplayRequested
+                        )
+                    }
+                    .buttonStyle(BrandSecondaryButton())
+
+                    Button("Share app only") {
+                        screenCaptureMachine.send(
+                            .inAppCaptureRequested
+                        )
+                    }
+                    .buttonStyle(BrandSecondaryButton())
+                }
+            case .presentingPicker, .stopping:
+                ProgressView()
+                    .controlSize(.small)
+            case .capturing:
+                Button("Stop screen sharing") {
+                    screenCaptureMachine.send(.stopRequested)
+                }
+                .buttonStyle(BrandSecondaryButton())
+            }
+        } else if machine.activeSession != nil {
+            Text(
+                "Screen sharing needs a Gemini Live session."
+            )
+            .font(.footnote)
+            .foregroundStyle(BrandTheme.secondaryText)
         }
     }
 

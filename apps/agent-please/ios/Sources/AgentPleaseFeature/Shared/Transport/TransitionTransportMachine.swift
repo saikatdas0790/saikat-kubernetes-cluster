@@ -322,7 +322,8 @@ public nonisolated struct TransitionTransportMachine: TransitionTransport {
                             }
                             return generated
                         },
-                        context: request.context
+                        context: request.context,
+                        requiresVideo: request.requiresVideo
                     )
                 )
             )
@@ -436,6 +437,20 @@ public nonisolated struct TransitionTransportMachine: TransitionTransport {
                 statusCode: 200,
                 body: nil,
                 message: "Thinking sessions are not supported by this client yet."
+            )
+        case .vision_period_session_period_created,
+             .vision_period_session_period_failed:
+            throw AgentPleaseAPIError(
+                statusCode: 200,
+                body: nil,
+                message: "Vision sessions are not supported by this client yet."
+            )
+        case .decision_period_created,
+             .decision_period_failed:
+            throw AgentPleaseAPIError(
+                statusCode: 200,
+                body: nil,
+                message: "Decision requests are not supported by this client yet."
             )
         }
     }

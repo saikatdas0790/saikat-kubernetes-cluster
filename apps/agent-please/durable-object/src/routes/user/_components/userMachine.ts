@@ -22,6 +22,7 @@ import { createLiveProviderSession } from './live/providerSelectionMachine.js';
 import { attachVertexRelay } from './live/vertexMachine.js';
 import {
   createThinkingProviderSession,
+  createVisionProviderSession,
   type ThinkingProviderSession
 } from './thinking/thinkingProviderMachine.js';
 
@@ -68,10 +69,19 @@ export interface LiveSessionRequestedCommand {
   sdpOffer?: string;
   excludedProviders?: LiveProvider[];
   context?: string;
+  requiresVideo?: boolean;
 }
 
 export interface ThinkingSessionRequestedCommand {
   type: 'thinking.session.requested';
+  commandId: string;
+  userId: string;
+  sessionId: string;
+  excludedProviders?: ThinkingProviderSession['provider'][];
+}
+
+export interface VisionSessionRequestedCommand {
+  type: 'vision.session.requested';
   commandId: string;
   userId: string;
   sessionId: string;
@@ -188,6 +198,7 @@ export type UserCommand =
   | SessionReadCommand
   | LiveSessionRequestedCommand
   | ThinkingSessionRequestedCommand
+  | VisionSessionRequestedCommand
   | LiveTicketConsumeCommand
   | SessionRevokeCommand
   | AccountProfileUpdateCommand
@@ -259,6 +270,14 @@ export type ThinkingSessionResult =
     } & ThinkingProviderSession)
   | { ok: false; error: { code: string; message: string; retryable: boolean } };
 
+export type VisionSessionResult =
+  | ({
+      ok: true;
+      kind: 'visionSession';
+      sessionId: string;
+    } & ThinkingProviderSession)
+  | { ok: false; error: { code: string; message: string; retryable: boolean } };
+
 export type LiveTicketConsumeResult =
   | {
       ok: true;
@@ -326,6 +345,7 @@ export type UserResult =
   | AccountProfileResult
   | LiveSessionResult
   | ThinkingSessionResult
+  | VisionSessionResult
   | LiveTicketConsumeResult
   | PairingStartResult
   | PairingStatusResult
@@ -421,6 +441,12 @@ export type ThinkingSessionInput = {
   storage: DurableObjectStorage;
   environment: WorkerEnvironment;
   command: ThinkingSessionRequestedCommand;
+};
+
+export type VisionSessionInput = {
+  storage: DurableObjectStorage;
+  environment: WorkerEnvironment;
+  command: VisionSessionRequestedCommand;
 };
 
 type LiveTicketConsumeInput = {
@@ -931,7 +957,8 @@ export const userMachine = setup({
           excludedProviders: input.command.excludedProviders ?? [],
           ...(input.command.context
             ? { systemInstructions: input.command.context }
-            : {})
+            : {}),
+          requiresVideo: input.command.requiresVideo === true
         });
         if (result.relayTicket) {
           input.storage.sql.exec(
@@ -1005,6 +1032,43 @@ export const userMachine = setup({
       return {
         ok: true,
         kind: 'thinkingSession',
+        sessionId: crypto.randomUUID(),
+        ...providerSession
+      };
+    }),
+    requestVisionSession: fromPromise<
+      VisionSessionResult,
+      VisionSessionInput
+    >(async ({ input }) => {
+      const session = input.storage.sql
+        .exec<{ user_id: string; expires_at: number }>(
+          'SELECT user_id, expires_at FROM sessions WHERE id = ?',
+          input.command.sessionId
+        )
+        .toArray()[0];
+      if (
+        !session ||
+        session.user_id !== input.command.userId ||
+        session.expires_at <= Date.now()
+      ) {
+        return {
+          ok: false,
+          error: {
+            code: 'session_invalid',
+            message: 'The session is invalid or has expired.',
+            retryable: false
+          }
+        };
+      }
+      const providerSession = await createVisionProviderSession(
+        input.environment,
+        {
+          excludedProviders: input.command.excludedProviders ?? []
+        }
+      );
+      return {
+        ok: true,
+        kind: 'visionSession',
         sessionId: crypto.randomUUID(),
         ...providerSession
       };
@@ -2143,6 +2207,10 @@ export const userMachine = setup({
           target: 'requestingThinkingSession',
           actions: 'activateCommand'
         },
+        'vision.session.requested': {
+          target: 'requestingVisionSession',
+          actions: 'activateCommand'
+        },
         'live.ticket.consume': {
           target: 'consumingLiveTicket',
           actions: 'activateCommand'
@@ -2512,6 +2580,53 @@ export const userMachine = setup({
                   event.error instanceof Error
                     ? event.error.message
                     : 'The thinking session could not be created.',
+                retryable: true
+              }
+            })
+          })
+        }
+      }
+    },
+    requestingVisionSession: {
+      on: {
+        '*': { actions: 'queueCommand' }
+      },
+      invoke: {
+        src: 'requestVisionSession',
+        input: ({ context }) => {
+          if (
+            context.activeCommand?.type !== 'vision.session.requested'
+          ) {
+            throw new Error('A vision session command is required.');
+          }
+          return {
+            storage: context.storage,
+            environment: context.environment,
+            command: context.activeCommand
+          };
+        },
+        onDone: [
+          {
+            guard: ({ event }) => event.output.ok,
+            target: 'completed',
+            actions: assign({ result: ({ event }) => event.output })
+          },
+          {
+            target: 'failed',
+            actions: assign({ result: ({ event }) => event.output })
+          }
+        ],
+        onError: {
+          target: 'failed',
+          actions: assign({
+            result: ({ event }) => ({
+              ok: false,
+              error: {
+                code: 'vision_session_failed',
+                message:
+                  event.error instanceof Error
+                    ? event.error.message
+                    : 'The vision session could not be created.',
                 retryable: true
               }
             })

@@ -266,6 +266,7 @@
         <li>Web, iOS, and Android</li>
         <li>Desktop companions in development</li>
         <li>Full-duplex voice</li>
+        <li>Visual context in preview</li>
         <li>No advertising feed</li>
       </ul>
 

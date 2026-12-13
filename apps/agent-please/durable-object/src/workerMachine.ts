@@ -17,6 +17,10 @@ import type {
   UserResult
 } from './routes/user/_components/userMachine.js';
 import type { ThinkingProvider } from './routes/user/_components/thinking/thinkingProviderMachine.js';
+import {
+  createDecision,
+  type DecisionRequest
+} from './routes/user/_components/thinking/decisionProviderMachine.js';
 import type { WorkerEnvironment } from './lib/types.js';
 import {
   pairingTransitionRequestMachine,
@@ -246,9 +250,18 @@ type LiveSessionInput = SessionInput & {
   sdpOffer?: string;
   excludedProviders?: ('vertex-gemini' | 'amazon-nova-sonic' | 'azure-gpt-live')[];
   context?: string;
+  requiresVideo?: boolean;
 };
 
 type ThinkingSessionInput = SessionInput & {
+  excludedProviders?: ThinkingProvider[];
+};
+
+type DecisionInput = SessionInput & {
+  request: DecisionRequest;
+};
+
+type VisionSessionInput = SessionInput & {
   excludedProviders?: ThinkingProvider[];
 };
 
@@ -768,7 +781,8 @@ export const workerMachine = setup({
           ...(input.excludedProviders
             ? { excludedProviders: input.excludedProviders }
             : {}),
-          ...(input.context ? { context: input.context } : {})
+          ...(input.context ? { context: input.context } : {}),
+          ...(input.requiresVideo ? { requiresVideo: true } : {})
         });
       }
     ),
@@ -785,6 +799,24 @@ export const workerMachine = setup({
             : {})
         });
       }
+    ),
+    requestVisionSession: fromPromise<UserResult, VisionSessionInput>(
+      async ({ input }) => {
+        const user = input.environment.USER.getByName(input.userId);
+        return user.transition({
+          type: 'vision.session.requested',
+          commandId: crypto.randomUUID(),
+          userId: input.userId,
+          sessionId: input.sessionId,
+          ...(input.excludedProviders
+            ? { excludedProviders: input.excludedProviders }
+            : {})
+        });
+      }
+    ),
+    requestDecision: fromPromise<unknown, DecisionInput>(
+      async ({ input }) =>
+        createDecision(input.environment, input.request)
     ),
     revokeSession: fromPromise<UserResult, SessionInput>(async ({ input }) => {
       const user = input.environment.USER.getByName(input.userId);
@@ -1643,6 +1675,8 @@ export const workerMachine = setup({
               context.transition?.type === 'account.profile.update' ||
               context.transition?.type === 'live.session.requested' ||
               context.transition?.type === 'thinking.session.requested' ||
+              context.transition?.type === 'vision.session.requested' ||
+              context.transition?.type === 'decision.requested' ||
               context.transition?.type === 'session.ended') &&
             context.userId !== null &&
             (context.userId === 'anonymous' ||
@@ -3062,6 +3096,16 @@ export const workerMachine = setup({
           target: 'requestingThinkingSession'
         },
         {
+          guard: ({ context }) =>
+            context.transition?.type === 'vision.session.requested',
+          target: 'requestingVisionSession'
+        },
+        {
+          guard: ({ context }) =>
+            context.transition?.type === 'decision.requested',
+          target: 'requestingDecision'
+        },
+        {
           guard: ({ context }) => context.transition?.type === 'session.ended',
           target: 'revokingSession'
         },
@@ -3480,7 +3524,8 @@ export const workerMachine = setup({
             sessionId: context.sessionCookie.sessionId,
             sdpOffer: context.transition.payload.sdpOffer,
             excludedProviders: context.transition.payload.excludedProviders,
-            context: context.transition.payload.context
+            context: context.transition.payload.context,
+            requiresVideo: context.transition.payload.requiresVideo
           };
         },
         onDone: {
@@ -3624,6 +3669,173 @@ export const workerMachine = setup({
                 },
                 { status: 500, headers: jsonHeaders }
               )
+          })
+        }
+      }
+    },
+    requestingVisionSession: {
+      invoke: {
+        src: 'requestVisionSession',
+        input: ({ context }) => {
+          if (
+            !context.sessionCookie ||
+            context.transition?.type !== 'vision.session.requested'
+          ) {
+            throw new Error(
+              'A session and vision session request are required.'
+            );
+          }
+          return {
+            environment: context.environment,
+            userId: context.sessionCookie.userId,
+            sessionId: context.sessionCookie.sessionId,
+            excludedProviders: context.transition.payload.excludedProviders
+          };
+        },
+        onDone: {
+          target: 'responding',
+          actions: assign({
+            response: ({ event }) => {
+              const result = event.output;
+              if (result.ok && result.kind === 'visionSession') {
+                return Response.json(
+                  {
+                    type: 'vision.session.created',
+                    payload: {
+                      sessionId: result.sessionId,
+                      provider: result.provider,
+                      transport: result.transport
+                    }
+                  },
+                  { headers: jsonHeaders }
+                );
+              }
+              const error = result.ok
+                ? {
+                    code: 'unexpected_result',
+                    message:
+                      'The vision session request returned an unexpected result.',
+                    retryable: false
+                  }
+                : result.error;
+              return Response.json(
+                {
+                  type: 'vision.session.failed',
+                  payload: { error }
+                },
+                {
+                  status: result.ok ? 500 : result.error.retryable ? 503 : 400,
+                  headers: jsonHeaders
+                }
+              );
+            }
+          })
+        },
+        onError: {
+          target: 'responding',
+          actions: assign({
+            response: ({ event }) =>
+              Response.json(
+                {
+                  type: 'vision.session.failed',
+                  payload: {
+                    error: {
+                      code: 'vision_session_failed',
+                      message:
+                        event.error instanceof Error
+                          ? event.error.message
+                          : 'The vision session could not be created.',
+                      retryable: true
+                    }
+                  }
+                },
+                { status: 500, headers: jsonHeaders }
+              )
+          })
+        }
+      }
+    },
+    requestingDecision: {
+      invoke: {
+        src: 'requestDecision',
+        input: ({ context }) => {
+          if (
+            !context.sessionCookie ||
+            context.transition?.type !== 'decision.requested'
+          ) {
+            throw new Error(
+              'A session and decision request are required.'
+            );
+          }
+          return {
+            environment: context.environment,
+            userId: context.sessionCookie.userId,
+            sessionId: context.sessionCookie.sessionId,
+            request: {
+              state: context.transition.payload.state,
+              questions: context.transition.payload.questions
+            }
+          };
+        },
+        onDone: {
+          target: 'responding',
+          actions: assign({
+            response: ({ event }) =>
+              Response.json(
+                {
+                  type: 'decision.created',
+                  payload: event.output
+                },
+                { headers: jsonHeaders }
+              )
+          })
+        },
+        onError: {
+          target: 'responding',
+          actions: assign({
+            response: ({ event }) => {
+              const error = event.error;
+              const statusCode =
+                typeof error === 'object' &&
+                error !== null &&
+                'statusCode' in error &&
+                typeof error.statusCode === 'number'
+                  ? error.statusCode
+                  : 500;
+              const retryable =
+                typeof error === 'object' &&
+                error !== null &&
+                'retryable' in error &&
+                error.retryable === true;
+              return Response.json(
+                {
+                  type: 'decision.failed',
+                  payload: {
+                    error: {
+                      code:
+                        typeof error === 'object' &&
+                        error !== null &&
+                        'code' in error &&
+                        typeof error.code === 'string'
+                          ? error.code
+                          : 'decision_failed',
+                      message:
+                        error instanceof Error
+                          ? error.message
+                          : 'The decision request failed.',
+                      retryable
+                    }
+                  }
+                },
+                {
+                  status:
+                    statusCode === 429 || statusCode >= 500
+                      ? 503
+                      : 502,
+                  headers: jsonHeaders
+                }
+              );
+            }
           })
         }
       }

@@ -196,6 +196,7 @@ struct LiveSessionTransitionTests {
                 payload?["excludedProviders"] as? [String]
                     == ["vertex-gemini"]
             )
+            #expect(payload?["requiresVideo"] as? Bool == true)
 
             return (
                 200,
@@ -228,7 +229,8 @@ struct LiveSessionTransitionTests {
         let result = try await transport.perform(
             .liveSessionRequested(
                 LiveConversationMachine.SessionRequest(
-                    excludedProviders: [.vertexGemini]
+                    excludedProviders: [.vertexGemini],
+                    requiresVideo: true
                 ),
                 sdpOffer: "offer-sdp"
             ),

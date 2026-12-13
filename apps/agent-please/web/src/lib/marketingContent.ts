@@ -32,8 +32,8 @@ export const marketingSite = {
   url: 'https://agentp.lease',
   title: 'Agent Please — Your personal agent, on your side',
   description:
-    'A private, cross-platform personal agent for live conversation and everyday help, designed around your interests rather than an engagement feed.',
-  updatedAt: '2026-12-12'
+    'A private, cross-platform personal agent for live conversation, shared visual context, and everyday help, designed around your interests rather than an engagement feed.',
+  updatedAt: '2026-12-13'
 } as const;
 
 export const agentPStory = {
@@ -402,6 +402,49 @@ export const capabilities: Capability[] = [
     ]
   },
   {
+    slug: 'visual-context',
+    shortTitle: 'Visual context',
+    title: 'Show Agent P what you are seeing',
+    summary:
+      'On iOS 27, share your full display or just the Agent Please app window during a live conversation, using the system screen-sharing picker and native capture controls.',
+    metaDescription:
+      'Agent Please visual context on iOS 27 uses ScreenCaptureKit to share a full display or one app window with Gemini Live during a live conversation.',
+    status: 'preview',
+    art: 'visualContext',
+    updatedAt: '2026-12-13',
+    highlights: [
+      {
+        title: 'Full screen when you want it',
+        description:
+          'Use the system picker to share the display so Agent P can see the same app, page, or window you are discussing.'
+      },
+      {
+        title: 'One app when you do not',
+        description:
+          'Choose the privacy-preserving in-app mode to share only Agent Please instead of everything else on the device.'
+      },
+      {
+        title: 'Bounded, visible sharing',
+        description:
+          'Frames are captured at a measured pace, old frames are dropped rather than queued, and sharing stops when the conversation or visible surface ends.'
+      }
+    ],
+    sections: [
+      {
+        title: 'The iOS 27 preview',
+        body: 'ScreenCaptureKit provides full-display and current-application capture on iPhone and iPad. The current visual session sends sampled JPEG frames to the configured video-capable Gemini Live provider while the conversation remains full duplex.'
+      },
+      {
+        title: 'The person chooses the surface',
+        body: 'The operating system presents the sharing picker and recording indicator. Agent Please requests capture only from an explicit control, stops it in the background, and keeps app-only sharing available as the narrower alternative.'
+      },
+      {
+        title: 'Current scope',
+        body: 'Visual sharing is in preview on iOS 27 first. Camera capture, Android, and web capture are not part of this slice. Provider routing for visual context will expand as the separate decision, vision, and reasoning pools are connected to the client orchestrator.'
+      }
+    ]
+  },
+  {
     slug: 'visible-and-resilient',
     shortTitle: 'Visible and resilient',
     title: 'Visible state. Deliberate control. Resilient by design.',
@@ -445,6 +488,6 @@ export const capabilities: Capability[] = [
 export const investorPage = {
   title: 'Agent Please — Investment overview',
   description:
-    'The investment thesis for Agent Please: personal AI built around privacy, user interests, web, mobile, and desktop reach, and dependable agent behavior.',
-  updatedAt: '2026-12-09'
+    'The investment thesis for Agent Please: personal AI built around privacy, user interests, live visual context, web, mobile, and desktop reach, and dependable agent behavior.',
+  updatedAt: '2026-12-13'
 } as const;

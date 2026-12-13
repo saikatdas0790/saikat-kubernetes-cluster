@@ -9,7 +9,7 @@
 
   const pageTitle = 'Platform capabilities — Agent Please';
   const pageDescription =
-    'Explore the Agent Please platform: private by design, aligned with your interests, live conversation, passkeys, native apps, and resilient agent behavior.';
+    'Explore the Agent Please platform: private by design, live conversation, visual context on iOS 27, passkeys, native apps, and resilient agent behavior.';
   const structuredData = {
     '@context': 'https://schema.org',
     '@type': 'CollectionPage',

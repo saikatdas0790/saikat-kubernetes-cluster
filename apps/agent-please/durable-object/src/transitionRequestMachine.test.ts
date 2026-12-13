@@ -59,6 +59,24 @@ describe('transition request machine', () => {
     ).resolves.toBeNull();
   });
 
+  test('parses live session visual requirements', async () => {
+    await expect(
+      parseTransition({
+        type: 'live.session.requested',
+        payload: { requiresVideo: true }
+      })
+    ).resolves.toEqual({
+      type: 'live.session.requested',
+      payload: { requiresVideo: true }
+    });
+    await expect(
+      parseTransition({
+        type: 'live.session.requested',
+        payload: { requiresVideo: 'yes' }
+      })
+    ).resolves.toBeNull();
+  });
+
   test('parses live session context and rejects oversized context', async () => {
     await expect(
       parseTransition({
@@ -94,6 +112,68 @@ describe('transition request machine', () => {
       parseTransition({
         type: 'thinking.session.requested',
         payload: { excludedProviders: ['unknown-provider'] }
+      })
+    ).resolves.toBeNull();
+  });
+
+  test('parses a vision session request with exclusions', async () => {
+    await expect(
+      parseTransition({
+        type: 'vision.session.requested',
+        payload: { excludedProviders: ['amazon-glm'] }
+      })
+    ).resolves.toEqual({
+      type: 'vision.session.requested',
+      payload: { excludedProviders: ['amazon-glm'] }
+    });
+    await expect(
+      parseTransition({
+        type: 'vision.session.requested',
+        payload: { excludedProviders: ['amazon-ergo'] }
+      })
+    ).resolves.toBeNull();
+  });
+
+  test('parses a decision request with typed questions', async () => {
+    await expect(
+      parseTransition({
+        type: 'decision.requested',
+        payload: {
+          state: 'The user is looking at a damaged package.',
+          questions: {
+            route: {
+              type: 'choice',
+              instructions: 'Which workflow should handle this?',
+              criteria: {
+                vision: 'Needs visual inspection',
+                reasoning: 'Needs deeper analysis',
+                direct: 'Can answer directly'
+              }
+            }
+          }
+        }
+      })
+    ).resolves.toEqual({
+      type: 'decision.requested',
+      payload: {
+        state: 'The user is looking at a damaged package.',
+        questions: {
+          route: {
+            type: 'choice',
+            instructions: 'Which workflow should handle this?',
+            criteria: {
+              vision: 'Needs visual inspection',
+              reasoning: 'Needs deeper analysis',
+              direct: 'Can answer directly'
+            }
+          }
+        }
+      }
+    });
+    await expect(
+      parseTransition({
+        type: 'decision.requested',
+        payload: { state: 'x', questions: {} }
       })
     ).resolves.toBeNull();
   });

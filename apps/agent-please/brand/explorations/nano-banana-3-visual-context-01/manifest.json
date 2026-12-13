@@ -1,0 +1,56 @@
+{
+  "batch": "nano-banana-3-visual-context-01",
+  "generatedAt": "2026-12-13T07:41:23Z",
+  "provider": "Google Cloud Gemini Enterprise Agent Platform (Vertex AI)",
+  "account": "saikat@atmz.ai",
+  "serviceAccount": "agent-please-live@saikat-1-510608.iam.gserviceaccount.com",
+  "project": "saikat-1-510608",
+  "location": "global",
+  "model": "Nano Banana 3",
+  "modelResource": "gemini-nano-banana-3",
+  "api": "generateContent",
+  "sourcePromptKey": "imagePrompts.visualContext",
+  "identityPrompt": "Use the panda character in the reference image and preserve the design exactly: round black panda ears, black eye patches shaped like a subtle spy mask, oversized glossy anime eyes with teal irises and bright highlights, natural black-and-white coat, short black tuxedo jacket with satin lapels, white shirt front and cuffs, tiny black bow tie, coral pocket square, one small gold P pin, visible cream belly, short arms, and small rounded paws. Premium 3D animated-feature style, 2.5-head-tall chibi proportions, soft tactile fur, soft warm studio lighting, clean silhouette, transparent background.",
+  "posePrompt": "Full-body pose standing beside a floating translucent tablet that shows a simple camera viewfinder and two gentle window outlines, holding a small magnifier toward the tablet as if helping the agent understand what the user is seeing. One paw gestures invitingly toward the viewer, keeping the human in control. The tablet uses plain soft teal shapes only, with no interface text, logos, surveillance targets, or private data. Warm attentive expression, looking at the viewer. Keep both feet visible with generous clear space around the silhouette.",
+  "referenceAssetPaths": [
+    "apps/agent-please/brand/agent-p/agent-p-reference.jpg"
+  ],
+  "output": {
+    "aspectRatio": "1:1",
+    "imageSize": "2K",
+    "background": "TRANSPARENT",
+    "format": "image/png"
+  },
+  "assets": [
+    {
+      "path": "agent-p-3d-visual-context.png",
+      "width": 2048,
+      "height": 2048,
+      "hasAlpha": true,
+      "sha256": "c7e4a41fbde0f0d033a132c7df96d82f4d08dc3e301a05dd8cbc453bd0b36645",
+      "reviewedBy": "Copilot",
+      "approvalStatus": "candidate",
+      "automatedReview": {
+        "transparent_background_ok": true,
+        "alpha_extrema": [0, 255],
+        "corner_alpha": [2, 0, 0, 5],
+        "usable": true
+      }
+    },
+    {
+      "path": "apps/agent-please/web/static/agent-p/agent-p-3d-visual-context.webp",
+      "width": 1024,
+      "height": 1024,
+      "hasAlpha": true,
+      "sha256": "f81f5c221812623509ceeba1f1df21e9d82bb1d9486bbbf0bcf2394b23c2b9f0",
+      "reviewedBy": "Copilot",
+      "approvalStatus": "candidate"
+    },
+    {
+      "path": "apps/agent-please/ios/Sources/AgentPleaseFeature/Resources/Assets.xcassets/AgentPVisualContext.imageset",
+      "reviewedBy": "Copilot",
+      "approvalStatus": "candidate"
+    }
+  ],
+  "motionStudy": "Not required for this slice; the static visual-context pose is ready for a later motion study, but capture state remains explicit through native controls and labels."
+}

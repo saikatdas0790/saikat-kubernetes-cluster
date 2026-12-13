@@ -15,6 +15,13 @@ import { createVertexRelaySession } from './vertexMachine.js';
 export interface ProviderSelectionInput extends LiveProviderRuntimeOptions {
   sdpOffer?: string;
   excludedProviders?: readonly LiveProvider[];
+  requiresVideo?: boolean;
+}
+
+export function liveProviderSupportsVideo(
+  provider: LiveProvider
+): boolean {
+  return provider === 'vertex-gemini';
 }
 
 export interface CreateLiveProviderSessionOptions
@@ -22,8 +29,8 @@ export interface CreateLiveProviderSessionOptions
 
 export const DEFAULT_LIVE_PROVIDER_ORDER: readonly LiveProvider[] = [
   'vertex-gemini',
-  'amazon-nova-sonic',
-  'azure-gpt-live'
+  'azure-gpt-live',
+  'amazon-nova-sonic'
 ];
 
 const LIVE_PROVIDERS: readonly LiveProvider[] = [
@@ -227,6 +234,9 @@ export async function createLiveProviderSession(
   const providers = configuredLiveProviders(
     environment,
     options.excludedProviders ?? []
+  ).filter(
+    (provider) =>
+      !options.requiresVideo || liveProviderSupportsVideo(provider)
   );
 
   if (providers.length === 0) {
@@ -236,7 +246,9 @@ export async function createLiveProviderSession(
     throw new LiveProviderError({
       provider: fallbackProvider,
       code: 'not_configured',
-      message: 'No live provider is configured for this user.',
+      message: options.requiresVideo
+        ? 'No configured live provider supports camera or screen input.'
+        : 'No live provider is configured for this user.',
       retryable: false
     });
   }

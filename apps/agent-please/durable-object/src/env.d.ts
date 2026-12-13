@@ -39,6 +39,24 @@ declare global {
       THINKING_AZURE_CLIENT_ID?: string;
       THINKING_AZURE_CLIENT_SECRET?: string;
       THINKING_AZURE_SCOPE?: string;
+      VISION_PROVIDER_ORDER?: string;
+      VISION_AWS_REGION?: string;
+      VISION_AWS_MODEL_ID?: string;
+      VISION_AWS_ROLE_ARN?: string;
+      VISION_AWS_ROLE_SESSION_NAME?: string;
+      VISION_AWS_ACCESS_KEY_ID?: string;
+      VISION_AWS_SECRET_ACCESS_KEY?: string;
+      VISION_VERTEX_LOCATION?: string;
+      VISION_VERTEX_MODEL?: string;
+      VISION_AZURE_DEPLOYMENT?: string;
+      DECISION_PROVIDER_ORDER?: string;
+      GEMINI_DECISION_API_KEY?: string;
+      DECISION_AZURE_ENDPOINT?: string;
+      DECISION_AZURE_API_KEY?: string;
+      DECISION_AZURE_ACCESS_TOKEN?: string;
+      DECISION_AZURE_DEPLOYMENT?: string;
+      DECISION_ALIBABA_ENDPOINT?: string;
+      DECISION_ALIBABA_API_KEY?: string;
     }
   }
 }

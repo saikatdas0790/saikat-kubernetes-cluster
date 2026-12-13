@@ -133,8 +133,15 @@ export type LiveWebSocketFactory = (
 export type NormalizedClientMessage =
   | { type: 'input_audio'; audio: string }
   | { type: 'input_text'; text: string }
+  | {
+      type: 'input_video';
+      video: string;
+      mimeType: 'image/jpeg' | 'image/png';
+    }
   | { type: 'interrupt' }
   | { type: 'end' };
+
+const MAX_VIDEO_FRAME_BASE64_LENGTH = 4_000_000;
 
 export type NormalizedServerMessage =
   | { type: 'audio'; audio: string }
@@ -313,6 +320,25 @@ export const protocolMachine = setup({
                   output:
                     'text' in value && typeof value.text === 'string'
                       ? { type: 'input_text', text: value.text }
+                      : null
+                };
+              }
+              if (value.type === 'input_video') {
+                const mimeType =
+                  'mimeType' in value ? value.mimeType : undefined;
+                return {
+                  ok: true,
+                  output:
+                    'video' in value &&
+                    typeof value.video === 'string' &&
+                    value.video.length > 0 &&
+                    value.video.length <= MAX_VIDEO_FRAME_BASE64_LENGTH &&
+                    (mimeType === 'image/jpeg' || mimeType === 'image/png')
+                      ? {
+                          type: 'input_video',
+                          video: value.video,
+                          mimeType
+                        }
                       : null
                 };
               }

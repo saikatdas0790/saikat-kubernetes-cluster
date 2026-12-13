@@ -143,6 +143,8 @@ components:
         context:
           type: string
           maxLength: 12000
+        requiresVideo:
+          type: boolean
     LiveAwsCredentials:
       type: object
       required: [accessKeyId, secretAccessKey, sessionToken, expiresAt]
@@ -243,7 +245,10 @@ components:
               $ref: "#/components/schemas/ErrorDetail"
     ThinkingProvider:
       type: string
-      enum: [amazon-ergo, google-gemini-neon, azure-gpt-sol]
+      enum: [amazon-ergo, amazon-glm, google-gemini-neon, azure-gpt-sol]
+    VisionProvider:
+      type: string
+      enum: [google-gemini-neon, azure-gpt-sol, amazon-glm]
     ThinkingSessionRequestPayload:
       type: object
       properties:
@@ -357,6 +362,117 @@ components:
         type:
           type: string
           enum: [thinking.session.failed]
+        payload:
+          type: object
+          required: [error]
+          properties:
+            error:
+              $ref: "#/components/schemas/ErrorDetail"
+    DecisionRequestPayload:
+      type: object
+      required: [state, questions]
+      properties:
+        state:
+          description: Text or structured state to evaluate.
+        questions:
+          type: object
+          additionalProperties:
+            type: object
+            required: [type]
+            properties:
+              type:
+                type: string
+                enum: [noul, choice, score]
+              instructions:
+                type: string
+              criteria: {}
+    DecisionRequestedRequest:
+      type: object
+      required: [type, payload]
+      properties:
+        type:
+          type: string
+          enum: [decision.requested]
+        payload:
+          $ref: "#/components/schemas/DecisionRequestPayload"
+    DecisionCreatedResponse:
+      type: object
+      required: [type, payload]
+      properties:
+        type:
+          type: string
+          enum: [decision.created]
+        payload:
+          type: object
+          required: [provider, model, answers]
+          properties:
+            provider:
+              type: string
+            model:
+              type: string
+            answers:
+              type: object
+            probabilities:
+              type: object
+            confidence:
+              type: object
+            usage:
+              type: object
+    DecisionFailedResponse:
+      type: object
+      required: [type, payload]
+      properties:
+        type:
+          type: string
+          enum: [decision.failed]
+        payload:
+          type: object
+          required: [error]
+          properties:
+            error:
+              $ref: "#/components/schemas/ErrorDetail"
+    VisionSessionRequestPayload:
+      type: object
+      properties:
+        excludedProviders:
+          type: array
+          items:
+            $ref: "#/components/schemas/VisionProvider"
+    VisionSessionResponse:
+      type: object
+      required: [sessionId, provider, transport]
+      properties:
+        sessionId:
+          type: string
+        provider:
+          $ref: "#/components/schemas/VisionProvider"
+        transport:
+          $ref: "#/components/schemas/ThinkingTransport"
+    VisionSessionRequestedRequest:
+      type: object
+      required: [type, payload]
+      properties:
+        type:
+          type: string
+          enum: [vision.session.requested]
+        payload:
+          $ref: "#/components/schemas/VisionSessionRequestPayload"
+    VisionSessionCreatedResponse:
+      type: object
+      required: [type, payload]
+      properties:
+        type:
+          type: string
+          enum: [vision.session.created]
+        payload:
+          $ref: "#/components/schemas/VisionSessionResponse"
+    VisionSessionFailedResponse:
+      type: object
+      required: [type, payload]
+      properties:
+        type:
+          type: string
+          enum: [vision.session.failed]
         payload:
           type: object
           required: [error]
@@ -769,6 +885,8 @@ components:
         - $ref: "#/components/schemas/SessionEndedRequest"
         - $ref: "#/components/schemas/LiveSessionRequestedRequest"
         - $ref: "#/components/schemas/ThinkingSessionRequestedRequest"
+        - $ref: "#/components/schemas/VisionSessionRequestedRequest"
+        - $ref: "#/components/schemas/DecisionRequestedRequest"
         - $ref: "#/components/schemas/PairingStartedRequest"
         - $ref: "#/components/schemas/PairingStatusRequest"
         - $ref: "#/components/schemas/PairingCancelledRequest"
@@ -786,6 +904,8 @@ components:
           session.ended: "#/components/schemas/SessionEndedRequest"
           live.session.requested: "#/components/schemas/LiveSessionRequestedRequest"
           thinking.session.requested: "#/components/schemas/ThinkingSessionRequestedRequest"
+          vision.session.requested: "#/components/schemas/VisionSessionRequestedRequest"
+          decision.requested: "#/components/schemas/DecisionRequestedRequest"
           pairing.started: "#/components/schemas/PairingStartedRequest"
           pairing.status.requested: "#/components/schemas/PairingStatusRequest"
           pairing.cancelled: "#/components/schemas/PairingCancelledRequest"
@@ -982,6 +1102,10 @@ components:
         - $ref: "#/components/schemas/LiveSessionFailedResponse"
         - $ref: "#/components/schemas/ThinkingSessionCreatedResponse"
         - $ref: "#/components/schemas/ThinkingSessionFailedResponse"
+        - $ref: "#/components/schemas/VisionSessionCreatedResponse"
+        - $ref: "#/components/schemas/VisionSessionFailedResponse"
+        - $ref: "#/components/schemas/DecisionCreatedResponse"
+        - $ref: "#/components/schemas/DecisionFailedResponse"
         - $ref: "#/components/schemas/PairingStartedResponse"
         - $ref: "#/components/schemas/PairingStatusResponse"
         - $ref: "#/components/schemas/PairingCancelledResponse"
@@ -1001,6 +1125,10 @@ components:
           live.session.failed: "#/components/schemas/LiveSessionFailedResponse"
           thinking.session.created: "#/components/schemas/ThinkingSessionCreatedResponse"
           thinking.session.failed: "#/components/schemas/ThinkingSessionFailedResponse"
+          vision.session.created: "#/components/schemas/VisionSessionCreatedResponse"
+          vision.session.failed: "#/components/schemas/VisionSessionFailedResponse"
+          decision.created: "#/components/schemas/DecisionCreatedResponse"
+          decision.failed: "#/components/schemas/DecisionFailedResponse"
           pairing.started: "#/components/schemas/PairingStartedResponse"
           pairing.status: "#/components/schemas/PairingStatusResponse"
           pairing.cancelled: "#/components/schemas/PairingCancelledResponse"

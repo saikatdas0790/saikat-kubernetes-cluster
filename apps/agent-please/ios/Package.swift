@@ -4,7 +4,7 @@ import PackageDescription
 
 let package = Package(
     name: "AgentPleaseFeature",
-    platforms: [.iOS("26.6"), .macOS("26.6"), .visionOS("26.6")],
+    platforms: [.iOS("27.0"), .macOS("26.6"), .visionOS("26.6")],
     products: [
         .library(name: "AgentPleaseFeature", targets: ["AgentPleaseFeature"]),
     ],

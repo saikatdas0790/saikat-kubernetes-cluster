@@ -150,6 +150,15 @@
           meaningfully new, or blocked on an explicit user decision.
         </p>
       </article>
+      <article>
+        <span class="step">04</span>
+        <h3>Visual context, with permission</h3>
+        <p>
+          Screen sharing starts from an explicit control and the native picker,
+          so the agent can understand what you are seeing without taking the
+          screen silently.
+        </p>
+      </article>
     </div>
   </section>
 

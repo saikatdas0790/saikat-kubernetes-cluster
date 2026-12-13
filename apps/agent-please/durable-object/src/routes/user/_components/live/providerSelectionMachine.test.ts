@@ -35,6 +35,34 @@ describe('createLiveProviderSession', () => {
     expect((error as LiveProviderError).retryable).toBe(false);
   });
 
+  test('limits visual sessions to video-capable providers', async () => {
+    const environment = testEnvironment({
+      VERTEX_PROJECT_ID: 'project',
+      VERTEX_ACCESS_TOKEN: 'token',
+      LIVE_AZURE_ENDPOINT: 'https://azure.example.com',
+      LIVE_AZURE_API_KEY: 'azure-key'
+    });
+    const session = await createLiveProviderSession(
+      environment,
+      testUser,
+      { requiresVideo: true }
+    );
+    expect(session.provider).toBe('vertex-gemini');
+
+    const error = await createLiveProviderSession(
+      testEnvironment({
+        LIVE_AZURE_ENDPOINT: 'https://azure.example.com',
+        LIVE_AZURE_API_KEY: 'azure-key'
+      }),
+      testUser,
+      { requiresVideo: true }
+    ).catch((reason: unknown) => reason);
+    expect(error).toBeInstanceOf(LiveProviderError);
+    expect((error as LiveProviderError).message).toContain(
+      'supports camera or screen input'
+    );
+  });
+
   test('skips excluded providers', () => {
     const environment = testEnvironment({
       VERTEX_PROJECT_ID: 'project',

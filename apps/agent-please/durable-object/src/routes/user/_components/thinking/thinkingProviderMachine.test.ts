@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import type { WorkerEnvironment } from '../../../../lib/types.js';
 import {
   createThinkingProviderSession,
+  createVisionProviderSession,
   ThinkingProviderError
 } from './thinkingProviderMachine.js';
 
@@ -218,5 +219,45 @@ describe('thinking provider sessions', () => {
       statusCode: 403,
       retryable: false
     });
+  });
+});
+
+describe('vision provider sessions', () => {
+  test('prefers Gemini, then Azure, then GLM', async () => {
+    const session = await createVisionProviderSession(
+      testEnvironment({
+        VERTEX_PROJECT_ID: 'project',
+        VERTEX_ACCESS_TOKEN: 'vertex-token',
+        THINKING_AZURE_ENDPOINT: 'https://azure.example.com',
+        THINKING_AZURE_ACCESS_TOKEN: 'azure-token',
+        ...awsEnvironment
+      })
+    );
+    expect(session.provider).toBe('google-gemini-neon');
+    if (session.provider !== 'google-gemini-neon') return;
+    expect(session.transport.modelId).toBe('gemini-4-neon');
+  });
+
+  test('falls back to GLM with the vision model id', async () => {
+    const session = await createVisionProviderSession(
+      testEnvironment(awsEnvironment),
+      {
+        now: Date.UTC(2026, 11, 9, 20, 30, 0),
+        fetchImpl: async () =>
+          new Response(stsCredentials, { status: 200 })
+      }
+    );
+    expect(session.provider).toBe('amazon-glm');
+    if (session.provider !== 'amazon-glm') return;
+    expect(session.transport.modelId).toBe('us.zai.glm-5.4');
+  });
+
+  test('returns a vision-specific configuration error', async () => {
+    const error = await createVisionProviderSession(
+      testEnvironment()
+    ).catch((reason: unknown) => reason);
+    expect(error).toBeInstanceOf(ThinkingProviderError);
+    expect((error as ThinkingProviderError).provider).toBe('amazon-glm');
+    expect((error as ThinkingProviderError).message).toContain('vision');
   });
 });

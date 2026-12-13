@@ -47,6 +47,10 @@ export const agentPArt = {
     src: '/agent-p/agent-p-3d-direct-desktop-control.webp',
     alt: 'Agent P controlling a laptop from a phone'
   },
+  visualContext: {
+    src: '/agent-p/agent-p-3d-visual-context.webp',
+    alt: 'Agent P exploring camera and window context with a magnifier'
+  },
   accountSettings: {
     src: '/agent-p/agent-p-3d-account-settings.webp',
     alt: 'Agent P presenting an account card and a key'
