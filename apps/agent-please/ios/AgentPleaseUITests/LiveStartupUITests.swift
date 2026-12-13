@@ -51,6 +51,10 @@ final class LiveStartupUITests: XCTestCase {
             app.buttons["Share app only"].exists,
             "Screen sharing should offer the full-display capture path"
         )
+        XCTAssertTrue(
+            app.buttons["Share camera"].waitForExistence(timeout: 20),
+            "The live conversation did not offer camera sharing"
+        )
         let startupDuration = Date().timeIntervalSince(startedAt)
         print(
             "Live conversation became ready in "

@@ -94,6 +94,27 @@ final class ScreenCaptureUITests: XCTestCase {
             shareScreen.waitForExistence(timeout: 20),
             "Stopping screen capture did not return to the idle state"
         )
+
+        let shareCamera = app.buttons["Share camera"]
+        XCTAssertTrue(
+            shareCamera.waitForExistence(timeout: 20),
+            "The live conversation did not offer camera sharing"
+        )
+        shareCamera.tap()
+        let allowCamera = springboard.buttons["Allow"]
+        if allowCamera.waitForExistence(timeout: 5) {
+            allowCamera.tap()
+        }
+        let stopCamera = app.buttons["Stop camera"]
+        XCTAssertTrue(
+            stopCamera.waitForExistence(timeout: 20),
+            "Camera capture did not reach the capturing state"
+        )
+        stopCamera.tap()
+        XCTAssertTrue(
+            shareCamera.waitForExistence(timeout: 20),
+            "Stopping camera capture did not return to the idle state"
+        )
         app.buttons["End conversation"].tap()
         #endif
     }

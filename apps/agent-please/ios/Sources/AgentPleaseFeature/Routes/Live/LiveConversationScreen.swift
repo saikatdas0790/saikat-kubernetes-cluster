@@ -1,4 +1,8 @@
 import SwiftUI
+#if os(iOS)
+import AVFoundation
+import UIKit
+#endif
 
 public struct LiveConversationScreen: View {
     private let machine: LiveConversationMachine
@@ -8,6 +12,8 @@ public struct LiveConversationScreen: View {
 
     @State private var draft = ""
     @State private var screenCaptureMachine = ScreenCaptureMachine()
+    @State private var cameraMachine = CameraCaptureMachine()
+    @Environment(\.scenePhase) private var scenePhase
 
     public init(
         machine: LiveConversationMachine,
@@ -91,10 +97,30 @@ public struct LiveConversationScreen: View {
                 )
             }
         }
+        .task(id: cameraMachine.state) {
+            guard case .capturing = cameraMachine.state else {
+                return
+            }
+            for await frame in cameraMachine.frames {
+                guard !Task.isCancelled,
+                      let session = machine.activeSession,
+                      session.provider == .vertexGemini else {
+                    continue
+                }
+                machine.send(
+                    .videoFrameCaptured(
+                        sessionID: session.id,
+                        frame.jpegData,
+                        mimeType: "image/jpeg"
+                    )
+                )
+            }
+        }
         .onChange(of: machine.state) { _, state in
             switch state {
             case .idle, .ended, .failed:
                 screenCaptureMachine.send(.stopRequested)
+                cameraMachine.send(.stopRequested)
             default:
                 break
             }
@@ -102,10 +128,17 @@ public struct LiveConversationScreen: View {
         .onChange(of: machine.activeSession?.provider) { _, provider in
             if provider != .vertexGemini {
                 screenCaptureMachine.send(.stopRequested)
+                cameraMachine.send(.stopRequested)
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background {
+                cameraMachine.send(.applicationDidEnterBackground)
             }
         }
         .onDisappear {
             screenCaptureMachine.send(.stopRequested)
+            cameraMachine.send(.stopRequested)
         }
     }
 
@@ -257,6 +290,10 @@ public struct LiveConversationScreen: View {
 
                 screenSharingControls
 
+                #if os(iOS)
+                cameraSharingControls
+                #endif
+
                 Button("End conversation", role: .destructive) {
                     machine.send(.endRequested)
                 }
@@ -295,18 +332,26 @@ public struct LiveConversationScreen: View {
             switch screenCaptureMachine.state {
             case .idle:
                 Button("Share screen") {
+                    cameraMachine.send(.stopRequested)
                     screenCaptureMachine.send(
                         .fullDisplayRequested
                     )
                 }
                 .buttonStyle(BrandSecondaryButton())
-            case .failed:
-                Button("Retry screen sharing") {
-                    screenCaptureMachine.send(
-                        .fullDisplayRequested
-                    )
+            case let .failed(message):
+                VStack(spacing: 8) {
+                    Text(message)
+                        .font(.footnote)
+                        .foregroundStyle(BrandTheme.errorText)
+                        .multilineTextAlignment(.center)
+                    Button("Retry screen sharing") {
+                        cameraMachine.send(.stopRequested)
+                        screenCaptureMachine.send(
+                            .fullDisplayRequested
+                        )
+                    }
+                    .buttonStyle(BrandSecondaryButton())
                 }
-                .buttonStyle(BrandSecondaryButton())
             case .presentingPicker, .stopping:
                 ProgressView()
                     .controlSize(.small)
@@ -324,6 +369,60 @@ public struct LiveConversationScreen: View {
             .foregroundStyle(BrandTheme.secondaryText)
         }
     }
+
+    #if os(iOS)
+    @ViewBuilder
+    private var cameraSharingControls: some View {
+        if machine.activeSession?.provider == .vertexGemini {
+            switch cameraMachine.state {
+            case .idle:
+                Button("Share camera") {
+                    screenCaptureMachine.send(.stopRequested)
+                    cameraMachine.send(.startRequested)
+                }
+                .buttonStyle(BrandSecondaryButton())
+            case let .failed(message):
+                VStack(spacing: 8) {
+                    Text(message)
+                        .font(.footnote)
+                        .foregroundStyle(BrandTheme.errorText)
+                        .multilineTextAlignment(.center)
+                    Button("Retry camera") {
+                        screenCaptureMachine.send(.stopRequested)
+                        cameraMachine.send(.startRequested)
+                    }
+                    .buttonStyle(BrandSecondaryButton())
+                }
+            case .requestingPermission, .starting, .stopping:
+                ProgressView()
+                    .controlSize(.small)
+            case .capturing:
+                VStack(spacing: 8) {
+                    if let session = cameraMachine.previewSession {
+                        CameraPreview(session: session)
+                            .frame(height: 220)
+                            .clipShape(
+                                RoundedRectangle(
+                                    cornerRadius: 12,
+                                    style: .continuous
+                                )
+                            )
+                    }
+                    Button("Stop camera") {
+                        cameraMachine.send(.stopRequested)
+                    }
+                    .buttonStyle(BrandSecondaryButton())
+                }
+            }
+        } else if machine.activeSession != nil {
+            Text(
+                "Camera sharing needs a Gemini Live session."
+            )
+            .font(.footnote)
+            .foregroundStyle(BrandTheme.secondaryText)
+        }
+    }
+    #endif
 
     private var statusText: String {
         switch machine.state {
@@ -708,6 +807,42 @@ public struct ConversationDetailScreen: View {
         }
     }
 }
+
+#if os(iOS)
+private struct CameraPreview: UIViewRepresentable {
+    let session: AVCaptureSession
+
+    func makeUIView(context: Context) -> CameraPreviewView {
+        let view = CameraPreviewView()
+        configure(view)
+        return view
+    }
+
+    func updateUIView(_ uiView: CameraPreviewView, context: Context) {
+        configure(uiView)
+    }
+
+    private func configure(_ view: CameraPreviewView) {
+        view.previewLayer.session = session
+        view.previewLayer.videoGravity = .resizeAspectFill
+        if let connection = view.previewLayer.connection,
+           connection.isVideoRotationAngleSupported(90)
+        {
+            connection.videoRotationAngle = 90
+        }
+    }
+}
+
+private final class CameraPreviewView: UIView {
+    override class var layerClass: AnyClass {
+        AVCaptureVideoPreviewLayer.self
+    }
+
+    var previewLayer: AVCaptureVideoPreviewLayer {
+        layer as! AVCaptureVideoPreviewLayer
+    }
+}
+#endif
 
 private let previewSavedConversation = SavedConversation(
     id: "preview-conversation",
