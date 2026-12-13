@@ -1,25 +1,16 @@
 import { assign, createActor, fromPromise, setup, waitFor } from 'xstate';
 import type { WorkerEnvironment } from '../../../../lib/types.js';
 
+// TODO: Add the Gemini decision provider when Gemini Decision is available through Vertex AI with Google Cloud billing; do not use the Gemini Developer API's separate prepay billing.
 export const DECISION_PROVIDERS: readonly DecisionProvider[] = [
-  'google-gemini-decision',
-  'microsoft-decision',
-  'alibaba-decision'
+  'microsoft-decision'
 ];
 export const DEFAULT_DECISION_PROVIDER_ORDER: readonly DecisionProvider[] = [
   ...DECISION_PROVIDERS
 ];
-export const GOOGLE_DECISION_MODEL = 'gemini-decision-1';
 export const DEFAULT_MICROSOFT_DECISION_DEPLOYMENT = 'Decision-1.1';
-export const ALIBABA_DECISION_MODEL = 'decision-model';
 
-const GOOGLE_DECISIONS_ENDPOINT =
-  'https://generativelanguage.googleapis.com/v1beta/decisions';
-
-export type DecisionProvider =
-  | 'google-gemini-decision'
-  | 'microsoft-decision'
-  | 'alibaba-decision';
+export type DecisionProvider = 'microsoft-decision';
 
 export type DecisionJsonValue =
   | string
@@ -193,23 +184,12 @@ type DecisionProviderContext = {
 };
 
 const PROVIDER_ALIASES: Record<string, DecisionProvider> = {
-  google: 'google-gemini-decision',
-  gemini: 'google-gemini-decision',
-  'gemini-decision': 'google-gemini-decision',
-  'gemini-decision-1': 'google-gemini-decision',
-  'google-gemini': 'google-gemini-decision',
-  'google-gemini-decision': 'google-gemini-decision',
-  'google-gemini-decision-1': 'google-gemini-decision',
   azure: 'microsoft-decision',
   microsoft: 'microsoft-decision',
   'azure-decision': 'microsoft-decision',
   'microsoft-decision': 'microsoft-decision',
   'microsoft-decision-1': 'microsoft-decision',
-  'microsoft-decision-1.1': 'microsoft-decision',
-  alibaba: 'alibaba-decision',
-  'alibaba-decision': 'alibaba-decision',
-  'decision-model': 'alibaba-decision',
-  'alibaba-decision-model': 'alibaba-decision'
+  'microsoft-decision-1.1': 'microsoft-decision'
 };
 
 function configuredDecisionProviders(
@@ -229,9 +209,6 @@ function configuredDecisionProviders(
     order.push(provider);
   }
 
-  const googleConfigured =
-    typeof environment.GEMINI_DECISION_API_KEY === 'string' &&
-    environment.GEMINI_DECISION_API_KEY.trim().length > 0;
   const azureEndpoint =
     (typeof environment.DECISION_AZURE_ENDPOINT === 'string' &&
       environment.DECISION_AZURE_ENDPOINT.trim().length > 0) ||
@@ -245,17 +222,9 @@ function configuredDecisionProviders(
   const azureAccessToken =
     typeof environment.DECISION_AZURE_ACCESS_TOKEN === 'string' &&
     environment.DECISION_AZURE_ACCESS_TOKEN.trim().length > 0;
-  const alibabaEndpoint =
-    typeof environment.DECISION_ALIBABA_ENDPOINT === 'string' &&
-    environment.DECISION_ALIBABA_ENDPOINT.trim().length > 0;
-  const alibabaApiKey =
-    typeof environment.DECISION_ALIBABA_API_KEY === 'string' &&
-    environment.DECISION_ALIBABA_API_KEY.trim().length > 0;
 
   const configured: Record<DecisionProvider, boolean> = {
-    'google-gemini-decision': googleConfigured,
-    'microsoft-decision': azureEndpoint && (azureApiKey || azureAccessToken),
-    'alibaba-decision': alibabaEndpoint && alibabaApiKey
+    'microsoft-decision': azureEndpoint && (azureApiKey || azureAccessToken)
   };
 
   return order.filter((provider) => configured[provider]);
@@ -285,15 +254,11 @@ function decisionProviderModel(
   environment: WorkerEnvironment
 ): string {
   switch (provider) {
-    case 'google-gemini-decision':
-      return GOOGLE_DECISION_MODEL;
     case 'microsoft-decision':
       return (
         environment.DECISION_AZURE_DEPLOYMENT?.trim() ||
         DEFAULT_MICROSOFT_DECISION_DEPLOYMENT
       );
-    case 'alibaba-decision':
-      return ALIBABA_DECISION_MODEL;
   }
 }
 
@@ -459,31 +424,6 @@ async function invokeDecisionProvider(
   let body: Record<string, unknown>;
 
   switch (provider) {
-    case 'google-gemini-decision': {
-      const apiKey = environment.GEMINI_DECISION_API_KEY?.trim();
-      if (!apiKey) {
-        throw new DecisionProviderError({
-          provider,
-          code: 'not_configured',
-          message: 'Gemini Decision credentials are not configured.',
-          retryable: false
-        });
-      }
-      url = GOOGLE_DECISIONS_ENDPOINT;
-      headers = {
-        'content-type': 'application/json',
-        'x-goog-api-key': apiKey
-      };
-      body = {
-        model: GOOGLE_DECISION_MODEL,
-        input:
-          typeof request.state === 'string'
-            ? request.state
-            : JSON.stringify(request.state),
-        questions: request.questions
-      };
-      break;
-    }
     case 'microsoft-decision': {
       const endpoint = (
         environment.DECISION_AZURE_ENDPOINT?.trim() ||
@@ -510,32 +450,6 @@ async function invokeDecisionProvider(
       };
       body = {
         model: decisionProviderModel(provider, environment),
-        state: request.state,
-        questions: request.questions
-      };
-      break;
-    }
-    case 'alibaba-decision': {
-      const endpoint = environment.DECISION_ALIBABA_ENDPOINT?.trim().replace(
-        /\/+$/,
-        ''
-      );
-      const apiKey = environment.DECISION_ALIBABA_API_KEY?.trim();
-      if (!endpoint || !apiKey) {
-        throw new DecisionProviderError({
-          provider,
-          code: 'not_configured',
-          message: 'Alibaba Decision credentials are not configured.',
-          retryable: false
-        });
-      }
-      url = `${endpoint}/compatible-mode/v1/systemone`;
-      headers = {
-        'content-type': 'application/json',
-        authorization: `Bearer ${apiKey}`
-      };
-      body = {
-        model: ALIBABA_DECISION_MODEL,
         state: request.state,
         questions: request.questions
       };

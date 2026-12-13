@@ -12,6 +12,8 @@ function testEnvironment(
   return {
     CHALLENGE_COOKIE_SECRET:
       'test-only-challenge-cookie-secret-at-least-32-bytes',
+    DECISION_AZURE_ENDPOINT: 'https://azure.example.com',
+    DECISION_AZURE_API_KEY: 'azure-key',
     ...overrides
   } as unknown as WorkerEnvironment;
 }
@@ -51,169 +53,76 @@ const request: DecisionRequest = {
 };
 
 describe('createDecision', () => {
-  test('uses Google, Microsoft, then Alibaba by default', async () => {
+  test('uses Microsoft Decision by default', async () => {
     const requestUrls: string[] = [];
     const requestBodies: unknown[] = [];
-    const result = await createDecision(
-      testEnvironment({
-        GEMINI_DECISION_API_KEY: 'gemini-key',
-        DECISION_AZURE_ENDPOINT: 'https://azure.example.com/',
-        DECISION_AZURE_API_KEY: 'azure-key',
-        DECISION_ALIBABA_ENDPOINT:
-          'https://workspace.region.alibaba.example.com',
-        DECISION_ALIBABA_API_KEY: 'alibaba-key'
-      }),
-      request,
-      {
-        fetchImpl: async (input, init) => {
-          requestUrls.push(String(input));
-          requestBodies.push(JSON.parse(String(init?.body)));
-          return jsonResponse({
-            answers: {
-              needs_engineering: {
-                type: 'noul',
-                noul: 0.98,
-                confidence: 0.96
-              }
-            },
-            usage: { total_input_tokens: 12, total_output_tokens: 0 }
-          });
-        }
+    const result = await createDecision(testEnvironment(), request, {
+      fetchImpl: async (input, init) => {
+        requestUrls.push(String(input));
+        requestBodies.push(JSON.parse(String(init?.body)));
+        return jsonResponse({
+          answers: {
+            needs_engineering: {
+              type: 'noul',
+              noul: 0.98,
+              confidence: 0.96
+            }
+          },
+          usage: { total_input_tokens: 12, total_output_tokens: 0 }
+        });
       }
-    );
-
-    expect(requestUrls).toEqual([
-      'https://generativelanguage.googleapis.com/v1beta/decisions'
-    ]);
-    expect(requestBodies[0]).toEqual({
-      model: 'gemini-decision-1',
-      input: JSON.stringify(request.state),
-      questions: request.questions
     });
-    expect(result.provider).toBe('google-gemini-decision');
-    expect(result.model).toBe('gemini-decision-1');
-  });
-
-  test('tries the default providers in Google, Microsoft, Alibaba order', async () => {
-    const requestUrls: string[] = [];
-    const result = await createDecision(
-      testEnvironment({
-        GEMINI_DECISION_API_KEY: 'gemini-key',
-        DECISION_AZURE_ENDPOINT: 'https://azure.example.com',
-        DECISION_AZURE_API_KEY: 'azure-key',
-        DECISION_ALIBABA_ENDPOINT:
-          'https://workspace.region.alibaba.example.com',
-        DECISION_ALIBABA_API_KEY: 'alibaba-key'
-      }),
-      request,
-      {
-        fetchImpl: async (input) => {
-          requestUrls.push(String(input));
-          if (requestUrls.length < 3) {
-            return new Response('provider unavailable', { status: 503 });
-          }
-          return jsonResponse({
-            answers: {
-              needs_engineering: { type: 'noul', noul: 0.6 }
-            }
-          });
-        }
-      }
-    );
 
     expect(requestUrls).toEqual([
-      'https://generativelanguage.googleapis.com/v1beta/decisions',
-      'https://azure.example.com/providers/microsoft/v1/systemone',
-      'https://workspace.region.alibaba.example.com/compatible-mode/v1/systemone'
-    ]);
-    expect(result.provider).toBe('alibaba-decision');
-  });
-
-  test('honors a configured provider order', async () => {
-    const requestUrls: string[] = [];
-    await createDecision(
-      testEnvironment({
-        DECISION_PROVIDER_ORDER: 'alibaba,azure,google',
-        GEMINI_DECISION_API_KEY: 'gemini-key',
-        DECISION_AZURE_ENDPOINT: 'https://azure.example.com',
-        DECISION_AZURE_API_KEY: 'azure-key',
-        DECISION_ALIBABA_ENDPOINT:
-          'https://workspace.region.alibaba.example.com',
-        DECISION_ALIBABA_API_KEY: 'alibaba-key'
-      }),
-      request,
-      {
-        fetchImpl: async (input) => {
-          requestUrls.push(String(input));
-          return jsonResponse({
-            answers: {
-              needs_engineering: { type: 'noul', noul: 0.6 }
-            }
-          });
-        }
-      }
-    );
-
-    expect(requestUrls).toEqual([
-      'https://workspace.region.alibaba.example.com/compatible-mode/v1/systemone'
-    ]);
-  });
-
-  test('falls back from a failed Google request to Azure', async () => {
-    const requestUrls: string[] = [];
-    const requestBodies: unknown[] = [];
-    const result = await createDecision(
-      testEnvironment({
-        GEMINI_DECISION_API_KEY: 'gemini-key',
-        DECISION_AZURE_ENDPOINT: 'https://azure.example.com/',
-        DECISION_AZURE_API_KEY: 'azure-key'
-      }),
-      request,
-      {
-        fetchImpl: async (input, init) => {
-          requestUrls.push(String(input));
-          requestBodies.push(JSON.parse(String(init?.body)));
-          if (requestUrls.length === 1) {
-            return new Response('gemini unavailable', { status: 503 });
-          }
-          return jsonResponse({
-            answers: {
-              needs_engineering: {
-                type: 'noul',
-                noul: 0.91,
-                confidence: 0.88
-              }
-            }
-          });
-        }
-      }
-    );
-
-    expect(requestUrls).toEqual([
-      'https://generativelanguage.googleapis.com/v1beta/decisions',
       'https://azure.example.com/providers/microsoft/v1/systemone'
     ]);
-    expect(requestBodies[1]).toEqual({
+    expect(requestBodies[0]).toEqual({
       model: 'Decision-1.1',
       state: request.state,
       questions: request.questions
     });
     expect(result.provider).toBe('microsoft-decision');
-    expect(result.answers.needs_engineering).toEqual({
-      type: 'noul',
-      noul: 0.91,
-      confidence: 0.88
+    expect(result.model).toBe('Decision-1.1');
+  });
+
+  test('uses the configured Azure deployment', async () => {
+    const requestBodies: unknown[] = [];
+    await createDecision(
+      testEnvironment({ DECISION_AZURE_DEPLOYMENT: 'Custom-Decision' }),
+      request,
+      {
+        fetchImpl: async (_input, init) => {
+          requestBodies.push(JSON.parse(String(init?.body)));
+          return jsonResponse({
+            answers: {
+              needs_engineering: { type: 'noul', noul: 0.6 }
+            }
+          });
+        }
+      }
+    );
+
+    expect(requestBodies[0]).toEqual({
+      model: 'Custom-Decision',
+      state: request.state,
+      questions: request.questions
     });
   });
 
   test('fails with a typed error when every provider is unconfigured', async () => {
-    const error = await createDecision(testEnvironment(), request).catch(
-      (cause: unknown) => cause
-    );
+    const error = await createDecision(
+      testEnvironment({
+        DECISION_AZURE_ENDPOINT: undefined,
+        DECISION_AZURE_API_KEY: undefined,
+        LIVE_AZURE_ENDPOINT: undefined,
+        LIVE_AZURE_API_KEY: undefined
+      }),
+      request
+    ).catch((cause: unknown) => cause);
 
     expect(error).toBeInstanceOf(DecisionProviderError);
     expect(error).toMatchObject({
-      provider: 'google-gemini-decision',
+      provider: 'microsoft-decision',
       code: 'not_configured',
       retryable: false
     });
@@ -221,7 +130,7 @@ describe('createDecision', () => {
 
   test('maps answers, probabilities, confidence, and usage', async () => {
     const result = await createDecision(
-      testEnvironment({ GEMINI_DECISION_API_KEY: 'gemini-key' }),
+      testEnvironment(),
       request,
       {
         fetchImpl: async () =>
@@ -291,48 +200,15 @@ describe('createDecision', () => {
     });
   });
 
-  test('uses the stable Alibaba decision model', async () => {
-    const requestBodies: unknown[] = [];
-    const result = await createDecision(
-      testEnvironment({
-        DECISION_ALIBABA_ENDPOINT:
-          'https://workspace.region.alibaba.example.com/',
-        DECISION_ALIBABA_API_KEY: 'alibaba-key'
-      }),
-      request,
-      {
-        fetchImpl: async (_input, init) => {
-          requestBodies.push(JSON.parse(String(init?.body)));
-          return jsonResponse({
-            answers: {
-              needs_engineering: { type: 'noul', noul: 0.75 }
-            }
-          });
-        }
-      }
-    );
-
-    expect(requestBodies[0]).toEqual({
-      model: 'decision-model',
-      state: request.state,
-      questions: request.questions
-    });
-    expect(result.provider).toBe('alibaba-decision');
-  });
-
   test('keeps the last provider status, body, and retryability', async () => {
-    const error = await createDecision(
-      testEnvironment({ GEMINI_DECISION_API_KEY: 'gemini-key' }),
-      request,
-      {
-        fetchImpl: async () =>
-          new Response('rate limited by provider', { status: 429 })
-      }
-    ).catch((cause: unknown) => cause);
+    const error = await createDecision(testEnvironment(), request, {
+      fetchImpl: async () =>
+        new Response('rate limited by provider', { status: 429 })
+    }).catch((cause: unknown) => cause);
 
     expect(error).toBeInstanceOf(DecisionProviderError);
     expect(error).toMatchObject({
-      provider: 'google-gemini-decision',
+      provider: 'microsoft-decision',
       code: 'provider_http_error',
       statusCode: 429,
       responseBody: 'rate limited by provider',
@@ -341,19 +217,15 @@ describe('createDecision', () => {
   });
 
   test('marks network failures as retryable', async () => {
-    const error = await createDecision(
-      testEnvironment({ GEMINI_DECISION_API_KEY: 'gemini-key' }),
-      request,
-      {
-        fetchImpl: async () => {
-          throw new Error('socket closed');
-        }
+    const error = await createDecision(testEnvironment(), request, {
+      fetchImpl: async () => {
+        throw new Error('socket closed');
       }
-    ).catch((cause: unknown) => cause);
+    }).catch((cause: unknown) => cause);
 
     expect(error).toBeInstanceOf(DecisionProviderError);
     expect(error).toMatchObject({
-      provider: 'google-gemini-decision',
+      provider: 'microsoft-decision',
       code: 'network_error',
       retryable: true,
       message: 'socket closed'

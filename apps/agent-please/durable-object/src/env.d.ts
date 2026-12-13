@@ -50,13 +50,10 @@ declare global {
       VISION_VERTEX_MODEL?: string;
       VISION_AZURE_DEPLOYMENT?: string;
       DECISION_PROVIDER_ORDER?: string;
-      GEMINI_DECISION_API_KEY?: string;
       DECISION_AZURE_ENDPOINT?: string;
       DECISION_AZURE_API_KEY?: string;
       DECISION_AZURE_ACCESS_TOKEN?: string;
       DECISION_AZURE_DEPLOYMENT?: string;
-      DECISION_ALIBABA_ENDPOINT?: string;
-      DECISION_ALIBABA_API_KEY?: string;
     }
   }
 }
