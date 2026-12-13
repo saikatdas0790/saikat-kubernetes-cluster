@@ -13,8 +13,9 @@ Mirror the web app's route hierarchy and shared-component tiers:
 - `Routes/Settings/` — WebAuthn account metadata editing. `AccountSettingsMachine` writes one user-entered value to both `user.name` and `user.displayName`, then asks `ASCredentialDataManager` to update the account name where supported; this is account-wide, best-effort metadata synchronization, not a per-passkey rename. The value is not a uniqueness key.
 - `Routes/RemoteAgent/` — the direct desktop-control route. `RemoteAgentClientMachine` owns connection and task-control state; `RemoteAgentScreen` renders it and sends events. The client uses the same newline-delimited JSON protocol as the macOS listener. `RemoteAgentWebRTCMachine` owns the WebRTC peer, the signaling child machine, and a loopback TCP pipe; `RemoteAgentSignalingMachine` exchanges presence and SDP through the authenticated Durable Object WebSocket. Once the data channel opens, the existing client connects to the local pipe, so the protocol and task machine are unchanged. WireGuard is a fallback only if WebRTC cannot meet a concrete requirement.
 - `Routes/Live/` — `LiveConversationMachine.swift` (state, actor factories, nested audio/WebRTC resource state machines, and platform resource bridges) and `LiveConversationScreen.swift`. Transport and audio resources are held in machine context; there are no manager actors or helper files. Transcript fragments from one speaker form one bubble per turn; the transcript scrolls independently and follows new text while the call controls stay pinned below it. `ConversationStore` saves transcripts to an app-private `conversations.json` keyed by user and conversation id; `ConversationHistoryMachine` owns recent-first list/delete state and the history/detail screens. Continuing starts a new live session with a bounded recent transcript in `SessionRequest.context`.
-- `Routes/Live/ScreenCaptureMachine.swift` owns the iOS 27 ScreenCaptureKit slice. `ScreenCaptureSource.fullDisplay` presents the system picker with `present()`; `.inApp` is the explicit fallback through `presentForCurrentApplication()`. Its actor owns `SCStream` and emits `CapturedVideoFrame` values (`jpegData`, `Date` timestamp, and source) through a latest-frame-wins `AsyncStream<CapturedVideoFrame>`, paced by `Configuration.maximumFramesPerSecond` (default 1). `LiveConversationScreen` composes the capture machine and forwards frames to `LiveConversationMachine.send(_:)`; the live machine owns session-aware delivery over its transport and does not own picker or stream callbacks. Screen capture is device-only because the installed simulator SDK has no ScreenCaptureKit module; simulator builds keep the pure machine and report it unavailable rather than using ReplayKit.
-- `AgentPleaseUITests/` — XCUITest coverage for app-level behavior that package tests cannot reach. The audio regression test launches with `AGENT_PLEASE_AUDIO_REGRESSION_TEST=1`, exits after 200 captured buffers, and stays alive on failure so the test can distinguish a broken capture path from a successful run. The passkey test drives Apple's `AuthenticationServicesUI` modal and posts `com.apple.BiometricKit_Sim.pearl.match` through `notify`, so simulator Face ID needs no human input.
+- Live microphone mute is a `MicrophoneMode` in machine context, not a capture-engine stop. The transition drops captured audio while muted and resets to `.live` on a new session, so the transport stays connected and background audio never reaches the provider. Keep the Mute/Unmute control in the active-conversation controls on iOS, Android, and web.
+- `Routes/Live/ScreenCaptureMachine.swift` owns the iOS 27 ScreenCaptureKit slice. `ScreenCaptureSource.fullDisplay` presents the system picker with `present()`; `.inApp` is the explicit fallback through `presentForCurrentApplication()`. Its actor owns `SCStream` and emits `CapturedVideoFrame` values (`jpegData`, `Date` timestamp, and source) through a latest-frame-wins `AsyncStream<CapturedVideoFrame>`, paced by `Configuration.maximumFramesPerSecond` (default 1). Picker and stream delegate callbacks hop to the main actor with `Task { @MainActor ... }`; do not use `MainActor.assumeIsolated`, because these callbacks are not guaranteed to arrive on the main thread. `LiveConversationScreen` composes the capture machine and forwards frames to `LiveConversationMachine.send(_:)`; the live machine owns session-aware delivery over its transport and does not own picker or stream callbacks. Screen capture is device-only because the installed simulator SDK has no ScreenCaptureKit module; simulator builds keep the pure machine and report it unavailable rather than using ReplayKit.
+- `AgentPleaseUITests/` — XCUITest coverage for app-level behavior that package tests cannot reach. The audio regression test launches with `AGENT_PLEASE_AUDIO_REGRESSION_TEST=1`, exits after 200 captured buffers, and stays alive on failure so the test can distinguish a broken capture path from a successful run. The passkey test drives Apple's `AuthenticationServicesUI` modal and posts `com.apple.BiometricKit_Sim.pearl.match` through `notify`, so simulator Face ID needs no human input. `LiveStartupUITests` is the autonomous simulator smoke test: it signs in, starts a live conversation, asserts startup stays below 15 seconds, verifies the simulator's capture-unavailable state, and exercises mute. `ScreenCaptureUITests` is the manual physical-device counterpart for the native picker/stream path; run it only with `AGENT_PLEASE_DEVICE_SCREEN_CAPTURE_TEST=1` because it requires passkey authentication on a real device.
 - `Shared/Theme/` and `Shared/Transport/` — brand tokens and the generated-client transport.
 - `SharedComponents/Atoms/`, `SharedComponents/Molecules/`, `SharedComponents/Organisms/` — reusable UI, promoted only after a second consumer exists. Route-specific UI stays in its route folder.
 - Tests are colocated in each feature's `Tests/` directory with `.test.swift` names. Package.swift gives each test directory its own test target and excludes it from the production target.
@@ -34,6 +35,16 @@ Model every lifecycle as an explicit state machine, following the quiz app's `Qu
 - Keep HTTP serialization in the generic `TransitionTransport`. Actor implementations validate the response and decide the next event; the transport must not decide which response an operation expects.
 - Views are thin adapters: they render `machine.state` and call `machine.send(_:)`. Camera/UIKit lifecycle code belongs in a scanner machine, not in view-controller flags.
 - Follow [Apple's AVCam isolation pattern](https://developer.apple.com/documentation/avfoundation/avcam-building-a-camera-app): the scanner machine decides when to start or stop, and its invoked actor only performs capture-session configuration and I/O off the main thread. Do not infer lifecycle state from session properties. Attach the preview layer and publish UI state on the main actor.
+
+## iOS 27 audio and WebRTC
+
+Use the non-deprecated AVFAudio APIs: `AVAudioPlayerNode.playAudio()`, `AVAudioEngine.connectNode(_:to:format:)`, and `AVAudioNode.installAudioTap(onBus:bufferSize:format:tapProvider:)`. The tap provider is `@Sendable` and receives `AVReadOnlyAudioPCMBuffer`; copy it with `AVAudioPCMBuffer(copying:)` and protect the lazily created `AVAudioConverter` with `OSAllocatedUnfairLock`, returning `Data` from the lock so no non-Sendable buffer crosses the concurrency boundary.
+
+Handle audio interruptions with `AVAudioSession.didBecomeInactiveNotification` and `AVAudioSession.resumptionRecommendationNotification`. Ignore `.app` deactivation, map `.system` interruption to `.interruptionBegan`, and map the new `AVAudioSession.ResumptionContext.recommendation` to `.interruptionEnded(shouldResume:)`.
+
+Do not call `RTCAudioSession.setCategory` or other potentially blocking audio-session work on the main actor. The WebRTC helper configures it on a global queue; failing to do so produces Xcode's `AVAudioSession Hang Risk` runtime issue and can freeze the UI.
+
+Prepare WebRTC lazily. Relay providers (Vertex Gemini and Amazon Nova Sonic) must not wait for ICE gathering before starting a session. `createSession` first asks the server without an SDP offer; only a `missing_sdp_offer` failure prepares WebRTC and retries with the offer. This keeps the default Vertex path fast and avoids spending the ICE-gathering timeout on a transport that will be discarded.
 
 ## UI and previews
 
@@ -68,6 +79,26 @@ From this directory:
 - `swift test`
 
 From the repository root, use the `agent-please-ios-*` mise tasks when available. The app target can also be built from `agent-please-ios.xcodeproj`.
+
+**Zero warnings and errors is required on every change.** Run the local package checks, simulator app build, and simulator UI tests before considering work complete:
+
+- `mise run agent-please-ios-checks`
+- `mise run agent-please-ios-app-build`
+- `mise run agent-please-ios-app-test`
+
+Also build the physical-device target when touching device-only code (`ScreenCaptureKit`, camera, passkeys, audio):
+
+```sh
+xcodebuild -project agent-please-ios.xcodeproj \
+  -scheme agent-please-ios \
+  -destination 'platform=iOS,id=<device-udid>' \
+  -allowProvisioningUpdates \
+  -skipPackagePluginValidation \
+  -skipMacroValidation \
+  build
+```
+
+Xcode's Issue Navigator must be empty of project warnings and errors; fix deprecations and runtime issues at their source rather than suppressing them. The only acceptable build output is Apple's tooling-level `appintentsmetadataprocessor` notice, not a source warning.
 
 - `mise run agent-please-ios-app-build` builds a signed simulator app. It passes
   `-skipPackagePluginValidation -skipMacroValidation` because Xcode 27 rejects

@@ -325,6 +325,19 @@ private fun ActiveConversationContent(
             conversation = conversation,
             modifier = Modifier.weight(1f)
         )
+        BrandSecondaryButton(
+            text = if (conversation.microphoneMuted) {
+                "Unmute microphone"
+            } else {
+                "Mute microphone"
+            },
+            onClick = {
+                onEvent(
+                    LiveConversationMachine
+                        .Event.MicrophoneMuteToggled
+                )
+            }
+        )
         if (interruptEnabled) {
             BrandSecondaryButton(
                 text = "Interrupt",

@@ -840,6 +840,54 @@ class LiveConversationMachineTest {
     }
 
     @Test
+    fun microphoneMuteTogglesWithinActiveState() {
+        val transition = LiveConversationMachine.transition(
+            LiveConversationMachine.State.Listening(
+                conversation()
+            ),
+            LiveConversationMachine.Event.MicrophoneMuteToggled
+        )
+
+        assertEquals(
+            LiveConversationMachine.State.Listening(
+                conversation().copy(microphoneMuted = true)
+            ),
+            transition.state
+        )
+        assertEquals(null, transition.effect)
+    }
+
+    @Test
+    fun mutedMicrophoneDropsCapturedAudio() {
+        val transition = LiveConversationMachine.transition(
+            LiveConversationMachine.State.Listening(
+                conversation().copy(microphoneMuted = true)
+            ),
+            LiveConversationMachine.Event
+                .MicrophoneAudioCaptured(byteArrayOf(4, 5, 6))
+        )
+
+        assertEquals(null, transition.effect)
+    }
+
+    @Test
+    fun unmutedMicrophoneSendsCapturedAudio() {
+        val audio = byteArrayOf(4, 5, 6)
+        val transition = LiveConversationMachine.transition(
+            LiveConversationMachine.State.Listening(
+                conversation()
+            ),
+            LiveConversationMachine.Event
+                .MicrophoneAudioCaptured(audio)
+        )
+
+        assertEquals(
+            LiveConversationMachine.Effect.SendAudio(audio),
+            transition.effect
+        )
+    }
+
+    @Test
     fun interruptOnlyAppliesWhileSpeaking() {
         val speaking = machineAt(
             LiveConversationMachine.State.Speaking(

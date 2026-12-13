@@ -245,11 +245,22 @@ public struct LiveConversationScreen: View {
                         )
                 }
 
-                if case .speaking = machine.state {
-                    Button("Interrupt") {
-                        machine.send(.interruptRequested)
+                HStack(spacing: 10) {
+                    Button(
+                        machine.isMicrophoneMuted
+                            ? "Unmute microphone"
+                            : "Mute microphone"
+                    ) {
+                        machine.send(.microphoneMuteToggled)
                     }
                     .buttonStyle(BrandSecondaryButton())
+
+                    if case .speaking = machine.state {
+                        Button("Interrupt") {
+                            machine.send(.interruptRequested)
+                        }
+                        .buttonStyle(BrandSecondaryButton())
+                    }
                 }
 
                 screenSharingControls

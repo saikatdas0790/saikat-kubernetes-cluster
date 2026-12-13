@@ -444,8 +444,8 @@ private final class ScreenCaptureResource: NSObject,
         didUpdateWith filter: SCContentFilter,
         for stream: SCStream?
     ) {
-        MainActor.assumeIsolated {
-            startCapture(filter: filter)
+        Task { @MainActor [weak self] in
+            self?.startCapture(filter: filter)
         }
     }
 
@@ -453,8 +453,8 @@ private final class ScreenCaptureResource: NSObject,
         _ picker: SCContentSharingPicker,
         didCancelFor stream: SCStream?
     ) {
-        MainActor.assumeIsolated {
-            eventHandler?(.pickerCancelled)
+        Task { @MainActor [weak self] in
+            self?.eventHandler?(.pickerCancelled)
         }
     }
 
@@ -462,8 +462,8 @@ private final class ScreenCaptureResource: NSObject,
         _ error: Error
     ) {
         let message = error.localizedDescription
-        MainActor.assumeIsolated {
-            eventHandler?(.captureFailed(message))
+        Task { @MainActor [weak self] in
+            self?.eventHandler?(.captureFailed(message))
         }
     }
 
@@ -472,11 +472,15 @@ private final class ScreenCaptureResource: NSObject,
         didStopWithError error: Error
     ) {
         let message = error.localizedDescription
-        MainActor.assumeIsolated {
-            guard self.stream === stream else {
+        let streamIdentifier = ObjectIdentifier(stream)
+        Task { @MainActor [weak self] in
+            guard let self,
+                  let currentStream = self.stream,
+                  ObjectIdentifier(currentStream) == streamIdentifier
+            else {
                 return
             }
-            eventHandler?(.captureFailed(message))
+            self.eventHandler?(.captureFailed(message))
         }
     }
 

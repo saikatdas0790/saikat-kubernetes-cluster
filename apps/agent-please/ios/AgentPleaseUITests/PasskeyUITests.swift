@@ -54,5 +54,20 @@ final class PasskeyUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Gemini Live"].exists)
         XCTAssertFalse(app.staticTexts["Amazon Nova Sonic"].exists)
         XCTAssertFalse(app.staticTexts["Azure GPT Live"].exists)
+
+        let shareScreen = app.buttons["Share screen"]
+        XCTAssertTrue(
+            shareScreen.waitForExistence(timeout: 20),
+            "The live conversation did not offer screen sharing"
+        )
+        #if targetEnvironment(simulator)
+        shareScreen.tap()
+
+        let retryScreenSharing = app.buttons["Retry screen sharing"]
+        XCTAssertTrue(
+            retryScreenSharing.waitForExistence(timeout: 20),
+            "The simulator did not surface the unavailable capture state"
+        )
+        #endif
     }
 }

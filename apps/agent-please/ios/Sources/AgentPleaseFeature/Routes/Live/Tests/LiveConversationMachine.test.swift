@@ -126,6 +126,32 @@ struct LiveConversationMachineTests {
         #expect(stale.effect == nil)
     }
 
+    @Test func muteToggleChangesMicrophoneModeWithoutChangingState() {
+        let session = liveSession()
+        let transition = LiveConversationMachine.transition(
+            from: .listening(session),
+            on: .microphoneMuteToggled,
+            microphoneMode: .live
+        )
+
+        #expect(transition.state == .listening(session))
+        #expect(transition.effect == nil)
+        #expect(transition.microphoneMode == .muted)
+    }
+
+    @Test func mutedMicrophoneDropsCapturedAudio() {
+        let session = liveSession()
+        let audio = Data([0, 1, 2, 3])
+        let transition = LiveConversationMachine.transition(
+            from: .listening(session),
+            on: .audioCaptured(sessionID: session.id, audio),
+            microphoneMode: .muted
+        )
+
+        #expect(transition.state == .listening(session))
+        #expect(transition.effect == nil)
+    }
+
     @Test func videoFramesAreSentOnlyForTheActiveSession() {
         let session = liveSession()
         let frame = Data([1, 2, 3])

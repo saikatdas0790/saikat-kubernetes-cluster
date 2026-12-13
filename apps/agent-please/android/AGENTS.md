@@ -14,7 +14,7 @@ Mirror the web route hierarchy and iOS feature folders:
 - `routes/home/` — signed-in home machine and screen.
 - `routes/deviceenrollment/` — device-linking route, pairing machine, QR rendering, screen.
 - `routes/settings/` — WebAuthn account metadata editing. `AccountSettingsMachine` writes one user-entered value to both `user.name` and `user.displayName`, then sends `SignalCurrentUserDetailsRequest` on Android 15+ where Credential Manager supports it; the signal is account-wide and best-effort, not a per-passkey rename. The value is not a uniqueness key.
-- `routes/live/` — `LiveConversationMachine.kt` owns state, transitions, transport actors, and audio actors; `LiveConversationScreen.kt` is the UI. Transcript fragments from one speaker form one bubble per turn; the transcript scrolls independently and follows new text while the call controls stay pinned below it. `ConversationStore` saves transcripts to app-private `conversations.json`; `ConversationHistoryMachine` owns recent-first list/delete state, and the history/detail composables use it for local transcript review and deletion. Continuing starts a new live session with a bounded recent transcript passed as `LiveSessionRequest.context`. Tests are separate.
+- `routes/live/` — `LiveConversationMachine.kt` owns state, transitions, transport actors, and audio actors; `LiveConversationScreen.kt` is the UI. Transcript fragments from one speaker form one bubble per turn; the transcript scrolls independently and follows new text while the call controls stay pinned below it. `ConversationStore` saves transcripts to app-private `conversations.json`; `ConversationHistoryMachine` owns recent-first list/delete state, and the history/detail composables use it for local transcript review and deletion. Continuing starts a new live session with a bounded recent transcript passed as `LiveSessionRequest.context`. Microphone mute is part of the active `Conversation` and drops `SendAudio` effects without stopping capture or transport; every active state exposes the Mute/Unmute control. Tests are separate.
 - `shared/transport/` — generated OpenAPI bindings and the transition transport.
 - `shared/theme/` — brand-token Material color schemes.
 - `components/atoms|organisms/` — reusable native controls, promoted only after
@@ -140,6 +140,11 @@ From the repository root:
 Unit tests cover every meaningful machine transition and the generated
 transport's request/response mapping. The debug APK is
 `app/build/outputs/apk/debug/app-debug.apk`.
+
+**Zero warnings and errors is required on every change.** Run
+`mise run agent-please-android-checks` (which also runs `lintDebug`) before
+considering work complete, and fix every Kotlin, lint, and generated-code
+warning at its source rather than suppressing it.
 
 ## Emulator validation
 

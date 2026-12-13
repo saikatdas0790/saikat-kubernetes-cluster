@@ -181,7 +181,8 @@ class LiveConversationMachine(
             val assistantAudioStarted: Boolean = false,
             val conversationId: String? = null,
             val startedAt: Long? = null,
-            val context: String? = null
+            val context: String? = null,
+            val microphoneMuted: Boolean = false
         )
     }
 
@@ -192,6 +193,7 @@ class LiveConversationMachine(
 
     sealed interface Event {
         data object StartRequested : Event
+        data object MicrophoneMuteToggled : Event
         data class MicrophonePermissionResult(
             val granted: Boolean
         ) : Event
@@ -562,6 +564,23 @@ class LiveConversationMachine(
     }
 
     companion object {
+        private fun State.withConversation(
+            conversation: State.Conversation
+        ): State =
+            when (this) {
+                is State.Connecting ->
+                    copy(conversation = conversation)
+                is State.Listening ->
+                    copy(conversation = conversation)
+                is State.Thinking ->
+                    copy(conversation = conversation)
+                is State.Speaking ->
+                    copy(conversation = conversation)
+                is State.Reconnecting ->
+                    copy(conversation = conversation)
+                else -> this
+            }
+
         fun transition(from: State, on: Event): Transition =
             when (from) {
                 State.Idle -> when (on) {
@@ -618,11 +637,24 @@ class LiveConversationMachine(
                     else -> Transition(from)
                 }
                 is State.Active -> when (on) {
-                    is Event.MicrophoneAudioCaptured ->
-                        Transition(
-                            from,
-                            Effect.SendAudio(on.pcm16)
+                    Event.MicrophoneMuteToggled -> {
+                        val conversation = from.conversation.copy(
+                            microphoneMuted =
+                                !from.conversation.microphoneMuted
                         )
+                        Transition(
+                            from.withConversation(conversation)
+                        )
+                    }
+                    is Event.MicrophoneAudioCaptured ->
+                        if (from.conversation.microphoneMuted) {
+                            Transition(from)
+                        } else {
+                            Transition(
+                                from,
+                                Effect.SendAudio(on.pcm16)
+                            )
+                        }
                     Event.TransportOpened ->
                         if (from is State.Connecting) {
                             Transition(

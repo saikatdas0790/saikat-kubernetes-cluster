@@ -8,6 +8,7 @@ import AWSSDKIdentity
 
 #if os(iOS)
 import AVFAudio
+import os
 #endif
 
 #if canImport(WebRTC) && (os(iOS) || os(macOS))
@@ -90,6 +91,12 @@ public final class LiveConversationMachine {
                     return nil
                 }
                 return output
+            }
+
+            func convert(
+                _ input: AVReadOnlyAudioPCMBuffer
+            ) -> AVAudioPCMBuffer? {
+                convert(AVAudioPCMBuffer(copying: input))
             }
         }
 
@@ -411,7 +418,7 @@ public final class LiveConversationMachine {
                     }
                     engine.prepare()
                     if state.capture == .waiting {
-                        if startCapture() {
+                        if try startCapture() {
                             pending.append(
                                 contentsOf: transition(.captureStarted)
                             )
@@ -430,9 +437,9 @@ public final class LiveConversationMachine {
                 case .stopCapture:
                     stopCapture()
                 case .startPlayback:
-                    player.play()
+                    try player.playAudio()
                 case let .schedulePlayback(audio):
-                    schedulePlayback(audio)
+                    try schedulePlayback(audio)
                 case .flushPlayback:
                     player.stop()
                     player.reset()
@@ -552,36 +559,40 @@ public final class LiveConversationMachine {
             // ! Voice processing reconfigures the I/O unit after start and stops the engine.
             try engine.inputNode.setVoiceProcessingEnabled(true)
             engine.attach(player)
-            engine.connect(
+            try engine.connectNode(
                 player,
                 to: engine.mainMixerNode,
                 format: playbackFormat
             )
         }
 
-        private func startCapture() -> Bool {
+        private func startCapture() throws -> Bool {
             guard let continuation = captureContinuation else {
                 return false
             }
             let input = engine.inputNode
             let outputFormat = captureFormat
-            var captureConverter: PCMConverter?
+            let captureConverter =
+                OSAllocatedUnfairLock<PCMConverter?>(initialState: nil)
             input.removeTap(onBus: 0)
-            input.installTap(
+            try input.installAudioTap(
                 onBus: 0,
                 bufferSize: 1_024,
                 format: nil
             ) { buffer, _ in
-                if captureConverter == nil {
-                    captureConverter = PCMConverter(
-                        from: buffer.format,
-                        to: outputFormat
-                    )
+                let data = captureConverter.withLock { converter -> Data? in
+                    if converter == nil {
+                        converter = PCMConverter(
+                            from: buffer.format,
+                            to: outputFormat
+                        )
+                    }
+                    guard let converted = converter?.convert(buffer) else {
+                        return nil
+                    }
+                    return Self.pcmData(from: converted)
                 }
-                guard let captureConverter,
-                      let converted = captureConverter.convert(buffer),
-                      let data = Self.pcmData(from: converted)
-                else {
+                guard let data else {
                     return
                 }
                 continuation.yield(data)
@@ -595,7 +606,7 @@ public final class LiveConversationMachine {
             captureContinuation = nil
         }
 
-        private func schedulePlayback(_ audio: Data) {
+        private func schedulePlayback(_ audio: Data) throws {
             if playbackConverter == nil {
                 playbackConverter = PCMConverter(
                     from: captureFormat,
@@ -609,7 +620,7 @@ public final class LiveConversationMachine {
                 return
             }
             if !player.isPlaying {
-                player.play()
+                try player.playAudio()
             }
             schedule(outputBuffer, on: player)
         }
@@ -686,38 +697,41 @@ public final class LiveConversationMachine {
                 Task { [weak self] in
                     let notifications =
                         NotificationCenter.default.notifications(
-                            named: AVAudioSession.interruptionNotification
+                            named: AVAudioSession.didBecomeInactiveNotification
                         )
                     for await notification in notifications {
-                        let rawType = notification.userInfo?[
-                            AVAudioSessionInterruptionTypeKey
-                        ] as? UInt
-                        let rawOptions = notification.userInfo?[
-                            AVAudioSessionInterruptionOptionKey
-                        ] as? UInt ?? 0
                         guard let self,
-                              let rawType,
-                              let type = AVAudioSession.InterruptionType(
-                                rawValue: rawType
-                              )
+                              let context = notification.userInfo?[
+                                AVAudioSession.deactivationContextKey
+                              ] as? AVAudioSession.DeactivationContext,
+                              context.source == .system
                         else {
                             continue
                         }
-                        let event: Event
-                        switch type {
-                        case .began:
-                            event = .interruptionBegan
-                        case .ended:
-                            let options = AVAudioSession.InterruptionOptions(
-                                rawValue: rawOptions
-                            )
-                            event = .interruptionEnded(
-                                shouldResume: options.contains(.shouldResume)
-                            )
-                        @unknown default:
+                        let effects = self.transition(.interruptionBegan)
+                        _ = try? await self.run(effects)
+                    }
+                },
+                Task { [weak self] in
+                    let notifications =
+                        NotificationCenter.default.notifications(
+                            named: AVAudioSession
+                                .resumptionRecommendationNotification
+                        )
+                    for await notification in notifications {
+                        guard let self,
+                              let context = notification.userInfo?[
+                                AVAudioSession.resumptionContextKey
+                              ] as? AVAudioSession.ResumptionContext
+                        else {
                             continue
                         }
-                        let effects = self.transition(event)
+                        let effects = self.transition(
+                            .interruptionEnded(
+                                shouldResume: context.recommendation
+                                    == .shouldResume
+                            )
+                        )
                         _ = try? await self.run(effects)
                     }
                 },
@@ -1199,13 +1213,40 @@ public final class LiveConversationMachine {
     }
     #endif
 
-    public nonisolated struct PreparedConnection: @unchecked Sendable {
-        public let sdpOffer: String?
+    #if canImport(WebRTC) && (os(iOS) || os(macOS))
+    public nonisolated struct PreparedWebRTCConnection: Sendable {
+        public let sdpOffer: String
+        public let webRTCResource: WebRTCResourceHandle
         public let close: @Sendable () -> Void
         public let connect: @Sendable (String) async throws -> Void
+    }
+    #endif
+
+    public nonisolated final class PreparedConnection: @unchecked Sendable {
+        private let lock = NSLock()
+        private var storedSDPOffer: String?
+        private var storedClose: @Sendable () -> Void
+        private var storedConnect: @Sendable (String) async throws -> Void
+        #if canImport(WebRTC) && (os(iOS) || os(macOS))
+        private var storedWebRTCResource: WebRTCResourceHandle?
+        #endif
+
+        public var sdpOffer: String? {
+            lock.withLock { storedSDPOffer }
+        }
+
+        public var close: @Sendable () -> Void {
+            lock.withLock { storedClose }
+        }
+
+        public var connect: @Sendable (String) async throws -> Void {
+            lock.withLock { storedConnect }
+        }
 
         #if canImport(WebRTC) && (os(iOS) || os(macOS))
-        public let webRTCResource: WebRTCResourceHandle?
+        public var webRTCResource: WebRTCResourceHandle? {
+            lock.withLock { storedWebRTCResource }
+        }
         #endif
 
         public init(
@@ -1213,12 +1254,9 @@ public final class LiveConversationMachine {
             close: @escaping @Sendable () -> Void,
             connect: @escaping @Sendable (String) async throws -> Void
         ) {
-            self.sdpOffer = sdpOffer
-            self.close = close
-            self.connect = connect
-            #if canImport(WebRTC) && (os(iOS) || os(macOS))
-            webRTCResource = nil
-            #endif
+            storedSDPOffer = sdpOffer
+            storedClose = close
+            storedConnect = connect
         }
 
         #if canImport(WebRTC) && (os(iOS) || os(macOS))
@@ -1228,10 +1266,19 @@ public final class LiveConversationMachine {
             close: @escaping @Sendable () -> Void,
             connect: @escaping @Sendable (String) async throws -> Void
         ) {
-            self.sdpOffer = sdpOffer
-            self.webRTCResource = webRTCResource
-            self.close = close
-            self.connect = connect
+            storedSDPOffer = sdpOffer
+            storedWebRTCResource = webRTCResource
+            storedClose = close
+            storedConnect = connect
+        }
+
+        public func update(with prepared: PreparedWebRTCConnection) {
+            lock.withLock {
+                storedSDPOffer = prepared.sdpOffer
+                storedWebRTCResource = prepared.webRTCResource
+                storedClose = prepared.close
+                storedConnect = prepared.connect
+            }
         }
         #endif
     }
@@ -1364,8 +1411,14 @@ public final class LiveConversationMachine {
         case ended(reason: String, Session?)
     }
 
+    public nonisolated enum MicrophoneMode: Equatable, Sendable {
+        case live
+        case muted
+    }
+
     public nonisolated enum Event: Sendable {
         case startRequested
+        case microphoneMuteToggled
         case permissionResolved(granted: Bool, message: String?)
         case sessionCreated(Session)
         case sessionCreationFailed(TransportFailure)
@@ -1404,10 +1457,16 @@ public final class LiveConversationMachine {
     public nonisolated struct Transition: Equatable, Sendable {
         public let state: State
         public let effect: Effect?
+        public let microphoneMode: MicrophoneMode?
 
-        public init(state: State, effect: Effect? = nil) {
+        public init(
+            state: State,
+            effect: Effect? = nil,
+            microphoneMode: MicrophoneMode? = nil
+        ) {
             self.state = state
             self.effect = effect
+            self.microphoneMode = microphoneMode
         }
     }
 
@@ -1575,6 +1634,7 @@ public final class LiveConversationMachine {
 
     private struct Context {
         var audio: AudioEngineResource?
+        var microphoneMode: MicrophoneMode = .live
         var pendingConnection: PreparedConnection?
         var connection: ConnectionResource?
         #if canImport(WebRTC) && (os(iOS) || os(macOS))
@@ -1610,6 +1670,7 @@ public final class LiveConversationMachine {
 
     public func send(_ event: Event) {
         if case .startRequested = event {
+            context.microphoneMode = .live
             context.pendingSessionRequest = SessionRequest(
                 context: initialContext,
                 conversationID: UUID().uuidString,
@@ -1617,7 +1678,11 @@ public final class LiveConversationMachine {
             )
             initialContext = nil
         }
-        var transition = Self.transition(from: state, on: event)
+        var transition = Self.transition(
+            from: state,
+            on: event,
+            microphoneMode: context.microphoneMode
+        )
         if case .requestingPermission = state,
            case let .permissionResolved(granted, _) = event,
            granted,
@@ -1631,6 +1696,9 @@ public final class LiveConversationMachine {
         }
         let previousSession = session(in: state)
         state = transition.state
+        if let microphoneMode = transition.microphoneMode {
+            context.microphoneMode = microphoneMode
+        }
         if let effect = transition.effect {
             run(effect)
         }
@@ -1654,6 +1722,10 @@ public final class LiveConversationMachine {
         session(in: state)
     }
 
+    public var isMicrophoneMuted: Bool {
+        context.microphoneMode == .muted
+    }
+
     private func session(in state: State) -> Session? {
         switch state {
         case let .connecting(session),
@@ -1674,8 +1746,18 @@ public final class LiveConversationMachine {
 
     public static func transition(
         from state: State,
-        on event: Event
+        on event: Event,
+        microphoneMode: MicrophoneMode = .live
     ) -> Transition {
+        if case .microphoneMuteToggled = event {
+            return Transition(
+                state: state,
+                microphoneMode: microphoneMode == .live ? .muted : .live
+            )
+        }
+        if case .audioCaptured = event, microphoneMode == .muted {
+            return Transition(state: state)
+        }
         switch (state, event) {
         case (.idle, .startRequested),
              (.failed(_, _), .startRequested),
@@ -2469,6 +2551,9 @@ public final class LiveConversationMachine {
                         request,
                         prepared
                     )
+                    #if canImport(WebRTC) && (os(iOS) || os(macOS))
+                    self.context.webRTCResource = prepared.webRTCResource
+                    #endif
                     self.send(.sessionCreated(session))
                 } catch {
                     self.context.pendingConnection?.close()
@@ -3135,15 +3220,9 @@ public final class AWSConnectionResource: @unchecked Sendable {
 extension Machine.Actors {
     public static func live() -> LiveConversationMachine.Actors {
         let transitionTransport = TransitionTransportMachine()
-        return Machine.Actors(
-            makeAudioResource: {
-                Machine.AudioEngineResource()
-            },
-            requestMicrophonePermission: { audio in
-                try await audio.requestPermission()
-            },
-            prepareConnection: {
-                #if canImport(WebRTC) && (os(iOS) || os(macOS))
+        #if canImport(WebRTC) && (os(iOS) || os(macOS))
+        let prepareWebRTC: @Sendable () async throws
+            -> Machine.PreparedWebRTCConnection = {
                 let delegate = Machine.WebRTCDelegate()
                 let factory = RTCPeerConnectionFactory()
                 let configuration = RTCConfiguration()
@@ -3191,25 +3270,37 @@ extension Machine.Actors {
                 dataChannel?.delegate = delegate
 
                 #if os(iOS)
-                let audioSession = RTCAudioSession.sharedInstance()
-                audioSession.lockForConfiguration()
-                do {
-                    try audioSession.setCategory(
-                        .playAndRecord,
-                        mode: .voiceChat,
-                        options: [.allowBluetoothHFP, .defaultToSpeaker]
-                    )
-                } catch {
-                    audioSession.unlockForConfiguration()
-                    throw LiveTransportError(
-                        failure: .init(
-                            code: "audio_session_failed",
-                            message: error.localizedDescription,
-                            retryable: false
-                        )
-                    )
+                try await withCheckedThrowingContinuation {
+                    (continuation: CheckedContinuation<Void, Error>) in
+                    DispatchQueue.global(qos: .userInitiated).async {
+                        let audioSession = RTCAudioSession.sharedInstance()
+                        audioSession.lockForConfiguration()
+                        defer {
+                            audioSession.unlockForConfiguration()
+                        }
+                        do {
+                            try audioSession.setCategory(
+                                .playAndRecord,
+                                mode: .voiceChat,
+                                options: [
+                                    .allowBluetoothHFP,
+                                    .defaultToSpeaker,
+                                ]
+                            )
+                            continuation.resume()
+                        } catch {
+                            continuation.resume(
+                                throwing: LiveTransportError(
+                                    failure: .init(
+                                        code: "audio_session_failed",
+                                        message: error.localizedDescription,
+                                        retryable: false
+                                    )
+                                )
+                            )
+                        }
+                    }
                 }
-                audioSession.unlockForConfiguration()
                 #endif
 
                 let offerSDP = try await withCheckedThrowingContinuation {
@@ -3282,28 +3373,61 @@ extension Machine.Actors {
                         }
                     }
                 }
-                return Machine.PreparedConnection(
+                return Machine.PreparedWebRTCConnection(
                     sdpOffer: sdp,
                     webRTCResource: resource,
                     close: close,
                     connect: connect
                 )
-                #else
-                return Machine.PreparedConnection(
+            }
+        #else
+        let prepareWebRTC: @Sendable () async throws -> Void = {
+            throw LiveTransportError(
+                failure: .init(
+                    code: "webrtc_unavailable",
+                    message: "The WebRTC transport is not available on this platform.",
+                    retryable: false
+                )
+            )
+        }
+        #endif
+        return Machine.Actors(
+            makeAudioResource: {
+                Machine.AudioEngineResource()
+            },
+            requestMicrophonePermission: { audio in
+                try await audio.requestPermission()
+            },
+            prepareConnection: {
+                Machine.PreparedConnection(
                     sdpOffer: nil,
                     close: {},
                     connect: { _ in }
                 )
-                #endif
             },
             createSession: { userID, request, prepared in
-                let result = try await transitionTransport.perform(
+                var result = try await transitionTransport.perform(
                     .liveSessionRequested(
                         request,
                         sdpOffer: prepared.sdpOffer
                     ),
                     userID: userID
                 )
+                #if canImport(WebRTC) && (os(iOS) || os(macOS))
+                if case let .liveSessionFailed(failure) = result,
+                   failure.code == "missing_sdp_offer"
+                {
+                    let webRTC = try await prepareWebRTC()
+                    prepared.update(with: webRTC)
+                    result = try await transitionTransport.perform(
+                        .liveSessionRequested(
+                            request,
+                            sdpOffer: webRTC.sdpOffer
+                        ),
+                        userID: userID
+                    )
+                }
+                #endif
                 switch result {
                 case let .liveSessionCreated(createdSession):
                     var session = createdSession
