@@ -21,7 +21,7 @@ junit = "4.13.2"
 androidxJunit = "1.3.0"
 espressoCore = "3.7.0"
 uiautomator = "2.4.1"
-awsSdkKotlin = "1.9.54"
+awsSdkKotlin = "1.9.56"
 smithyKotlin = "1.7.18"
 streamWebrtc = "1.3.10"
 
