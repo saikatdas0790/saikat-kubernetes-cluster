@@ -24,8 +24,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/awslabs/aws-sdk-swift",
       "state" : {
-        "revision" : "f0a22c054b5a42d296dadadb60c96763840bb08e",
-        "version" : "1.8.45"
+        "revision" : "01a4871e53e49191f588ca3843040e35ebfab98d",
+        "version" : "1.8.46"
       }
     },
     {
@@ -42,8 +42,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/smithy-lang/smithy-swift",
       "state" : {
-        "revision" : "79e9feebc5782bfb51b2fded56bcec806fc13a15",
-        "version" : "0.273.0"
+        "revision" : "0f1208859372600c49256c2ea57c0670c38f6a72",
+        "version" : "0.274.0"
       }
     },
     {
