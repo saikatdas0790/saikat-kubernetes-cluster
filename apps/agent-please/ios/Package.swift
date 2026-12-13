@@ -13,7 +13,7 @@ let package = Package(
         .package(url: "https://github.com/apple/swift-openapi-generator", from: "1.14.4"),
         .package(url: "https://github.com/apple/swift-openapi-runtime", from: "1.13.4"),
         .package(url: "https://github.com/apple/swift-openapi-urlsession", from: "1.4.0"),
-        .package(url: "https://github.com/awslabs/aws-sdk-swift", from: "1.8.44"),
+        .package(url: "https://github.com/awslabs/aws-sdk-swift", from: "1.8.45"),
         .package(url: "https://github.com/stasel/WebRTC", from: "158.0.0"),
     ],
     targets: [
