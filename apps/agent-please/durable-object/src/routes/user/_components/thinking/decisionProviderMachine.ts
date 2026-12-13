@@ -3,14 +3,16 @@ import type { WorkerEnvironment } from '../../../../lib/types.js';
 
 // TODO: Add the Gemini decision provider when Gemini Decision is available through Vertex AI with Google Cloud billing; do not use the Gemini Developer API's separate prepay billing.
 export const DECISION_PROVIDERS: readonly DecisionProvider[] = [
-  'microsoft-decision'
+  'microsoft-decision',
+  'alibaba-decision'
 ];
 export const DEFAULT_DECISION_PROVIDER_ORDER: readonly DecisionProvider[] = [
   ...DECISION_PROVIDERS
 ];
 export const DEFAULT_MICROSOFT_DECISION_DEPLOYMENT = 'Decision-1.1';
+export const ALIBABA_DECISION_MODEL = 'decision-model';
 
-export type DecisionProvider = 'microsoft-decision';
+export type DecisionProvider = 'microsoft-decision' | 'alibaba-decision';
 
 export type DecisionJsonValue =
   | string
@@ -189,7 +191,11 @@ const PROVIDER_ALIASES: Record<string, DecisionProvider> = {
   'azure-decision': 'microsoft-decision',
   'microsoft-decision': 'microsoft-decision',
   'microsoft-decision-1': 'microsoft-decision',
-  'microsoft-decision-1.1': 'microsoft-decision'
+  'microsoft-decision-1.1': 'microsoft-decision',
+  alibaba: 'alibaba-decision',
+  'alibaba-decision': 'alibaba-decision',
+  'decision-model': 'alibaba-decision',
+  'alibaba-decision-model': 'alibaba-decision'
 };
 
 function configuredDecisionProviders(
@@ -222,9 +228,16 @@ function configuredDecisionProviders(
   const azureAccessToken =
     typeof environment.DECISION_AZURE_ACCESS_TOKEN === 'string' &&
     environment.DECISION_AZURE_ACCESS_TOKEN.trim().length > 0;
+  const alibabaEndpoint =
+    typeof environment.DECISION_ALIBABA_ENDPOINT === 'string' &&
+    environment.DECISION_ALIBABA_ENDPOINT.trim().length > 0;
+  const alibabaApiKey =
+    typeof environment.DECISION_ALIBABA_API_KEY === 'string' &&
+    environment.DECISION_ALIBABA_API_KEY.trim().length > 0;
 
   const configured: Record<DecisionProvider, boolean> = {
-    'microsoft-decision': azureEndpoint && (azureApiKey || azureAccessToken)
+    'microsoft-decision': azureEndpoint && (azureApiKey || azureAccessToken),
+    'alibaba-decision': alibabaEndpoint && alibabaApiKey
   };
 
   return order.filter((provider) => configured[provider]);
@@ -259,6 +272,8 @@ function decisionProviderModel(
         environment.DECISION_AZURE_DEPLOYMENT?.trim() ||
         DEFAULT_MICROSOFT_DECISION_DEPLOYMENT
       );
+    case 'alibaba-decision':
+      return ALIBABA_DECISION_MODEL;
   }
 }
 
@@ -450,6 +465,32 @@ async function invokeDecisionProvider(
       };
       body = {
         model: decisionProviderModel(provider, environment),
+        state: request.state,
+        questions: request.questions
+      };
+      break;
+    }
+    case 'alibaba-decision': {
+      const endpoint = environment.DECISION_ALIBABA_ENDPOINT?.trim().replace(
+        /\/+$/,
+        ''
+      );
+      const apiKey = environment.DECISION_ALIBABA_API_KEY?.trim();
+      if (!endpoint || !apiKey) {
+        throw new DecisionProviderError({
+          provider,
+          code: 'not_configured',
+          message: 'Alibaba Decision credentials are not configured.',
+          retryable: false
+        });
+      }
+      url = `${endpoint}/compatible-mode/v1/systemone`;
+      headers = {
+        'content-type': 'application/json',
+        authorization: `Bearer ${apiKey}`
+      };
+      body = {
+        model: ALIBABA_DECISION_MODEL,
         state: request.state,
         questions: request.questions
       };

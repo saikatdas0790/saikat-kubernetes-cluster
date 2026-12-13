@@ -109,6 +109,45 @@ describe('createDecision', () => {
     });
   });
 
+  test('falls back to Alibaba when Microsoft fails', async () => {
+    const requestUrls: string[] = [];
+    const requestBodies: unknown[] = [];
+    const result = await createDecision(
+      testEnvironment({
+        DECISION_ALIBABA_ENDPOINT:
+          'https://workspace.region.alibaba.example.com/',
+        DECISION_ALIBABA_API_KEY: 'alibaba-key'
+      }),
+      request,
+      {
+        fetchImpl: async (input, init) => {
+          requestUrls.push(String(input));
+          requestBodies.push(JSON.parse(String(init?.body)));
+          if (requestUrls.length === 1) {
+            return new Response('microsoft unavailable', { status: 503 });
+          }
+          return jsonResponse({
+            answers: {
+              needs_engineering: { type: 'noul', noul: 0.75 }
+            }
+          });
+        }
+      }
+    );
+
+    expect(requestUrls).toEqual([
+      'https://azure.example.com/providers/microsoft/v1/systemone',
+      'https://workspace.region.alibaba.example.com/compatible-mode/v1/systemone'
+    ]);
+    expect(requestBodies[1]).toEqual({
+      model: 'decision-model',
+      state: request.state,
+      questions: request.questions
+    });
+    expect(result.provider).toBe('alibaba-decision');
+    expect(result.model).toBe('decision-model');
+  });
+
   test('fails with a typed error when every provider is unconfigured', async () => {
     const error = await createDecision(
       testEnvironment({

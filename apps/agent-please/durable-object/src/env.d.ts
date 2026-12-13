@@ -54,6 +54,8 @@ declare global {
       DECISION_AZURE_API_KEY?: string;
       DECISION_AZURE_ACCESS_TOKEN?: string;
       DECISION_AZURE_DEPLOYMENT?: string;
+      DECISION_ALIBABA_ENDPOINT?: string;
+      DECISION_ALIBABA_API_KEY?: string;
     }
   }
 }
