@@ -20,6 +20,7 @@ kotlinxCoroutines = "1.11.0"
 junit = "4.13.2"
 androidxJunit = "1.3.0"
 espressoCore = "3.7.0"
+uiautomator = "2.4.1"
 awsSdkKotlin = "1.9.54"
 smithyKotlin = "1.7.18"
 streamWebrtc = "1.3.10"
@@ -59,6 +60,7 @@ kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-cor
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "androidxJunit" }
 androidx-espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espressoCore" }
+androidx-uiautomator = { group = "androidx.test.uiautomator", name = "uiautomator", version.ref = "uiautomator" }
 aws-bedrockruntime = { group = "aws.sdk.kotlin", name = "bedrockruntime-jvm", version.ref = "awsSdkKotlin" }
 aws-http-client-engine-okhttp = { group = "aws.smithy.kotlin", name = "http-client-engine-okhttp-jvm", version.ref = "smithyKotlin" }
 stream-webrtc-android = { group = "io.getstream", name = "stream-webrtc-android", version.ref = "streamWebrtc" }

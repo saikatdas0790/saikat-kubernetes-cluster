@@ -274,13 +274,13 @@ fun AgentPleaseRootScreen(
     onLinkDevice: (String) -> Unit,
     onStartLiveConversation: () -> Unit,
     onOpenSettings: () -> Unit,
+    onSignedOut: () -> Unit,
+    modifier: Modifier = Modifier,
     onOpenHistory: (String) -> Unit = {},
     onOpenConversation: (
         String,
         ConversationRecord
     ) -> Unit = { _, _ -> },
-    onSignedOut: () -> Unit,
-    modifier: Modifier = Modifier,
     previewHomeState: HomeMachine.State? = null
 ) {
     if (previewHomeState != null) {

@@ -28,23 +28,17 @@ public struct LiveConversationScreen: View {
     }
 
     public var body: some View {
-        VStack(spacing: 20) {
-            VStack(spacing: 12) {
+        VStack(spacing: 12) {
+            HStack(spacing: 12) {
                 AgentPFace(
                     isSpeaking: isSpeaking,
-                    size: 128
+                    size: 56
                 )
-                Text("Live conversation")
-                    .font(
-                        .system(
-                            .largeTitle,
-                            design: .rounded,
-                            weight: .bold
-                        )
-                    )
-                    .multilineTextAlignment(.center)
+                Text(statusText)
+                    .font(.headline)
                     .foregroundStyle(BrandTheme.primaryText)
                     .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
             }
 
             if let initialContext,
@@ -55,7 +49,7 @@ public struct LiveConversationScreen: View {
                     "Continuing from your earlier conversation. "
                     + "Agent P can use the recent transcript as context."
                 )
-                .font(.footnote)
+                .font(.caption)
                 .multilineTextAlignment(.center)
                 .foregroundStyle(BrandTheme.secondaryText)
             }
@@ -65,7 +59,7 @@ public struct LiveConversationScreen: View {
             controls
         }
         .frame(maxWidth: 560)
-        .padding(20)
+        .padding(12)
         .frame(
             maxWidth: .infinity,
             maxHeight: .infinity,
@@ -144,34 +138,27 @@ public struct LiveConversationScreen: View {
 
     @ViewBuilder
     private var statusSection: some View {
-        VStack(spacing: 8) {
-            Text(statusText)
-                .font(.title3)
+        if case let .failed(failure, _) = machine.state {
+            Text(failure.message)
                 .multilineTextAlignment(.center)
-                .foregroundStyle(BrandTheme.primaryText)
-
-            if case let .failed(failure, _) = machine.state {
-                Text(failure.message)
-                    .multilineTextAlignment(.center)
-                    .foregroundStyle(BrandTheme.errorText)
-                    .padding()
-                    .frame(maxWidth: .infinity)
-                    .background(BrandTheme.errorBackground)
-                    .clipShape(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    )
-            }
-
-            if case let .reconnecting(reconnection, _) = machine.state {
-                Text(reconnection.reason)
-                    .multilineTextAlignment(.center)
-                    .foregroundStyle(BrandTheme.secondaryText)
-            }
+                .foregroundStyle(BrandTheme.errorText)
+                .padding(12)
+                .frame(maxWidth: .infinity)
+                .background(BrandTheme.errorBackground)
+                .clipShape(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                )
+        } else if case let .reconnecting(reconnection, _) = machine.state {
+            Text(reconnection.reason)
+                .multilineTextAlignment(.center)
+                .foregroundStyle(BrandTheme.secondaryText)
+                .padding(12)
+                .frame(maxWidth: .infinity)
+                .background(BrandTheme.cardBackground)
+                .clipShape(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                )
         }
-        .frame(maxWidth: .infinity)
-        .padding()
-        .background(BrandTheme.cardBackground)
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
     @ViewBuilder
@@ -180,11 +167,7 @@ public struct LiveConversationScreen: View {
         if transcripts.isEmpty {
             Spacer(minLength: 0)
         } else {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Conversation")
-                    .font(.headline)
-                    .foregroundStyle(BrandTheme.primaryText)
-
+            VStack(alignment: .leading, spacing: 8) {
                 ScrollViewReader { proxy in
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 12) {
@@ -235,7 +218,7 @@ public struct LiveConversationScreen: View {
                 maxHeight: .infinity,
                 alignment: .topLeading
             )
-            .padding()
+            .padding(12)
             .background(BrandTheme.cardBackground)
             .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
@@ -243,7 +226,7 @@ public struct LiveConversationScreen: View {
 
     @ViewBuilder
     private var controls: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 8) {
             switch machine.state {
             case .idle:
                 Button("Start conversation") {
@@ -381,7 +364,7 @@ public struct LiveConversationScreen: View {
                     cameraMachine.send(.startRequested)
                 }
                 .buttonStyle(BrandSecondaryButton())
-            case let .failed(message):
+            case let .failed(message, _):
                 VStack(spacing: 8) {
                     Text(message)
                         .font(.footnote)
@@ -396,11 +379,11 @@ public struct LiveConversationScreen: View {
             case .requestingPermission, .starting, .stopping:
                 ProgressView()
                     .controlSize(.small)
-            case .capturing:
+            case let .capturing(facing):
                 VStack(spacing: 8) {
                     if let session = cameraMachine.previewSession {
                         CameraPreview(session: session)
-                            .frame(height: 220)
+                            .frame(height: 160)
                             .clipShape(
                                 RoundedRectangle(
                                     cornerRadius: 12,
@@ -408,6 +391,14 @@ public struct LiveConversationScreen: View {
                                 )
                             )
                     }
+                    Button(
+                        facing == .front
+                            ? "Use rear camera"
+                            : "Use front camera"
+                    ) {
+                        cameraMachine.send(.switchCameraRequested)
+                    }
+                    .buttonStyle(BrandSecondaryButton())
                     Button("Stop camera") {
                         cameraMachine.send(.stopRequested)
                     }
@@ -442,10 +433,10 @@ public struct LiveConversationScreen: View {
             "Agent P is speaking"
         case .reconnecting:
             "Switching to another provider…"
-        case let .failed(failure, _):
-            failure.message
-        case let .ended(reason, _):
-            reason
+        case .failed:
+            "Conversation failed"
+        case .ended:
+            "Conversation ended"
         }
     }
 

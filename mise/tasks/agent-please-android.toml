@@ -54,6 +54,26 @@ if [[ -z "${ANDROID_HOME:-}" ]]; then
 fi
 ./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
 '''
+
+[agent-please-android-ui-test]
+description = "Run Agent Please Android instrumentation tests on the running emulator"
+dir = "apps/agent-please/android"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ -z "${ANDROID_HOME:-}" ]]; then
+  if [[ -d "$HOME/Library/Android/sdk" ]]; then
+    export ANDROID_HOME="$HOME/Library/Android/sdk"
+  elif [[ -d "$HOME/Android/Sdk" ]]; then
+    export ANDROID_HOME="$HOME/Android/Sdk"
+  else
+    echo "Android SDK not found; install Android Studio or set ANDROID_HOME."
+    exit 1
+  fi
+fi
+ANDROID_SERIAL="${ANDROID_SERIAL:-emulator-5554}" ./gradlew :app:connectedDebugAndroidTest
+'''
+
 [agent-please-android-emulator]
 description = "Start the Android emulator with warm Quick Boot snapshots"
 run = '''

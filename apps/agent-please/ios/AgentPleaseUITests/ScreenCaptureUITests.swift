@@ -110,6 +110,22 @@ final class ScreenCaptureUITests: XCTestCase {
             stopCamera.waitForExistence(timeout: 20),
             "Camera capture did not reach the capturing state"
         )
+        let useFrontCamera = app.buttons["Use front camera"]
+        XCTAssertTrue(
+            useFrontCamera.waitForExistence(timeout: 10),
+            "The camera did not offer a front-facing switch"
+        )
+        useFrontCamera.tap()
+        let useRearCamera = app.buttons["Use rear camera"]
+        XCTAssertTrue(
+            useRearCamera.waitForExistence(timeout: 20),
+            "The front camera did not become active"
+        )
+        useRearCamera.tap()
+        XCTAssertTrue(
+            useFrontCamera.waitForExistence(timeout: 20),
+            "The rear camera did not become active again"
+        )
         stopCamera.tap()
         XCTAssertTrue(
             shareCamera.waitForExistence(timeout: 20),

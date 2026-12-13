@@ -20,7 +20,7 @@ struct CameraCaptureMachineTests {
             on: .permissionResolved(granted: false)
         )
 
-        guard case let .failed(message) = transition.state else {
+        guard case let .failed(message, _) = transition.state else {
             Issue.record("Expected a failed camera state")
             return
         }
@@ -34,23 +34,39 @@ struct CameraCaptureMachineTests {
             on: .permissionResolved(granted: true)
         )
 
-        #expect(transition.state == .starting)
-        #expect(transition.effect == .startCapture)
+        #expect(transition.state == .starting(.back))
+        #expect(transition.effect == .startCapture(.back))
     }
 
     @Test func captureStartedEntersCapturing() {
         let transition = CameraCaptureMachine.transition(
-            from: .starting,
+            from: .starting(.back),
             on: .captureStarted
         )
 
-        #expect(transition.state == .capturing)
+        #expect(transition.state == .capturing(.back))
         #expect(transition.effect == nil)
+    }
+
+    @Test func switchingCameraStartsTheOtherFacing() {
+        let switching = CameraCaptureMachine.transition(
+            from: .capturing(.back),
+            on: .switchCameraRequested
+        )
+
+        #expect(switching.state == .starting(.front))
+        #expect(switching.effect == .startCapture(.front))
+
+        let capturing = CameraCaptureMachine.transition(
+            from: switching.state,
+            on: .captureStarted
+        )
+        #expect(capturing.state == .capturing(.front))
     }
 
     @Test func stopRequestedStopsCapture() {
         let stopping = CameraCaptureMachine.transition(
-            from: .capturing,
+            from: .capturing(.back),
             on: .stopRequested
         )
 
@@ -67,7 +83,7 @@ struct CameraCaptureMachineTests {
 
     @Test func backgroundStopsCameraCapture() {
         let transition = CameraCaptureMachine.transition(
-            from: .capturing,
+            from: .capturing(.back),
             on: .applicationDidEnterBackground
         )
 

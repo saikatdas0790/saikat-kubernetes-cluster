@@ -1,15 +1,21 @@
 package com.atmzaiinformationtechnologyltd.agentplease.routes.live
 
 import android.Manifest
+import android.app.Activity
+import android.media.projection.MediaProjectionManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.Preview as CameraPreview
+import androidx.camera.view.PreviewView
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -29,6 +35,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -39,6 +46,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.atmzaiinformationtechnologyltd.agentplease.components.atoms.AgentPFace
 import com.atmzaiinformationtechnologyltd.agentplease.components.atoms.BrandPrimaryButton
@@ -107,6 +117,141 @@ fun LiveConversationRoute(
     }
     val state by machine.state.collectAsStateWithLifecycle()
 
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val visualEventHandler =
+        remember {
+            mutableStateOf<
+                        (VisualCaptureMachine.Event) -> Unit
+                    >({})
+        }
+    val mediaProjectionManager =
+        remember {
+            context.getSystemService(
+                MediaProjectionManager::class.java
+            )
+        }
+    val screenCapturePermissionLauncher =
+        androidx.activity.compose
+            .rememberLauncherForActivityResult(
+                ActivityResultContracts.StartActivityForResult()
+            ) { result ->
+                visualEventHandler.value(
+                    VisualCaptureMachine.Event
+                        .ScreenPermissionResult(
+                            granted =
+                                result.resultCode ==
+                                        Activity.RESULT_OK &&
+                                        result.data != null,
+                            resultCode = result.resultCode,
+                            data = result.data
+                        )
+                )
+            }
+    val cameraPermissionLauncher =
+        androidx.activity.compose
+            .rememberLauncherForActivityResult(
+                ActivityResultContracts.RequestPermission()
+            ) { granted ->
+                visualEventHandler.value(
+                    VisualCaptureMachine.Event
+                        .CameraPermissionResult(granted)
+                )
+            }
+    val visualMachine =
+        remember(
+            lifecycleOwner,
+            scope
+        ) {
+            VisualCaptureMachine(
+                actors =
+                    visualCaptureActors(
+                        context = context,
+                        lifecycleOwner = lifecycleOwner,
+                        requestScreenCapturePermission = {
+                            screenCapturePermissionLauncher.launch(
+                                mediaProjectionManager
+                                    .createScreenCaptureIntent()
+                            )
+                        },
+                        requestCameraPermission = {
+                            cameraPermissionLauncher.launch(
+                                Manifest.permission.CAMERA
+                            )
+                        }
+                    ),
+                scope = scope
+            )
+        }
+    val visualState by
+    visualMachine.state.collectAsStateWithLifecycle()
+    val cameraPreview by
+    visualMachine.cameraPreview
+        .collectAsStateWithLifecycle()
+    SideEffect {
+        visualEventHandler.value = visualMachine::send
+    }
+    LaunchedEffect(visualMachine, machine) {
+        visualMachine.frames.collect { frame ->
+            machine.send(
+                LiveConversationMachine.Event
+                    .VisualFrameCaptured(
+                        frame.jpeg,
+                        frame.mimeType
+                    )
+            )
+        }
+    }
+    DisposableEffect(visualMachine) {
+        onDispose { visualMachine.dispose() }
+    }
+    DisposableEffect(lifecycleOwner, visualMachine) {
+        val observer =
+            LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_STOP) {
+                    visualMachine.send(
+                        VisualCaptureMachine.Event.Backgrounded
+                    )
+                }
+            }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+    LaunchedEffect(state, visualState) {
+        val currentState = state
+        val currentVisualState = visualState
+        val conversationActive =
+            currentState is LiveConversationMachine.State.Connecting ||
+            currentState is LiveConversationMachine.State.Listening ||
+            currentState is LiveConversationMachine.State.Thinking ||
+            currentState is LiveConversationMachine.State.Speaking ||
+            currentState is LiveConversationMachine.State.Reconnecting
+        val visualProvider =
+            when (currentState) {
+                is LiveConversationMachine.State.Connecting ->
+                    currentState.conversation.session.provider
+                is LiveConversationMachine.State.Listening ->
+                    currentState.conversation.session.provider
+                is LiveConversationMachine.State.Thinking ->
+                    currentState.conversation.session.provider
+                is LiveConversationMachine.State.Speaking ->
+                    currentState.conversation.session.provider
+                is LiveConversationMachine.State.Reconnecting ->
+                    currentState.conversation.session.provider
+                else -> null
+            }
+        if (
+            (!conversationActive ||
+                visualProvider != LiveProvider.vertexMinusGemini) &&
+            currentVisualState !is VisualCaptureMachine.State.Idle
+        ) {
+            visualMachine.send(
+                VisualCaptureMachine.Event.VisualStopRequested
+            )
+        }
+    }
+
     androidx.compose.runtime.LaunchedEffect(isSignedIn) {
         if (!isSignedIn) {
             machine.send(
@@ -128,7 +273,12 @@ fun LiveConversationRoute(
         onEvent = machine::send,
         onBack = onBack,
         modifier = modifier,
-        continuationContext = initialContext
+        continuationContext = initialContext,
+        visualState = visualState,
+        cameraPreview = cameraPreview,
+        onVisualEvent = visualMachine::send,
+        onAttachCameraPreview =
+            visualMachine::attachCameraPreview
     )
 }
 
@@ -139,7 +289,12 @@ fun LiveConversationScreen(
     onEvent: (LiveConversationMachine.Event) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    continuationContext: String? = null
+    continuationContext: String? = null,
+    visualState: VisualCaptureMachine.State =
+        VisualCaptureMachine.State.Idle,
+    cameraPreview: CameraPreview? = null,
+    onVisualEvent: (VisualCaptureMachine.Event) -> Unit = {},
+    onAttachCameraPreview: (PreviewView) -> Unit = {}
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -174,8 +329,8 @@ fun LiveConversationScreen(
                     Text(
                         text =
                             "Continuing from your earlier " +
-                                "conversation. Agent P can use the " +
-                                "recent transcript as context.",
+                                    "conversation. Agent P can use the " +
+                                    "recent transcript as context.",
                         color = MaterialTheme
                             .colorScheme
                             .onSurfaceVariant,
@@ -183,77 +338,114 @@ fun LiveConversationScreen(
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
-                when (state) {
-                    LiveConversationMachine.State.Idle ->
-                        IdleContent(onEvent = onEvent)
-                    LiveConversationMachine.State.RequestingPermission ->
-                        WaitingContent(
-                            status =
-                                "Requesting microphone permission…"
-                        )
-                    is LiveConversationMachine.State.CreatingSession ->
-                        WaitingContent(
-                            status = "Creating the live session…"
-                        )
-                    is LiveConversationMachine.State.Connecting ->
-                        ActiveConversationContent(
-                            conversation = state.conversation,
-                            status = "Connecting…",
-                            isSpeaking = false,
-                            showProgress = true,
-                            interruptEnabled = false,
-                            onEvent = onEvent
-                        )
-                    is LiveConversationMachine.State.Listening ->
-                        ActiveConversationContent(
-                            conversation = state.conversation,
-                            status = "Listening",
-                            isSpeaking = false,
-                            showProgress = false,
-                            interruptEnabled = false,
-                            onEvent = onEvent
-                        )
-                    is LiveConversationMachine.State.Thinking ->
-                        ActiveConversationContent(
-                            conversation = state.conversation,
-                            status = "Thinking…",
-                            isSpeaking = false,
-                            showProgress = true,
-                            interruptEnabled = false,
-                            onEvent = onEvent
-                        )
-                    is LiveConversationMachine.State.Speaking ->
-                        ActiveConversationContent(
-                            conversation = state.conversation,
-                            status = "Speaking",
-                            isSpeaking = true,
-                            showProgress = false,
-                            interruptEnabled = true,
-                            onEvent = onEvent
-                        )
-                    is LiveConversationMachine.State.Reconnecting ->
-                        ActiveConversationContent(
-                            conversation = state.conversation,
-                            status = "Reconnecting…",
-                            isSpeaking = false,
-                            showProgress = true,
-                            interruptEnabled = false,
-                            onEvent = onEvent
-                        )
-                    is LiveConversationMachine.State.Failed ->
-                        FailedContent(
-                            state = state,
-                            onEvent = onEvent,
-                            onBack = onBack
-                        )
-                    is LiveConversationMachine.State.Ended ->
-                        EndedContent(
-                            state = state,
-                            onEvent = onEvent,
-                            onBack = onBack
-                        )
-                    LiveConversationMachine.State.SignedOut ->
-                        SignedOutContent(onBack = onBack)
+                val activePresentation =
+                    when (state) {
+                        is LiveConversationMachine.State.Connecting ->
+                            ActiveConversationPresentation(
+                                conversation = state.conversation,
+                                status = "Connecting…",
+                                isSpeaking = false,
+                                showProgress = true,
+                                interruptEnabled = false
+                            )
+
+                        is LiveConversationMachine.State.Listening ->
+                            ActiveConversationPresentation(
+                                conversation = state.conversation,
+                                status = "Listening",
+                                isSpeaking = false,
+                                showProgress = false,
+                                interruptEnabled = false
+                            )
+
+                        is LiveConversationMachine.State.Thinking ->
+                            ActiveConversationPresentation(
+                                conversation = state.conversation,
+                                status = "Thinking…",
+                                isSpeaking = false,
+                                showProgress = true,
+                                interruptEnabled = false
+                            )
+
+                        is LiveConversationMachine.State.Speaking ->
+                            ActiveConversationPresentation(
+                                conversation = state.conversation,
+                                status = "Speaking",
+                                isSpeaking = true,
+                                showProgress = false,
+                                interruptEnabled = true
+                            )
+
+                        is LiveConversationMachine.State.Reconnecting ->
+                            ActiveConversationPresentation(
+                                conversation = state.conversation,
+                                status = "Reconnecting…",
+                                isSpeaking = false,
+                                showProgress = true,
+                                interruptEnabled = false
+                            )
+
+                        else -> null
+                    }
+                if (activePresentation != null) {
+                    ActiveConversationContent(
+                        conversation =
+                            activePresentation.conversation,
+                        status = activePresentation.status,
+                        isSpeaking = activePresentation.isSpeaking,
+                        showProgress =
+                            activePresentation.showProgress,
+                        interruptEnabled =
+                            activePresentation.interruptEnabled,
+                        supportsVisualContext =
+                            activePresentation.conversation
+                                .session.provider ==
+                                    LiveProvider.vertexMinusGemini,
+                        visualState = visualState,
+                        cameraPreview = cameraPreview,
+                        onVisualEvent = onVisualEvent,
+                        onAttachCameraPreview =
+                            onAttachCameraPreview,
+                        onEvent = onEvent
+                    )
+                } else {
+                    when (state) {
+                        LiveConversationMachine.State.Idle ->
+                            IdleContent(onEvent = onEvent)
+
+                        LiveConversationMachine.State
+                            .RequestingPermission ->
+                            WaitingContent(
+                                status =
+                                    "Requesting microphone permission…"
+                            )
+
+                        is LiveConversationMachine.State
+                        .CreatingSession ->
+                            WaitingContent(
+                                status =
+                                    "Creating the live session…"
+                            )
+
+                        is LiveConversationMachine.State.Failed ->
+                            FailedContent(
+                                state = state,
+                                onEvent = onEvent,
+                                onBack = onBack
+                            )
+
+                        is LiveConversationMachine.State.Ended ->
+                            EndedContent(
+                                state = state,
+                                onEvent = onEvent,
+                                onBack = onBack
+                            )
+
+                        LiveConversationMachine.State.SignedOut ->
+                            SignedOutContent(onBack = onBack)
+
+                        else -> Unit
+                    }
                 }
             }
         }
@@ -302,6 +494,14 @@ private fun WaitingContent(status: String) {
     }
 }
 
+private data class ActiveConversationPresentation(
+    val conversation: LiveConversationMachine.State.Conversation,
+    val status: String,
+    val isSpeaking: Boolean,
+    val showProgress: Boolean,
+    val interruptEnabled: Boolean
+)
+
 @Composable
 private fun ActiveConversationContent(
     conversation: LiveConversationMachine.State.Conversation,
@@ -309,22 +509,47 @@ private fun ActiveConversationContent(
     isSpeaking: Boolean,
     showProgress: Boolean,
     interruptEnabled: Boolean,
+    supportsVisualContext: Boolean,
+    visualState: VisualCaptureMachine.State,
+    cameraPreview: CameraPreview?,
+    onVisualEvent: (VisualCaptureMachine.Event) -> Unit,
+    onAttachCameraPreview: (PreviewView) -> Unit,
     onEvent: (LiveConversationMachine.Event) -> Unit
 ) {
     Column(
         modifier = Modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        AgentPFace(isSpeaking = isSpeaking)
-        StatusIndicator(text = status)
-        if (showProgress) {
-            CircularProgressIndicator()
+        Row(
+            horizontalArrangement =
+                Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AgentPFace(
+                isSpeaking = isSpeaking,
+                size = 56.dp
+            )
+            StatusIndicator(text = status)
+            if (showProgress) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp
+                )
+            }
         }
         TranscriptList(
             conversation = conversation,
             modifier = Modifier.weight(1f)
         )
+        if (supportsVisualContext) {
+            VisualCaptureControls(
+                state = visualState,
+                cameraPreview = cameraPreview,
+                onEvent = onVisualEvent,
+                onAttachCameraPreview = onAttachCameraPreview
+            )
+        }
         BrandSecondaryButton(
             text = if (conversation.microphoneMuted) {
                 "Unmute microphone"
@@ -392,7 +617,7 @@ private fun TranscriptList(
             itemsIndexed(conversation.transcript) { _, entry ->
                 val isUser =
                     entry.role ==
-                        LiveConversationMachine.TranscriptRole.User
+                            LiveConversationMachine.TranscriptRole.User
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
@@ -702,6 +927,7 @@ fun ConversationHistoryScreen(
                                 Alignment.CenterHorizontally
                             )
                         )
+
                     is ConversationHistoryMachine.State.Failed ->
                         Column(
                             verticalArrangement =
@@ -723,12 +949,13 @@ fun ConversationHistoryScreen(
                                 }
                             )
                         }
+
                     is ConversationHistoryMachine.State.Ready ->
                         if (state.conversations.isEmpty()) {
                             Text(
                                 text =
                                     "Your saved conversations will " +
-                                        "appear here.",
+                                            "appear here.",
                                 color = MaterialTheme
                                     .colorScheme
                                     .onSurfaceVariant,
@@ -809,8 +1036,8 @@ private fun ConversationRow(
                                         conversation.updatedAt
                                     )
                                 ) +
-                                " · ${conversation.messageCount} " +
-                                "messages",
+                                    " · ${conversation.messageCount} " +
+                                    "messages",
                         style =
                             MaterialTheme.typography.bodySmall,
                         color = MaterialTheme
@@ -860,12 +1087,14 @@ fun ConversationDetailRoute(
     when (val currentState = state) {
         ConversationHistoryMachine.State.Loading ->
             CircularProgressIndicator()
+
         is ConversationHistoryMachine.State.Failed ->
             Text(
                 text = currentState.message,
                 color = MaterialTheme.colorScheme.error,
                 modifier = modifier.padding(20.dp)
             )
+
         is ConversationHistoryMachine.State.Ready -> {
             val conversation =
                 currentState.conversations.firstOrNull {

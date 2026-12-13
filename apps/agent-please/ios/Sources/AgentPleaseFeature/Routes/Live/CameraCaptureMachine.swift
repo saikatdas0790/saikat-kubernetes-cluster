@@ -31,13 +31,27 @@ public final class CameraCaptureMachine {
         }
     }
 
+    public enum CameraFacing: Equatable, Sendable {
+        case front
+        case back
+
+        var toggled: CameraFacing {
+            switch self {
+            case .front:
+                .back
+            case .back:
+                .front
+            }
+        }
+    }
+
     public enum State: Equatable, Sendable {
         case idle
         case requestingPermission
-        case starting
-        case capturing
+        case starting(CameraFacing)
+        case capturing(CameraFacing)
         case stopping
-        case failed(String)
+        case failed(String, CameraFacing?)
     }
 
     public enum Event: Equatable, Sendable {
@@ -46,13 +60,14 @@ public final class CameraCaptureMachine {
         case captureStarted
         case captureStopped
         case captureFailed(String)
+        case switchCameraRequested
         case stopRequested
         case applicationDidEnterBackground
     }
 
     public enum Effect: Equatable, Sendable {
         case requestPermission
-        case startCapture
+        case startCapture(CameraFacing)
         case stopCapture
     }
 
@@ -69,6 +84,7 @@ public final class CameraCaptureMachine {
     public struct Actors: Sendable {
         public var requestPermission: @MainActor () async -> Bool
         public var startCapture: @MainActor (
+            CameraFacing,
             @escaping @MainActor (CameraFrame) -> Void
         ) async throws -> Void
         public var stopCapture: @MainActor () async -> Void
@@ -76,6 +92,7 @@ public final class CameraCaptureMachine {
         public init(
             requestPermission: @escaping @MainActor () async -> Bool,
             startCapture: @escaping @MainActor (
+                CameraFacing,
                 @escaping @MainActor (CameraFrame) -> Void
             ) async throws -> Void,
             stopCapture: @escaping @MainActor () async -> Void
@@ -176,32 +193,45 @@ public final class CameraCaptureMachine {
     ) -> Transition {
         switch (state, event) {
         case (.idle, .startRequested),
-             (.failed, .startRequested):
+             (.failed(_, _), .startRequested):
             Transition(
                 state: .requestingPermission,
                 effect: .requestPermission
             )
         case (.requestingPermission, .permissionResolved(granted: true)):
-            Transition(state: .starting, effect: .startCapture)
+            Transition(
+                state: .starting(.back),
+                effect: .startCapture(.back)
+            )
         case (.requestingPermission, .permissionResolved(granted: false)):
             Transition(
                 state: .failed(
-                    "Camera access is needed to share live camera context."
+                    "Camera access is needed to share live camera context.",
+                    nil
                 )
             )
-        case (.starting, .captureStarted):
-            Transition(state: .capturing)
-        case let (.starting, .captureFailed(message)):
-            Transition(state: .failed(message), effect: .stopCapture)
+        case let (.starting(facing), .captureStarted):
+            Transition(state: .capturing(facing))
+        case let (.starting(facing), .captureFailed(message)):
+            Transition(
+                state: .failed(message, facing),
+                effect: .stopCapture
+            )
         case (.starting, .stopRequested),
              (.capturing, .stopRequested),
+             (.starting, .applicationDidEnterBackground),
              (.capturing, .applicationDidEnterBackground):
             Transition(state: .stopping, effect: .stopCapture)
+        case let (.capturing(facing), .switchCameraRequested):
+            Transition(
+                state: .starting(facing.toggled),
+                effect: .startCapture(facing.toggled)
+            )
         case (.stopping, .captureStopped):
             Transition(state: .idle)
         case let (.stopping, .captureFailed(message)):
-            Transition(state: .failed(message))
-        case (.failed, .stopRequested):
+            Transition(state: .failed(message, nil))
+        case (.failed(_, _), .stopRequested):
             Transition(state: .idle, effect: .stopCapture)
         default:
             Transition(state: state)
@@ -240,7 +270,7 @@ public final class CameraCaptureMachine {
                 let granted = await actors.requestPermission()
                 self?.send(.permissionResolved(granted: granted))
             }
-        case .startCapture:
+        case let .startCapture(facing):
             captureGeneration &+= 1
             let generation = captureGeneration
             resetFrameStream()
@@ -248,11 +278,11 @@ public final class CameraCaptureMachine {
                 await previousTask?.value
                 guard let self,
                       self.captureGeneration == generation,
-                      self.state == .starting else {
+                      self.state == .starting(facing) else {
                     return
                 }
                 do {
-                    try await actors.startCapture { [weak self] frame in
+                    try await actors.startCapture(facing) { [weak self] frame in
                         self?.receiveFrame(frame, generation: generation)
                     }
                     guard self.captureGeneration == generation else {
@@ -288,8 +318,13 @@ public final class CameraCaptureMachine {
         _ frame: CameraFrame,
         generation: UInt64
     ) {
-        guard captureGeneration == generation,
-              state == .capturing else {
+        guard captureGeneration == generation else {
+            return
+        }
+        switch state {
+        case .capturing:
+            break
+        default:
             return
         }
         frameContinuation.yield(frame)
@@ -313,8 +348,11 @@ public final class CameraCaptureMachine {
             requestPermission: {
                 await resource.requestPermission()
             },
-            startCapture: { frameHandler in
-                try await resource.start(frameHandler: frameHandler)
+            startCapture: { facing, frameHandler in
+                try await resource.start(
+                    facing: facing,
+                    frameHandler: frameHandler
+                )
             },
             stopCapture: {
                 resource.stop()
@@ -325,7 +363,7 @@ public final class CameraCaptureMachine {
     private static func unavailableActors() -> Actors {
         Actors(
             requestPermission: { false },
-            startCapture: { _ in
+            startCapture: { _, _ in
                 throw CameraCaptureUnavailableError()
             },
             stopCapture: {}
@@ -354,7 +392,7 @@ private final class CameraCaptureResource: NSObject, @unchecked Sendable {
     private let handlerLock = NSLock()
     private var frameHandler: (@MainActor (CameraFrame) -> Void)?
     private var sampleOutput: CameraSampleOutput?
-    private var isConfigured = false
+    private var configuredFacing: CameraCaptureMachine.CameraFacing?
 
     init(configuration: CameraCaptureMachine.Configuration) {
         self.configuration = configuration
@@ -377,6 +415,7 @@ private final class CameraCaptureResource: NSObject, @unchecked Sendable {
     }
 
     func start(
+        facing: CameraCaptureMachine.CameraFacing,
         frameHandler: @escaping @MainActor (CameraFrame) -> Void
     ) async throws {
         handlerLock.withLock {
@@ -386,8 +425,10 @@ private final class CameraCaptureResource: NSObject, @unchecked Sendable {
             (continuation: CheckedContinuation<Void, Error>) in
             sessionQueue.async { [self] in
                 do {
-                    try configureIfNeeded()
-                    session.startRunning()
+                    try configureIfNeeded(for: facing)
+                    if !session.isRunning {
+                        session.startRunning()
+                    }
                     continuation.resume()
                 } catch {
                     continuation.resume(throwing: error)
@@ -407,20 +448,34 @@ private final class CameraCaptureResource: NSObject, @unchecked Sendable {
         }
     }
 
-    private func configureIfNeeded() throws {
-        guard !isConfigured else {
+    private func configureIfNeeded(
+        for facing: CameraCaptureMachine.CameraFacing
+    ) throws {
+        guard configuredFacing != facing else {
             return
         }
         session.beginConfiguration()
         defer { session.commitConfiguration() }
+        for input in session.inputs {
+            session.removeInput(input)
+        }
+        for output in session.outputs {
+            session.removeOutput(output)
+        }
         if session.canSetSessionPreset(.hd1280x720) {
             session.sessionPreset = .hd1280x720
         }
+        let position: AVCaptureDevice.Position =
+            facing == .front ? .front : .back
+        let fallbackDevice =
+            facing == .back
+            ? AVCaptureDevice.default(for: .video)
+            : nil
         guard let device = AVCaptureDevice.default(
             .builtInWideAngleCamera,
             for: .video,
-            position: .back
-        ) ?? AVCaptureDevice.default(for: .video) else {
+            position: position
+        ) ?? fallbackDevice else {
             throw CameraCaptureUnavailableError()
         }
         let input = try AVCaptureDeviceInput(device: device)
@@ -451,7 +506,7 @@ private final class CameraCaptureResource: NSObject, @unchecked Sendable {
             connection.videoRotationAngle = 90
         }
         self.sampleOutput = sampleOutput
-        isConfigured = true
+        configuredFacing = facing
     }
 
     private func emitFrame(_ frame: CameraFrame) {

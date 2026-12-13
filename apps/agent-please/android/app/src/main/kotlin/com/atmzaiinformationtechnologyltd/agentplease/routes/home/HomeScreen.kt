@@ -44,9 +44,9 @@ fun HomeScreen(
     onLinkDevice: (String) -> Unit,
     onStartLiveConversation: () -> Unit,
     onOpenSettings: () -> Unit,
+    modifier: Modifier = Modifier,
     onOpenHistory: (String) -> Unit = {},
-    onOpenConversation: (String, ConversationRecord) -> Unit = { _, _ -> },
-    modifier: Modifier = Modifier
+    onOpenConversation: (String, ConversationRecord) -> Unit = { _, _ -> }
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),

@@ -888,6 +888,73 @@ class LiveConversationMachineTest {
     }
 
     @Test
+    fun capturedVisualFrameProducesSendVideoEffect() {
+        val jpeg = byteArrayOf(7, 8, 9)
+        val transition =
+            LiveConversationMachine.transition(
+                LiveConversationMachine.State.Listening(
+                    conversation()
+                ),
+                LiveConversationMachine.Event
+                    .VisualFrameCaptured(
+                        jpeg,
+                        "image/jpeg"
+                    )
+            )
+
+        assertEquals(
+            LiveConversationMachine.Effect.SendVideo(
+                jpeg,
+                "image/jpeg"
+            ),
+            transition.effect
+        )
+    }
+
+    @Test
+    fun visualFramesAreSentToTheTransport() = runTest {
+        val transport = FakeLiveTransportConnection()
+        val machine =
+            LiveConversationMachine(
+                userId = "user-id",
+                actors =
+                    LiveConversationMachine.Actors(
+                        requestMicrophonePermission = { true },
+                        createSession = { _, _, _ ->
+                            session()
+                        },
+                        openTransport = { transport },
+                        microphoneAudio = { emptyFlow() },
+                        playAudio = {},
+                        stopAudio = {},
+                        flushPlayback = {},
+                        saveConversation = {}
+                    ),
+                scope = this
+            )
+        machine.send(
+            LiveConversationMachine.Event.StartRequested
+        )
+        advanceUntilIdle()
+        val jpeg = byteArrayOf(1, 2, 3)
+
+        machine.send(
+            LiveConversationMachine.Event
+                .VisualFrameCaptured(
+                    jpeg,
+                    "image/jpeg"
+                )
+        )
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(jpeg to "image/jpeg"),
+            transport.sentVideos
+        )
+        machine.dispose()
+    }
+
+    @Test
     fun interruptOnlyAppliesWhileSpeaking() {
         val speaking = machineAt(
             LiveConversationMachine.State.Speaking(
@@ -1209,6 +1276,8 @@ class LiveConversationMachineTest {
         var interruptCalled = false
         var endCalled = false
         val sentAudio = mutableListOf<ByteArray>()
+        val sentVideos =
+            mutableListOf<Pair<ByteArray, String>>()
 
         override suspend fun connect() {
             connectCalled = true
@@ -1219,6 +1288,13 @@ class LiveConversationMachineTest {
 
         override fun sendAudio(pcm16: ByteArray) {
             sentAudio.add(pcm16)
+        }
+
+        override fun sendVideo(
+            jpeg: ByteArray,
+            mimeType: String
+        ) {
+            sentVideos.add(jpeg to mimeType)
         }
 
         override fun sendText(text: String) = Unit

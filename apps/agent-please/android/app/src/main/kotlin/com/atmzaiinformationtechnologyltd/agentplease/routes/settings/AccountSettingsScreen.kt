@@ -73,8 +73,8 @@ fun AccountSettingsScreen(
     state: AccountSettingsMachine.State,
     onEvent: (AccountSettingsMachine.Event) -> Unit,
     onBack: () -> Unit,
-    onUserUpdated: (PasskeyUser) -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onUserUpdated: (PasskeyUser) -> Unit = {}
 ) {
     val currentUser = when (state) {
         is AccountSettingsMachine.State.Editing -> state.user

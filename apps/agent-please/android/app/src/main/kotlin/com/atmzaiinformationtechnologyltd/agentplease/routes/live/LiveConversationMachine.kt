@@ -107,6 +107,8 @@ class LiveConversationMachine(
 
         fun sendAudio(pcm16: ByteArray)
 
+        fun sendVideo(jpeg: ByteArray, mimeType: String) = Unit
+
         fun sendText(text: String)
 
         suspend fun interrupt()
@@ -218,6 +220,10 @@ class LiveConversationMachine(
         data class MicrophoneAudioCaptured(
             val pcm16: ByteArray
         ) : Event
+        data class VisualFrameCaptured(
+            val jpeg: ByteArray,
+            val mimeType: String
+        ) : Event
         data class MicrophoneFailed(val message: String) : Event
         data class AudioPlaybackFailed(val message: String) : Event
         data object InterruptRequested : Event
@@ -241,6 +247,10 @@ class LiveConversationMachine(
         data object StartMicrophone : Effect
         data class PlayAudio(val pcm16: ByteArray) : Effect
         data class SendAudio(val pcm16: ByteArray) : Effect
+        data class SendVideo(
+            val jpeg: ByteArray,
+            val mimeType: String
+        ) : Effect
         data object Interrupt : Effect
         data object End : Effect
         data object StopConversation : Effect
@@ -508,6 +518,11 @@ class LiveConversationMachine(
                 playbackChannel.trySend(effect.pcm16)
             is Effect.SendAudio ->
                 transport?.sendAudio(effect.pcm16)
+            is Effect.SendVideo ->
+                transport?.sendVideo(
+                    effect.jpeg,
+                    effect.mimeType
+                )
             Effect.Interrupt ->
                 scope.launch {
                     try {
@@ -655,6 +670,14 @@ class LiveConversationMachine(
                                 Effect.SendAudio(on.pcm16)
                             )
                         }
+                    is Event.VisualFrameCaptured ->
+                        Transition(
+                            from,
+                            Effect.SendVideo(
+                                on.jpeg,
+                                on.mimeType
+                            )
+                        )
                     Event.TransportOpened ->
                         if (from is State.Connecting) {
                             Transition(
@@ -2157,6 +2180,26 @@ fun liveConversationActors(
                                 {
                                   "type": "input_audio",
                                   "audio": "$audio"
+                                }
+                                """.trimIndent()
+                            )
+                        }
+
+                        override fun sendVideo(
+                            jpeg: ByteArray,
+                            mimeType: String
+                        ) {
+                            val video =
+                                Base64.getEncoder()
+                                    .encodeToString(jpeg)
+                            val encodedMimeType =
+                                JsonPrimitive(mimeType).toString()
+                            webSocket?.send(
+                                """
+                                {
+                                  "type": "input_video",
+                                  "video": "$video",
+                                  "mimeType": $encodedMimeType
                                 }
                                 """.trimIndent()
                             )

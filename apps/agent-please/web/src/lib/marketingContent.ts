@@ -406,9 +406,9 @@ export const capabilities: Capability[] = [
     shortTitle: 'Visual context',
     title: 'Show Agent P what you are seeing',
     summary:
-      'Share your full display or camera during a live conversation, with native iOS controls and browser-based capture on the web.',
+      'Share your full display or camera during a live conversation, with native iOS and Android controls and browser-based capture on the web.',
     metaDescription:
-      'Agent Please visual context shares screen and camera frames with Gemini Live on iOS and the web during a live conversation.',
+      'Agent Please visual context shares screen and camera frames with Gemini Live on iOS, Android, and the web during a live conversation.',
     status: 'preview',
     art: 'visualContext',
     updatedAt: '2026-12-13',
@@ -426,13 +426,13 @@ export const capabilities: Capability[] = [
       {
         title: 'Bounded, visible sharing',
         description:
-          'Frames are sampled once per second, old frames are dropped rather than queued, and sharing stops when the conversation or visible surface ends.'
+          'Frames are sampled once per second, old frames are dropped rather than queued, and sharing stops when the conversation ends or you stop it.'
       }
     ],
     sections: [
       {
         title: 'Native and browser capture',
-        body: 'ScreenCaptureKit provides full-display capture on iPhone and iPad, while the web uses getDisplayMedia() and getUserMedia() with the browser picker. Both paths send sampled JPEG frames to the configured video-capable Gemini Live provider while the conversation remains full duplex.'
+        body: 'ScreenCaptureKit provides full-display capture on iPhone and iPad, Android uses MediaProjection with a foreground service and CameraX, and the web uses getDisplayMedia() and getUserMedia() with the browser picker. Every path sends sampled JPEG frames to the configured video-capable Gemini Live provider while the conversation remains full duplex.'
       },
       {
         title: 'The person chooses the surface',
@@ -440,7 +440,7 @@ export const capabilities: Capability[] = [
       },
       {
         title: 'Current scope',
-        body: 'Visual sharing is in preview on iOS 27 and the web, with Android following the same visual-context protocol. Web capture is best-effort while the tab is active; iOS screen capture can continue in the background. Provider routing for visual context will expand as the separate decision, vision, and reasoning pools are connected to the client orchestrator.'
+        body: 'Visual sharing is in preview on iOS 27, Android, and the web. Web capture is best-effort while the tab is active; iOS and Android screen capture can continue in the background, while Android camera sharing is foreground-only. Provider routing for visual context will expand as the separate decision, vision, and reasoning pools are connected to the client orchestrator.'
       }
     ]
   },
