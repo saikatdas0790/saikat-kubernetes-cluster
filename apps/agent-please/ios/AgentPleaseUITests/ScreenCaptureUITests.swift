@@ -81,6 +81,13 @@ final class ScreenCaptureUITests: XCTestCase {
             stopScreenSharing.waitForExistence(timeout: 30),
             "Screen capture did not reach the capturing state"
         )
+
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        XCTAssertTrue(
+            stopScreenSharing.waitForExistence(timeout: 20),
+            "Screen capture stopped when the app entered the background"
+        )
         stopScreenSharing.tap()
 
         XCTAssertTrue(

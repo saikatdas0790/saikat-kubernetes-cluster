@@ -8,7 +8,6 @@ public struct LiveConversationScreen: View {
 
     @State private var draft = ""
     @State private var screenCaptureMachine = ScreenCaptureMachine()
-    @Environment(\.scenePhase) private var scenePhase
 
     public init(
         machine: LiveConversationMachine,
@@ -103,13 +102,6 @@ public struct LiveConversationScreen: View {
         .onChange(of: machine.activeSession?.provider) { _, provider in
             if provider != .vertexGemini {
                 screenCaptureMachine.send(.stopRequested)
-            }
-        }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .background {
-                screenCaptureMachine.send(
-                    .applicationDidEnterBackground
-                )
             }
         }
         .onDisappear {
@@ -302,37 +294,19 @@ public struct LiveConversationScreen: View {
         if machine.activeSession?.provider == .vertexGemini {
             switch screenCaptureMachine.state {
             case .idle:
-                HStack(spacing: 8) {
-                    Button("Share screen") {
-                        screenCaptureMachine.send(
-                            .fullDisplayRequested
-                        )
-                    }
-                    .buttonStyle(BrandSecondaryButton())
-
-                    Button("Share app only") {
-                        screenCaptureMachine.send(
-                            .inAppCaptureRequested
-                        )
-                    }
-                    .buttonStyle(BrandSecondaryButton())
+                Button("Share screen") {
+                    screenCaptureMachine.send(
+                        .fullDisplayRequested
+                    )
                 }
+                .buttonStyle(BrandSecondaryButton())
             case .failed:
-                HStack(spacing: 8) {
-                    Button("Retry screen sharing") {
-                        screenCaptureMachine.send(
-                            .fullDisplayRequested
-                        )
-                    }
-                    .buttonStyle(BrandSecondaryButton())
-
-                    Button("Share app only") {
-                        screenCaptureMachine.send(
-                            .inAppCaptureRequested
-                        )
-                    }
-                    .buttonStyle(BrandSecondaryButton())
+                Button("Retry screen sharing") {
+                    screenCaptureMachine.send(
+                        .fullDisplayRequested
+                    )
                 }
+                .buttonStyle(BrandSecondaryButton())
             case .presentingPicker, .stopping:
                 ProgressView()
                     .controlSize(.small)

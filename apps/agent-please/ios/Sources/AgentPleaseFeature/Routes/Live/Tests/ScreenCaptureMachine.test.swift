@@ -87,14 +87,14 @@ struct ScreenCaptureMachineTests {
         #expect(transition.effect == .stopCapture)
     }
 
-    @Test func applicationBackgroundStopsCapture() {
+    @Test func applicationBackgroundKeepsCaptureRunning() {
         let transition = ScreenCaptureMachine.transition(
-            from: .capturing(.inApp),
+            from: .capturing(.fullDisplay),
             on: .applicationDidEnterBackground
         )
 
-        #expect(transition.state == .stopping)
-        #expect(transition.effect == .stopCapture)
+        #expect(transition.state == .capturing(.fullDisplay))
+        #expect(transition.effect == nil)
     }
 
     @Test func lateCaptureEventsCannotRestartAStoppedCapture() {

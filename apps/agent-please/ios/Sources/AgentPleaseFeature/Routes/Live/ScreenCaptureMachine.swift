@@ -200,12 +200,12 @@ public final class ScreenCaptureMachine {
             Transition(state: .idle, effect: .stopCapture)
         case let (.presentingPicker, .captureFailed(message)):
             Transition(state: .failed(message), effect: .stopCapture)
+        case (.presentingPicker, .applicationDidEnterBackground),
+             (.capturing, .applicationDidEnterBackground):
+            Transition(state: state)
         case (.presentingPicker, .stopRequested),
-             (.presentingPicker, .applicationDidEnterBackground),
-             (.presentingPicker, .applicationWillTerminate):
-            Transition(state: .stopping, effect: .stopCapture)
-        case (.capturing, .stopRequested),
-             (.capturing, .applicationDidEnterBackground),
+             (.presentingPicker, .applicationWillTerminate),
+             (.capturing, .stopRequested),
              (.capturing, .applicationWillTerminate):
             Transition(state: .stopping, effect: .stopCapture)
         case (.capturing, .captureStopped):
