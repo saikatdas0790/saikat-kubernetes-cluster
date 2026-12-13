@@ -87,7 +87,7 @@ describe('createDecision', () => {
     ]);
     expect(requestBodies[0]).toEqual({
       model: 'gemini-decision-1',
-      input: request.state,
+      input: JSON.stringify(request.state),
       questions: request.questions
     });
     expect(result.provider).toBe('google-gemini-decision');
@@ -194,7 +194,7 @@ describe('createDecision', () => {
       'https://azure.example.com/providers/microsoft/v1/systemone'
     ]);
     expect(requestBodies[1]).toEqual({
-      model: 'Microsoft-Decision-1.1',
+      model: 'Decision-1.1',
       state: request.state,
       questions: request.questions
     });

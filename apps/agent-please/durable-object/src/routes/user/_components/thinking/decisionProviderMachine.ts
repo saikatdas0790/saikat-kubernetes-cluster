@@ -10,8 +10,7 @@ export const DEFAULT_DECISION_PROVIDER_ORDER: readonly DecisionProvider[] = [
   ...DECISION_PROVIDERS
 ];
 export const GOOGLE_DECISION_MODEL = 'gemini-decision-1';
-export const DEFAULT_MICROSOFT_DECISION_DEPLOYMENT =
-  'Microsoft-Decision-1.1';
+export const DEFAULT_MICROSOFT_DECISION_DEPLOYMENT = 'Decision-1.1';
 export const ALIBABA_DECISION_MODEL = 'decision-model';
 
 const GOOGLE_DECISIONS_ENDPOINT =
@@ -477,7 +476,10 @@ async function invokeDecisionProvider(
       };
       body = {
         model: GOOGLE_DECISION_MODEL,
-        input: request.state,
+        input:
+          typeof request.state === 'string'
+            ? request.state
+            : JSON.stringify(request.state),
         questions: request.questions
       };
       break;
