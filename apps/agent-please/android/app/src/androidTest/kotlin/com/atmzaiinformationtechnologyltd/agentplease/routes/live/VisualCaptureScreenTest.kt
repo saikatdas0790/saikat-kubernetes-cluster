@@ -79,12 +79,17 @@ class VisualCaptureScreenTest {
     ) {
         composeRule.setContent {
             AgentPleaseTheme {
-                VisualCaptureControls(
-                    state = visualState,
-                    cameraPreview = null,
-                    onEvent = onVisualEvent,
-                    onAttachCameraPreview = {}
-                )
+                androidx.compose.foundation.layout.Column {
+                    VisualCapturePreview(
+                        state = visualState,
+                        cameraPreview = null,
+                        onAttachCameraPreview = {}
+                    )
+                    VisualCaptureControls(
+                        state = visualState,
+                        onEvent = onVisualEvent
+                    )
+                }
             }
         }
     }

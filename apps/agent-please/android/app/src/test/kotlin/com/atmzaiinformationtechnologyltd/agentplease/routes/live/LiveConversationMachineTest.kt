@@ -912,6 +912,47 @@ class LiveConversationMachineTest {
     }
 
     @Test
+    fun backgroundAudioFollowsTheConversationLifecycle() = runTest {
+        var started = 0
+        var stopped = 0
+        val transport = FakeLiveTransportConnection()
+        val machine =
+            LiveConversationMachine(
+                userId = "user-id",
+                actors =
+                    LiveConversationMachine.Actors(
+                        requestMicrophonePermission = { true },
+                        createSession = { _, _, _ -> session() },
+                        openTransport = { transport },
+                        microphoneAudio = { emptyFlow() },
+                        playAudio = {},
+                        stopAudio = {},
+                        flushPlayback = {},
+                        saveConversation = {},
+                        startBackgroundAudio = { started += 1 },
+                        stopBackgroundAudio = { stopped += 1 }
+                    ),
+                scope = this
+            )
+
+        machine.send(
+            LiveConversationMachine.Event.StartRequested
+        )
+        advanceUntilIdle()
+
+        assertEquals(1, started)
+        assertEquals(1, stopped)
+
+        machine.send(
+            LiveConversationMachine.Event.EndRequested
+        )
+        advanceUntilIdle()
+
+        assertEquals(2, stopped)
+        machine.dispose()
+    }
+
+    @Test
     fun visualFramesAreSentToTheTransport() = runTest {
         val transport = FakeLiveTransportConnection()
         val machine =

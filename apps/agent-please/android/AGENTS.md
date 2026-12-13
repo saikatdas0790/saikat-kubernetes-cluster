@@ -14,7 +14,7 @@ Mirror the web route hierarchy and iOS feature folders:
 - `routes/home/` — signed-in home machine and screen.
 - `routes/deviceenrollment/` — device-linking route, pairing machine, QR rendering, screen.
 - `routes/settings/` — WebAuthn account metadata editing. `AccountSettingsMachine` writes one user-entered value to both `user.name` and `user.displayName`, then sends `SignalCurrentUserDetailsRequest` on Android 15+ where Credential Manager supports it; the signal is account-wide and best-effort, not a per-passkey rename. The value is not a uniqueness key.
-- `routes/live/` — `LiveConversationMachine.kt` owns state, transitions, transport actors, and audio actors; `LiveConversationScreen.kt` is the UI. Transcript fragments from one speaker form one bubble per turn; the transcript scrolls independently and follows new text while the call controls stay pinned below it. `ConversationStore` saves transcripts to app-private `conversations.json`; `ConversationHistoryMachine` owns recent-first list/delete state, and the history/detail composables use it for local transcript review and deletion. Continuing starts a new live session with a bounded recent transcript passed as `LiveSessionRequest.context`. Microphone mute is part of the active `Conversation` and drops `SendAudio` effects without stopping capture or transport; every active state exposes the Mute/Unmute control. `VisualCaptureMachine.kt` owns screen/camera state, and `VisualCaptureScreen.kt` renders the controls and CameraX preview. Screen sharing uses MediaProjection with a foreground service so it survives backgrounding; camera sharing uses CameraX and is foreground-only. Both sample 1 FPS JPEG frames that flow through `LiveConversationMachine.Event.VisualFrameCaptured` to relay `input_video`; camera switching rebinds CameraX. Frames are stamped with the capture generation and emitted only while the machine is `Active`; frames from a stopped or previous capture are dropped by the state/generation gate rather than drained as cleanup. Tests are separate.
+- `routes/live/` — `LiveConversationMachine.kt` owns state, transitions, transport actors, and audio actors; `LiveConversationScreen.kt` is the UI. Transcript fragments from one speaker form one bubble per turn; the transcript scrolls independently and follows new text while the call controls stay pinned below it. `ConversationStore` saves transcripts to app-private `conversations.json`; `ConversationHistoryMachine` owns recent-first list/delete state, and the history/detail composables use it for local transcript review and deletion. Continuing starts a new live session with a bounded recent transcript passed as `LiveSessionRequest.context`. Microphone mute is part of the active `Conversation` and drops `SendAudio` effects without stopping capture or transport; every active state exposes the Mute/Unmute control. The machine owns background audio through session-creation and stop effects; `LiveConversationService` is a `microphone|mediaPlayback` foreground service started by an effect and stopped on every conversation exit path, so the microphone and voice playback continue when another app is in the foreground. `VisualCaptureMachine.kt` owns screen/camera state, and `VisualCaptureScreen.kt` renders the controls and CameraX preview. Screen sharing uses MediaProjection with a separate media-projection foreground service; camera sharing uses CameraX and is foreground-only. Both sample 1 FPS JPEG frames that flow through `LiveConversationMachine.Event.VisualFrameCaptured` to relay `input_video`; camera switching rebinds CameraX. The visual state remains `Starting` until the first frame arrives, so a camera switch cannot race the camera's initial open; frames are stamped with the capture generation and emitted only while the machine is `Active`, with stale frames dropped rather than drained as cleanup. The layout places the visual preview above the flexible transcript and pins the controls below it. Tests are separate.
 - `shared/transport/` — generated OpenAPI bindings and the transition transport.
 - `shared/theme/` — brand-token Material color schemes.
 - `components/atoms|organisms/` — reusable native controls, promoted only after
@@ -140,12 +140,14 @@ From the repository root:
 - `mise run agent-please-android-emulator-pin`
 
 Unit tests cover every meaningful machine transition, visual frame transport,
-and the generated transport's request/response mapping. Instrumentation tests
-cover the native visual controls, real CameraX frame capture and camera
-switching, and real MediaProjection capture including background continuation.
-The MediaProjection test drives the system permission dialog and uses the
-debug-only `ScreenCaptureTestActivity`; no signing-in is required. The debug
-APK is `app/build/outputs/apk/debug/app-debug.apk`.
+background-audio lifecycle effects, and the generated transport's
+request/response mapping. Instrumentation tests cover the native visual
+controls, real CameraX frame capture, preview streaming and camera switching,
+the foreground service surviving backgrounding, and real MediaProjection
+capture including background continuation. The MediaProjection test drives
+the system permission dialog and uses the debug-only
+`ScreenCaptureTestActivity`; no signing-in is required. The debug APK is
+`app/build/outputs/apk/debug/app-debug.apk`.
 
 **Zero warnings and errors is required on every change.** Run
 `mise run agent-please-android-checks` (which also runs `lintDebug`) before

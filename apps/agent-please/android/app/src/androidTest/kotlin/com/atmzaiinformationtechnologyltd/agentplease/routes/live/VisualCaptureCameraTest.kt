@@ -1,6 +1,10 @@
 package com.atmzaiinformationtechnologyltd.agentplease.routes.live
 
 import android.Manifest
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.widget.FrameLayout
+import androidx.camera.view.PreviewView
+import androidx.lifecycle.Observer
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -16,6 +20,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 @RunWith(AndroidJUnit4::class)
 class VisualCaptureCameraTest {
@@ -75,6 +81,26 @@ class VisualCaptureCameraTest {
             assertTrue(frame.jpeg.isNotEmpty())
             assertEquals("image/jpeg", frame.mimeType)
 
+            var previewView: PreviewView? = null
+            scenario.onActivity { activity ->
+                val view =
+                    PreviewView(activity).also {
+                        activity.addContentView(
+                            it,
+                            FrameLayout.LayoutParams(
+                                MATCH_PARENT,
+                                MATCH_PARENT
+                            )
+                        )
+                    }
+                previewView = view
+                captureMachine.attachCameraPreview(view)
+            }
+            assertTrue(
+                "The rear camera preview did not stream",
+                awaitStreaming(previewView)
+            )
+
             scenario.onActivity {
                 captureMachine.send(
                     VisualCaptureMachine.Event
@@ -96,12 +122,61 @@ class VisualCaptureCameraTest {
                     }
                 }
             assertTrue(frontFrame.jpeg.isNotEmpty())
+
+            scenario.onActivity { activity ->
+                val oldPreview = previewView
+                (oldPreview?.parent as? FrameLayout)
+                    ?.removeView(oldPreview)
+                val view =
+                    PreviewView(activity).also {
+                        activity.addContentView(
+                            it,
+                            FrameLayout.LayoutParams(
+                                MATCH_PARENT,
+                                MATCH_PARENT
+                            )
+                        )
+                    }
+                previewView = view
+                captureMachine.attachCameraPreview(view)
+            }
+            assertTrue(
+                "The front camera preview did not stream",
+                awaitStreaming(previewView)
+            )
         } finally {
             scenario.onActivity {
                 machine?.dispose()
             }
             scope.cancel()
             scenario.close()
+        }
+    }
+
+    private fun awaitStreaming(
+        previewView: PreviewView?
+    ): Boolean {
+        val view = requireNotNull(previewView)
+        val latch = CountDownLatch(1)
+        val observer =
+            Observer<PreviewView.StreamState> { state ->
+                if (
+                    state == PreviewView.StreamState.STREAMING
+                ) {
+                    latch.countDown()
+                }
+            }
+        val instrumentation =
+            InstrumentationRegistry.getInstrumentation()
+        instrumentation.runOnMainSync {
+            view.previewStreamState.observeForever(observer)
+        }
+        try {
+            return latch.await(15, TimeUnit.SECONDS)
+        } finally {
+            instrumentation.runOnMainSync {
+                view.previewStreamState.removeObserver(observer)
+            }
         }
     }
 }

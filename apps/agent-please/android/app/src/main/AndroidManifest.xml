@@ -7,7 +7,9 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-feature
         android:name="android.hardware.camera"
         android:required="false" />
@@ -42,6 +44,10 @@
                     android:pathPrefix="/link" />
             </intent-filter>
         </activity>
+        <service
+            android:name=".routes.live.LiveConversationService"
+            android:exported="false"
+            android:foregroundServiceType="microphone|mediaPlayback" />
         <service
             android:name=".routes.live.ScreenCaptureService"
             android:exported="false"

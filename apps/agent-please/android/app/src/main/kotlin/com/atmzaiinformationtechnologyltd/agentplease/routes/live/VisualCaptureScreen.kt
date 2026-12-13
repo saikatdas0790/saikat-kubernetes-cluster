@@ -23,11 +23,48 @@ import com.atmzaiinformationtechnologyltd.agentplease.components.atoms.BrandSeco
 import com.atmzaiinformationtechnologyltd.agentplease.shared.theme.AgentPleaseTheme
 
 @Composable
-fun VisualCaptureControls(
+fun VisualCapturePreview(
     state: VisualCaptureMachine.State,
     cameraPreview: Preview?,
-    onEvent: (VisualCaptureMachine.Event) -> Unit,
     onAttachCameraPreview: (PreviewView) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (state !is VisualCaptureMachine.State.Active) return
+    when (state.source) {
+        VisualSource.Camera -> {
+            if (cameraPreview != null) {
+                AndroidView(
+                    factory = { context ->
+                        PreviewView(context).also {
+                            onAttachCameraPreview(it)
+                        }
+                    },
+                    update = onAttachCameraPreview,
+                    modifier =
+                        modifier
+                            .fillMaxWidth()
+                            .height(192.dp)
+                            .clip(
+                                RoundedCornerShape(12.dp)
+                            )
+                )
+            }
+        }
+        VisualSource.Screen ->
+            Text(
+                text =
+                    "Screen sharing continues in the background.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = modifier.fillMaxWidth()
+            )
+    }
+}
+
+@Composable
+fun VisualCaptureControls(
+    state: VisualCaptureMachine.State,
+    onEvent: (VisualCaptureMachine.Event) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -102,26 +139,18 @@ fun VisualCaptureControls(
                             MaterialTheme.typography.bodySmall
                     )
                 }
+                BrandSecondaryButton(
+                    text = "Cancel",
+                    onClick = {
+                        onEvent(
+                            VisualCaptureMachine.Event
+                                .VisualStopRequested
+                        )
+                    }
+                )
             }
             is VisualCaptureMachine.State.Active -> {
                 if (state.source == VisualSource.Camera) {
-                    if (cameraPreview != null) {
-                        AndroidView(
-                            factory = { context ->
-                                PreviewView(context).also {
-                                    onAttachCameraPreview(it)
-                                }
-                            },
-                            update = onAttachCameraPreview,
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .height(192.dp)
-                                    .clip(
-                                        RoundedCornerShape(12.dp)
-                                    )
-                        )
-                    }
                     BrandSecondaryButton(
                         text =
                             if (
@@ -149,14 +178,6 @@ fun VisualCaptureControls(
                         }
                     )
                 } else {
-                    Text(
-                        text =
-                            "Screen sharing continues in the background.",
-                        style =
-                            MaterialTheme.typography.bodySmall,
-                        color =
-                            MaterialTheme.colorScheme.primary
-                    )
                     BrandSecondaryButton(
                         text = "Stop screen sharing",
                         onClick = {
@@ -178,8 +199,22 @@ private fun VisualCaptureControlsPreview() {
     AgentPleaseTheme {
         VisualCaptureControls(
             state = VisualCaptureMachine.State.Idle,
+            onEvent = {}
+        )
+    }
+}
+
+@ComposePreview(showBackground = true)
+@Composable
+private fun VisualCapturePreviewPreview() {
+    AgentPleaseTheme {
+        VisualCapturePreview(
+            state =
+                VisualCaptureMachine.State.Active(
+                    VisualSource.Screen,
+                    null
+                ),
             cameraPreview = null,
-            onEvent = {},
             onAttachCameraPreview = {}
         )
     }

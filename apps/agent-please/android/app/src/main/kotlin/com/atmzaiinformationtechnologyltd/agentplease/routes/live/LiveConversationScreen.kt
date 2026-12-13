@@ -538,6 +538,13 @@ private fun ActiveConversationContent(
                 )
             }
         }
+        if (supportsVisualContext) {
+            VisualCapturePreview(
+                state = visualState,
+                cameraPreview = cameraPreview,
+                onAttachCameraPreview = onAttachCameraPreview
+            )
+        }
         TranscriptList(
             conversation = conversation,
             modifier = Modifier.weight(1f)
@@ -545,9 +552,7 @@ private fun ActiveConversationContent(
         if (supportsVisualContext) {
             VisualCaptureControls(
                 state = visualState,
-                cameraPreview = cameraPreview,
-                onEvent = onVisualEvent,
-                onAttachCameraPreview = onAttachCameraPreview
+                onEvent = onVisualEvent
             )
         }
         BrandSecondaryButton(

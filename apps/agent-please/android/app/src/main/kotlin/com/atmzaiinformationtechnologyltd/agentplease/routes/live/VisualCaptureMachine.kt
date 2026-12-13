@@ -37,6 +37,8 @@ import androidx.lifecycle.LifecycleOwner
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -98,9 +100,11 @@ class VisualCaptureMachine(
             val data: Intent? = null
         ) : Event
         data class CameraPermissionResult(val granted: Boolean) : Event
-        data class CaptureStarted(
+        data class FrameCaptured(
+            val generation: Long,
             val source: VisualSource,
-            val cameraFacing: CameraFacing?
+            val cameraFacing: CameraFacing?,
+            val frame: VisualFrame
         ) : Event
         data class CaptureFailed(val message: String) : Event
         data object CaptureStopped : Event
@@ -117,6 +121,10 @@ class VisualCaptureMachine(
             val data: Intent?
         ) : Effect
         data class StartCameraCapture(val facing: CameraFacing) : Effect
+        data class EmitVisualFrame(
+            val generation: Long,
+            val frame: VisualFrame
+        ) : Effect
         data object StopCapture : Effect
     }
 
@@ -211,21 +219,22 @@ class VisualCaptureMachine(
                 actors.requestCameraPermission()
             }
             is Effect.StartScreenCapture -> {
-                captureJob?.cancel()
+                val previousCaptureJob = captureJob
+                previousCaptureJob?.cancel()
                 val generation = ++captureGeneration
                 captureJob = scope.launch {
+                    previousCaptureJob?.join()
                     try {
                         actors.startScreenCapture(
                             effect.resultCode,
                             effect.data,
                             { frame ->
-                                if (
-                                    generation == captureGeneration &&
-                                    _state.value is State.Active
-                                ) {
-                                    frameChannel.trySend(
-                                        StampedVisualFrame(
+                                if (generation == captureGeneration) {
+                                    send(
+                                        Event.FrameCaptured(
                                             generation,
+                                            VisualSource.Screen,
+                                            null,
                                             frame
                                         )
                                     )
@@ -239,14 +248,6 @@ class VisualCaptureMachine(
                                 }
                             }
                         )
-                        if (generation == captureGeneration) {
-                            send(
-                                Event.CaptureStarted(
-                                    VisualSource.Screen,
-                                    null
-                                )
-                            )
-                        }
                     } catch (cancellation: kotlinx.coroutines.CancellationException) {
                         throw cancellation
                     } catch (error: Throwable) {
@@ -264,20 +265,21 @@ class VisualCaptureMachine(
                 }
             }
             is Effect.StartCameraCapture -> {
-                captureJob?.cancel()
+                val previousCaptureJob = captureJob
+                previousCaptureJob?.cancel()
                 val generation = ++captureGeneration
                 captureJob = scope.launch {
+                    previousCaptureJob?.join()
                     try {
                         actors.startCameraCapture(
                             effect.facing,
                             { frame ->
-                                if (
-                                    generation == captureGeneration &&
-                                    _state.value is State.Active
-                                ) {
-                                    frameChannel.trySend(
-                                        StampedVisualFrame(
+                                if (generation == captureGeneration) {
+                                    send(
+                                        Event.FrameCaptured(
                                             generation,
+                                            VisualSource.Camera,
+                                            effect.facing,
                                             frame
                                         )
                                     )
@@ -287,14 +289,6 @@ class VisualCaptureMachine(
                                 _cameraPreview.value = preview
                             }
                         )
-                        if (generation == captureGeneration) {
-                            send(
-                                Event.CaptureStarted(
-                                    VisualSource.Camera,
-                                    effect.facing
-                                )
-                            )
-                        }
                     } catch (cancellation: kotlinx.coroutines.CancellationException) {
                         throw cancellation
                     } catch (error: Throwable) {
@@ -309,6 +303,16 @@ class VisualCaptureMachine(
                             )
                         }
                     }
+                }
+            }
+            is Effect.EmitVisualFrame -> {
+                if (effect.generation == captureGeneration) {
+                    frameChannel.trySend(
+                        StampedVisualFrame(
+                            effect.generation,
+                            effect.frame
+                        )
+                    )
                 }
             }
             Effect.StopCapture -> {
@@ -375,31 +379,38 @@ class VisualCaptureMachine(
                             null
                         )
                     }
-                is Event.CaptureStarted ->
+                is Event.FrameCaptured ->
                     when (from) {
-                        is State.Starting,
+                        is State.Starting ->
+                            if (
+                                from.source == on.source &&
+                                from.cameraFacing == on.cameraFacing
+                            ) {
+                                Transition(
+                                    State.Active(
+                                        on.source,
+                                        on.cameraFacing
+                                    ),
+                                    Effect.EmitVisualFrame(
+                                        on.generation,
+                                        on.frame
+                                    )
+                                )
+                            } else {
+                                Transition(from, null)
+                            }
                         is State.Active ->
-                            Transition(
-                                State.Active(
-                                    on.source,
-                                    on.cameraFacing
-                                        ?: if (
-                                            on.source ==
-                                            VisualSource.Camera
-                                        ) {
-                                            when (val state = from) {
-                                                is State.Active ->
-                                                    state.cameraFacing
-                                                        ?: CameraFacing.Back
-                                                else ->
-                                                    CameraFacing.Back
-                                            }
-                                        } else {
-                                            null
-                                        }
-                                ),
-                                null
-                            )
+                            if (from.source == on.source) {
+                                Transition(
+                                    from,
+                                    Effect.EmitVisualFrame(
+                                        on.generation,
+                                        on.frame
+                                    )
+                                )
+                            } else {
+                                Transition(from, null)
+                            }
                         else -> Transition(from, null)
                     }
                 is Event.CaptureFailed ->
@@ -528,6 +539,7 @@ private class CameraCaptureController(
         lastFrameAt = 0L
         val provider =
             ProcessCameraProvider.awaitInstance(context)
+        currentCoroutineContext().ensureActive()
         cameraProvider = provider
         val previewUseCase =
             Preview.Builder().build()
@@ -645,6 +657,7 @@ private class ScreenCaptureController(
             )
         )
         ScreenCaptureService.running.first { it }
+        currentCoroutineContext().ensureActive()
         val projectionManager =
             context.getSystemService(
                 MediaProjectionManager::class.java

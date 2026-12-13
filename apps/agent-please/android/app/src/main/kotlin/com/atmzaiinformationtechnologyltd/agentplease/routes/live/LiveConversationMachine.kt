@@ -1,11 +1,17 @@
 package com.atmzaiinformationtechnologyltd.agentplease.routes.live
 
 import android.Manifest
+import android.app.ForegroundServiceStartNotAllowedException
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
@@ -18,7 +24,12 @@ import android.media.MediaRecorder
 import android.media.audiofx.AcousticEchoCanceler
 import android.media.audiofx.NoiseSuppressor
 import android.os.Build
+import android.os.IBinder
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import com.atmzaiinformationtechnologyltd.agentplease.MainActivity
+import com.atmzaiinformationtechnologyltd.agentplease.R
 import aws.sdk.kotlin.runtime.auth.credentials.StaticCredentialsProvider
 import aws.sdk.kotlin.services.bedrockruntime.BedrockRuntimeClient
 import aws.sdk.kotlin.services.bedrockruntime.model.BidirectionalInputPayloadPart
@@ -278,7 +289,9 @@ class LiveConversationMachine(
         val playAudio: suspend (ByteArray) -> Unit,
         val stopAudio: () -> Unit,
         val flushPlayback: () -> Unit,
-        val saveConversation: suspend (ConversationRecord) -> Unit
+        val saveConversation: suspend (ConversationRecord) -> Unit,
+        val startBackgroundAudio: () -> Unit = {},
+        val stopBackgroundAudio: () -> Unit = {}
     )
 
     private val _state = MutableStateFlow(initialState)
@@ -390,6 +403,7 @@ class LiveConversationMachine(
         stopMicrophone()
         playbackChannel.close()
         actors.stopAudio()
+        actors.stopBackgroundAudio()
     }
 
     private fun run(effect: Effect) {
@@ -413,6 +427,8 @@ class LiveConversationMachine(
                     stopMicrophone()
                     actors.flushPlayback()
                     actors.stopAudio()
+                    actors.stopBackgroundAudio()
+                    actors.startBackgroundAudio()
                     try {
                         val session = actors.createSession(
                             effect.excludedProviders,
@@ -545,12 +561,14 @@ class LiveConversationMachine(
                     stopMicrophone()
                     actors.flushPlayback()
                     actors.stopAudio()
+                    actors.stopBackgroundAudio()
                 }
             Effect.StopConversation -> {
                 stopTransport()
                 stopMicrophone()
                 actors.flushPlayback()
                 actors.stopAudio()
+                actors.stopBackgroundAudio()
             }
             is Effect.SaveConversation ->
                 scope.launch {
@@ -3258,8 +3276,123 @@ fun liveConversationActors(
                     context.applicationContext
                 ).save(conversation)
             }
+        },
+        startBackgroundAudio = {
+            LiveConversationService.start(context)
+        },
+        stopBackgroundAudio = {
+            LiveConversationService.stop(context)
         }
     )
+}
+
+internal class LiveConversationService : Service() {
+    override fun onStartCommand(
+        intent: Intent?,
+        flags: Int,
+        startId: Int
+    ): Int {
+        val notificationManager =
+            getSystemService(NotificationManager::class.java)
+        val channel =
+            NotificationChannel(
+                NOTIFICATION_CHANNEL_ID,
+                "Live conversation",
+                NotificationManager.IMPORTANCE_LOW
+            )
+        notificationManager.createNotificationChannel(channel)
+        val contentIntent =
+            PendingIntent.getActivity(
+                this,
+                0,
+                Intent(this, MainActivity::class.java),
+                PendingIntent.FLAG_IMMUTABLE
+            )
+        val notification =
+            NotificationCompat.Builder(
+                this,
+                NOTIFICATION_CHANNEL_ID
+            )
+                .setContentTitle(
+                    "Agent P is in a live conversation"
+                )
+                .setContentText(
+                    "Microphone and voice playback continue in the background."
+                )
+                .setSmallIcon(R.mipmap.ic_launcher)
+                .setContentIntent(contentIntent)
+                .setOngoing(true)
+                .build()
+        val foregroundServiceType =
+            when {
+                Build.VERSION.SDK_INT >=
+                    Build.VERSION_CODES.R ->
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+                Build.VERSION.SDK_INT >=
+                    Build.VERSION_CODES.Q ->
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+                else -> 0
+            }
+        ServiceCompat.startForeground(
+            this,
+            NOTIFICATION_ID,
+            notification,
+            foregroundServiceType
+        )
+        running.value = true
+        return START_NOT_STICKY
+    }
+
+    override fun onDestroy() {
+        running.value = false
+        super.onDestroy()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    companion object {
+        private const val NOTIFICATION_CHANNEL_ID =
+            "agent_please_live_conversation"
+        private const val NOTIFICATION_ID = 4103
+        val running = MutableStateFlow(false)
+
+        fun start(context: Context) {
+            val applicationContext = context.applicationContext
+            val intent =
+                Intent(
+                    applicationContext,
+                    LiveConversationService::class.java
+                )
+            try {
+                ContextCompat.startForegroundService(
+                    applicationContext,
+                    intent
+                )
+            } catch (error: RuntimeException) {
+                if (
+                    Build.VERSION.SDK_INT <
+                    Build.VERSION_CODES.S ||
+                    error !is
+                    ForegroundServiceStartNotAllowedException
+                ) {
+                    throw error
+                }
+                // ! Android 12+ rejects FGS starts from the background;
+                // conversations always begin in the foreground.
+            }
+        }
+
+        fun stop(context: Context) {
+            val applicationContext = context.applicationContext
+            applicationContext.stopService(
+                Intent(
+                    applicationContext,
+                    LiveConversationService::class.java
+                )
+            )
+        }
+    }
 }
 
 private class LiveAudioIo(context: Context) {

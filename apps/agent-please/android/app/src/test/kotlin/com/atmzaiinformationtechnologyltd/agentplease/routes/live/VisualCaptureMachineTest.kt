@@ -111,12 +111,19 @@ class VisualCaptureMachineTest {
             starting.effect
         )
 
+        val frame =
+            VisualFrame(
+                byteArrayOf(1, 2, 3),
+                "image/jpeg"
+            )
         val active =
             VisualCaptureMachine.transition(
                 starting.state,
-                VisualCaptureMachine.Event.CaptureStarted(
-                    VisualSource.Camera,
-                    CameraFacing.Front
+                VisualCaptureMachine.Event.FrameCaptured(
+                    generation = 0,
+                    source = VisualSource.Camera,
+                    cameraFacing = CameraFacing.Front,
+                    frame = frame
                 )
             )
 
@@ -127,7 +134,60 @@ class VisualCaptureMachineTest {
             ),
             active.state
         )
-        assertNull(active.effect)
+        assertEquals(
+            VisualCaptureMachine.Effect.EmitVisualFrame(
+                0,
+                frame
+            ),
+            active.effect
+        )
+    }
+
+    @Test
+    fun cameraSwitchWaitsForTheFirstFrame() {
+        val starting =
+            VisualCaptureMachine.State.Starting(
+                VisualSource.Camera,
+                CameraFacing.Back
+            )
+        val transition =
+            VisualCaptureMachine.transition(
+                starting,
+                VisualCaptureMachine.Event.CameraSwitchRequested
+            )
+
+        assertEquals(starting, transition.state)
+        assertNull(transition.effect)
+
+        val frame =
+            VisualFrame(
+                byteArrayOf(1, 2, 3),
+                "image/jpeg"
+            )
+        val active =
+            VisualCaptureMachine.transition(
+                starting,
+                VisualCaptureMachine.Event.FrameCaptured(
+                    generation = 0,
+                    source = VisualSource.Camera,
+                    cameraFacing = CameraFacing.Back,
+                    frame = frame
+                )
+            )
+        assertEquals(
+            VisualCaptureMachine.State.Active(
+                VisualSource.Camera,
+                CameraFacing.Back
+            ),
+            active.state
+        )
+        assertEquals(
+            VisualCaptureMachine.Effect.EmitVisualFrame(
+                0,
+                frame
+            ),
+            active.effect
+        )
     }
 
     @Test
@@ -223,18 +283,28 @@ class VisualCaptureMachineTest {
             )
         )
         advanceUntilIdle()
-        assertTrue(
-            machine.state.value
-                is VisualCaptureMachine.State.Active
-        )
         onFrame?.invoke(
             VisualFrame(
                 byteArrayOf(4, 5, 6),
                 "image/jpeg"
             )
         )
+        advanceUntilIdle()
+        assertTrue(
+            machine.state.value
+                is VisualCaptureMachine.State.Active
+        )
+        receivedFrames.clear()
+
         machine.send(
             VisualCaptureMachine.Event.VisualStopRequested
+        )
+        advanceUntilIdle()
+        onFrame?.invoke(
+            VisualFrame(
+                byteArrayOf(7, 8, 9),
+                "image/jpeg"
+            )
         )
         advanceUntilIdle()
 
@@ -291,10 +361,9 @@ class VisualCaptureMachineTest {
             machine.state.value
         )
         advanceUntilIdle()
-
         assertTrue(onFrame != null)
         assertEquals(
-            VisualCaptureMachine.State.Active(
+            VisualCaptureMachine.State.Starting(
                 VisualSource.Screen,
                 null
             ),
@@ -308,6 +377,13 @@ class VisualCaptureMachineTest {
         onFrame?.invoke(frame)
         advanceUntilIdle()
 
+        assertEquals(
+            VisualCaptureMachine.State.Active(
+                VisualSource.Screen,
+                null
+            ),
+            machine.state.value
+        )
         assertEquals(frame, frameDeferred.await())
         machine.dispose()
     }
