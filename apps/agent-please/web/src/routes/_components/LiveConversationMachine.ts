@@ -246,6 +246,10 @@ export type LiveTransportEvent =
       statusCode: number | null;
     };
 
+export type LiveVisualSource = 'screen' | 'camera';
+
+export type CameraFacingMode = 'user' | 'environment';
+
 export type LiveConversationActorCommand =
   | { type: 'requestPermission' }
   | {
@@ -261,13 +265,29 @@ export type LiveConversationActorCommand =
   | { type: 'sendAudio'; audio: Uint8Array }
   | { type: 'playAudio'; audio: Uint8Array }
   | { type: 'interrupt' }
-  | { type: 'setMuted'; muted: boolean };
+  | { type: 'setMuted'; muted: boolean }
+  | { type: 'startScreenCapture' }
+  | { type: 'startCameraCapture' }
+  | { type: 'switchCamera' }
+  | { type: 'stopVisualCapture' };
 
 export type LiveConversationEvent =
   | { type: 'conversation.start' }
   | { type: 'conversation.muteToggled' }
   | { type: 'conversation.interrupt' }
   | { type: 'conversation.end' }
+  | { type: 'visual.screenStartRequested' }
+  | { type: 'visual.cameraStartRequested' }
+  | { type: 'visual.switchCameraRequested' }
+  | { type: 'visual.stopRequested' }
+  | {
+      type: 'visual.started';
+      source: LiveVisualSource;
+      stream: MediaStream;
+      facingMode: CameraFacingMode;
+    }
+  | { type: 'visual.stopped' }
+  | { type: 'visual.failed'; message: string }
   | { type: 'permission.granted' }
   | { type: 'permission.denied'; message: string }
   | {
@@ -326,6 +346,10 @@ export interface LiveConversationContext {
   attempt: number;
   reconnectAttempts: number;
   muted: boolean;
+  visualSource: LiveVisualSource | null;
+  visualStream: MediaStream | null;
+  visualError: string | null;
+  cameraFacingMode: CameraFacingMode;
   assistantAudioStarted: boolean;
   initialContext: string | null;
   pendingContext: string | null;
@@ -349,6 +373,10 @@ export function createInitialLiveConversationContext(
     attempt: 0,
     reconnectAttempts: 0,
     muted: false,
+    visualSource: null,
+    visualStream: null,
+    visualError: null,
+    cameraFacingMode: 'environment',
     assistantAudioStarted: false,
     initialContext: input.initialContext ?? null,
     pendingContext: input.initialContext ?? null,
@@ -377,6 +405,11 @@ export const liveConversationMachine = setup({
       context.assistantAudioStarted &&
       context.reconnectAttempts < 1 &&
       context.provider !== null,
+    canUseVisual: ({ context }) =>
+      context.provider === 'vertex-gemini' &&
+      context.session !== null,
+    canSwitchCamera: ({ context }) =>
+      context.visualSource === 'camera',
     canFallbackProviderError: ({ context, event }) => {
       if (
         context.assistantAudioStarted ||
@@ -425,9 +458,61 @@ export const liveConversationMachine = setup({
       enqueue.assign({
         conversationActor: null,
         pendingContext: null,
-        initialContext: null
+        initialContext: null,
+        visualSource: null,
+        visualStream: null,
+        visualError: null
       });
     }),
+    startScreenCapture: enqueueActions(({ context, enqueue }) => {
+      if (context.conversationActor) {
+        enqueue.sendTo(context.conversationActor, {
+          type: 'startScreenCapture'
+        });
+      }
+    }),
+    startCameraCapture: enqueueActions(({ context, enqueue }) => {
+      if (context.conversationActor) {
+        enqueue.sendTo(context.conversationActor, {
+          type: 'startCameraCapture'
+        });
+      }
+    }),
+    switchCamera: enqueueActions(({ context, enqueue }) => {
+      if (context.conversationActor) {
+        enqueue.sendTo(context.conversationActor, {
+          type: 'switchCamera'
+        });
+      }
+    }),
+    stopVisualCapture: enqueueActions(({ context, enqueue }) => {
+      if (context.conversationActor) {
+        enqueue.sendTo(context.conversationActor, {
+          type: 'stopVisualCapture'
+        });
+      }
+    }),
+    setVisualStarted: assign(({ event }) => ({
+      visualSource:
+        event.type === 'visual.started' ? event.source : null,
+      visualStream:
+        event.type === 'visual.started' ? event.stream : null,
+      visualError: null,
+      cameraFacingMode:
+        event.type === 'visual.started'
+          ? event.facingMode
+          : 'environment'
+    })),
+    setVisualStopped: assign({
+      visualSource: null,
+      visualStream: null
+    }),
+    setVisualFailed: assign(({ event }) => ({
+      visualSource: null,
+      visualStream: null,
+      visualError:
+        event.type === 'visual.failed' ? event.message : null
+    })),
     requestPermission: enqueueActions(({ context, enqueue }) => {
       if (context.conversationActor) {
         enqueue.sendTo(context.conversationActor, {
@@ -811,6 +896,32 @@ export const liveConversationMachine = setup({
   id: 'liveConversation',
   context: ({ input }) => createInitialLiveConversationContext(input),
   initial: 'idle',
+  on: {
+    'visual.screenStartRequested': {
+      guard: 'canUseVisual',
+      actions: 'startScreenCapture'
+    },
+    'visual.cameraStartRequested': {
+      guard: 'canUseVisual',
+      actions: 'startCameraCapture'
+    },
+    'visual.switchCameraRequested': {
+      guard: 'canSwitchCamera',
+      actions: 'switchCamera'
+    },
+    'visual.stopRequested': {
+      actions: 'stopVisualCapture'
+    },
+    'visual.started': {
+      actions: 'setVisualStarted'
+    },
+    'visual.stopped': {
+      actions: 'setVisualStopped'
+    },
+    'visual.failed': {
+      actions: 'setVisualFailed'
+    }
+  },
   states: {
     idle: {
       on: {
@@ -1333,6 +1444,13 @@ export function createLiveConversationActor() {
     let sessionAbortController: AbortController | null = null;
     let transportGeneration = 0;
     let microphoneGeneration = 0;
+    let visualGeneration = 0;
+    let visualFrameTimer: ReturnType<typeof setInterval> | null = null;
+    let visualStream: MediaStream | null = null;
+    let visualVideo: HTMLVideoElement | null = null;
+    let visualSource: LiveVisualSource | null = null;
+    let visualEncoding = false;
+    let cameraFacingMode: CameraFacingMode = 'environment';
     let stopped = false;
 
     const send = (event: LiveConversationEvent) => {
@@ -1347,8 +1465,33 @@ export function createLiveConversationActor() {
       capture = null;
     };
 
+    const stopVisualCapture = () => {
+      visualGeneration += 1;
+      if (visualFrameTimer !== null) {
+        clearInterval(visualFrameTimer);
+        visualFrameTimer = null;
+      }
+      visualEncoding = false;
+      if (visualStream) {
+        for (const track of visualStream.getTracks()) {
+          track.stop();
+        }
+        visualStream = null;
+      }
+      if (visualVideo) {
+        visualVideo.srcObject = null;
+        visualVideo = null;
+      }
+      visualSource = null;
+    };
+
     const stopTransport = () => {
       transportGeneration += 1;
+      const hadVisualSource = visualSource !== null;
+      stopVisualCapture();
+      if (hadVisualSource) {
+        send({ type: 'visual.stopped' });
+      }
       const activeConnection = connection;
       connection = null;
       activeConnection?.close();
@@ -1356,6 +1499,134 @@ export function createLiveConversationActor() {
       const activePreparation = preparation;
       preparation = null;
       activePreparation?.close();
+    };
+
+    const startVisualCapture = async (source: LiveVisualSource) => {
+      stopVisualCapture();
+      const generation = visualGeneration;
+      if (!connection?.sendVideo) {
+        send({
+          type: 'visual.failed',
+          message: 'Visual sharing needs a Gemini Live session.'
+        });
+        return;
+      }
+      try {
+        let stream: MediaStream;
+        if (source === 'screen') {
+          if (!ports.getDisplayMedia) {
+            throw new Error(
+              'Screen sharing is not available in this browser.'
+            );
+          }
+          stream = await ports.getDisplayMedia({
+            video: true,
+            audio: false
+          });
+        } else {
+          stream = await ports.getUserMedia({
+            video: { facingMode: { ideal: cameraFacingMode } },
+            audio: false
+          });
+        }
+        if (stopped || generation !== visualGeneration) {
+          for (const track of stream.getTracks()) {
+            track.stop();
+          }
+          return;
+        }
+        const video = ports.createVideoElement
+          ? ports.createVideoElement()
+          : document.createElement('video');
+        video.muted = true;
+        video.playsInline = true;
+        video.srcObject = stream;
+        visualStream = stream;
+        visualVideo = video;
+        visualSource = source;
+        await video.play();
+        const canvas = ports.createCanvasElement
+          ? ports.createCanvasElement()
+          : document.createElement('canvas');
+        const context = canvas.getContext('2d');
+        if (!context) {
+          throw new Error('Visual frame encoding is not available.');
+        }
+        const sendFrame = () => {
+          if (
+            visualEncoding ||
+            stopped ||
+            generation !== visualGeneration ||
+            video.videoWidth === 0 ||
+            video.videoHeight === 0
+          ) {
+            return;
+          }
+          canvas.width = video.videoWidth;
+          canvas.height = video.videoHeight;
+          context.drawImage(
+            video,
+            0,
+            0,
+            canvas.width,
+            canvas.height
+          );
+          visualEncoding = true;
+          canvas.toBlob(
+            (blob) => {
+              void (async () => {
+                try {
+                  if (
+                    !blob ||
+                    stopped ||
+                    generation !== visualGeneration
+                  ) {
+                    return;
+                  }
+                  const buffer = await blob.arrayBuffer();
+                  if (
+                    stopped ||
+                    generation !== visualGeneration
+                  ) {
+                    return;
+                  }
+                  connection?.sendVideo?.(
+                    new Uint8Array(buffer),
+                    'image/jpeg'
+                  );
+                } finally {
+                  visualEncoding = false;
+                }
+              })();
+            },
+            'image/jpeg',
+            0.8
+          );
+        };
+        visualFrameTimer = setInterval(sendFrame, 1_000);
+        const track = stream.getVideoTracks()[0];
+        track?.addEventListener('ended', () => {
+          if (generation !== visualGeneration) return;
+          stopVisualCapture();
+          send({ type: 'visual.stopped' });
+        });
+        send({
+          type: 'visual.started',
+          source,
+          stream,
+          facingMode: cameraFacingMode
+        });
+      } catch (error) {
+        if (generation !== visualGeneration) return;
+        stopVisualCapture();
+        send({
+          type: 'visual.failed',
+          message:
+            error instanceof Error
+              ? error.message
+              : 'Visual sharing could not be started.'
+        });
+      }
     };
 
     const cleanup = () => {
@@ -1366,6 +1637,7 @@ export function createLiveConversationActor() {
       stopCapture();
       player?.stop();
       player = null;
+      stopVisualCapture();
       stopTransport();
 
       if (mediaStream) {
@@ -1618,6 +1890,31 @@ export function createLiveConversationActor() {
       if (command.type === 'interrupt') {
         player?.flush();
         void connection?.interrupt();
+        return;
+      }
+
+      if (command.type === 'startScreenCapture') {
+        void startVisualCapture('screen');
+        return;
+      }
+
+      if (command.type === 'startCameraCapture') {
+        void startVisualCapture('camera');
+        return;
+      }
+
+      if (command.type === 'switchCamera') {
+        if (visualSource === 'camera') {
+          cameraFacingMode =
+            cameraFacingMode === 'user' ? 'environment' : 'user';
+          void startVisualCapture('camera');
+        }
+        return;
+      }
+
+      if (command.type === 'stopVisualCapture') {
+        stopVisualCapture();
+        send({ type: 'visual.stopped' });
         return;
       }
 
@@ -1908,6 +2205,7 @@ export interface LiveTransportConnection {
   readonly usesPcmAudio: boolean;
   connect(): Promise<void>;
   sendAudio(pcm16: Uint8Array): void;
+  sendVideo?(video: Uint8Array, mimeType: string): void;
   sendText(text: string): void;
   interrupt(): Promise<void>;
   end(): Promise<void>;
@@ -2094,6 +2392,20 @@ export function createRelayWebSocketTransport(
           lifecycle.send({ type: 'send', payload: {
             type: 'input_audio',
             audio: globalThis.btoa(binary)
+          } });
+        },
+        sendVideo(video: Uint8Array, mimeType: string) {
+          let binary = '';
+          const chunkSize = 0x8000;
+          for (let offset = 0; offset < video.length; offset += chunkSize) {
+            binary += String.fromCharCode(
+              ...video.subarray(offset, offset + chunkSize)
+            );
+          }
+          lifecycle.send({ type: 'send', payload: {
+            type: 'input_video',
+            video: globalThis.btoa(binary),
+            mimeType
           } });
         },
         sendText(text: string) {
@@ -2825,6 +3137,11 @@ export type LiveSessionResult =
 
 export interface LiveConversationPorts {
   getUserMedia(constraints: MediaStreamConstraints): Promise<MediaStream>;
+  getDisplayMedia?(
+    constraints: DisplayMediaStreamOptions
+  ): Promise<MediaStream>;
+  createVideoElement?(): HTMLVideoElement;
+  createCanvasElement?(): HTMLCanvasElement;
   createAudioContext(): AudioContext;
   prepareWebRtcSession(mediaStream: MediaStream): Promise<PreparedWebRtcSession>;
   createLiveSession(input: {
@@ -2858,6 +3175,15 @@ export function createBrowserLiveConversationPorts(
   return {
     getUserMedia(constraints) {
       return navigator.mediaDevices.getUserMedia(constraints);
+    },
+    getDisplayMedia(constraints) {
+      return navigator.mediaDevices.getDisplayMedia(constraints);
+    },
+    createVideoElement() {
+      return document.createElement('video');
+    },
+    createCanvasElement() {
+      return document.createElement('canvas');
     },
     createAudioContext() {
       return getSharedAudioContext();

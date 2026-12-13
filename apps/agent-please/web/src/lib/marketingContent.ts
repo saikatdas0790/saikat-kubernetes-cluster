@@ -406,9 +406,9 @@ export const capabilities: Capability[] = [
     shortTitle: 'Visual context',
     title: 'Show Agent P what you are seeing',
     summary:
-      'On iOS 27, share your full display or just the Agent Please app window during a live conversation, using the system screen-sharing picker and native capture controls.',
+      'Share your full display or camera during a live conversation, with native iOS controls and browser-based capture on the web.',
     metaDescription:
-      'Agent Please visual context on iOS 27 uses ScreenCaptureKit to share a full display or one app window with Gemini Live during a live conversation.',
+      'Agent Please visual context shares screen and camera frames with Gemini Live on iOS and the web during a live conversation.',
     status: 'preview',
     art: 'visualContext',
     updatedAt: '2026-12-13',
@@ -419,28 +419,28 @@ export const capabilities: Capability[] = [
           'Use the system picker to share the display so Agent P can see the same app, page, or window you are discussing.'
       },
       {
-        title: 'One app when you do not',
+        title: 'Camera when you need it',
         description:
-          'Choose the privacy-preserving in-app mode to share only Agent Please instead of everything else on the device.'
+          'Share the rear or front camera with a live preview, and switch cameras without leaving the conversation.'
       },
       {
         title: 'Bounded, visible sharing',
         description:
-          'Frames are captured at a measured pace, old frames are dropped rather than queued, and sharing stops when the conversation or visible surface ends.'
+          'Frames are sampled once per second, old frames are dropped rather than queued, and sharing stops when the conversation or visible surface ends.'
       }
     ],
     sections: [
       {
-        title: 'The iOS 27 preview',
-        body: 'ScreenCaptureKit provides full-display and current-application capture on iPhone and iPad. The current visual session sends sampled JPEG frames to the configured video-capable Gemini Live provider while the conversation remains full duplex.'
+        title: 'Native and browser capture',
+        body: 'ScreenCaptureKit provides full-display capture on iPhone and iPad, while the web uses getDisplayMedia() and getUserMedia() with the browser picker. Both paths send sampled JPEG frames to the configured video-capable Gemini Live provider while the conversation remains full duplex.'
       },
       {
         title: 'The person chooses the surface',
-        body: 'The operating system presents the sharing picker and recording indicator. Agent Please requests capture only from an explicit control, stops it in the background, and keeps app-only sharing available as the narrower alternative.'
+        body: 'The operating system or browser presents the sharing picker and recording indicator. Agent Please starts capture only from an explicit control and stops it when the conversation ends or the surface is closed.'
       },
       {
         title: 'Current scope',
-        body: 'Visual sharing is in preview on iOS 27 first. Camera capture, Android, and web capture are not part of this slice. Provider routing for visual context will expand as the separate decision, vision, and reasoning pools are connected to the client orchestrator.'
+        body: 'Visual sharing is in preview on iOS 27 and the web, with Android following the same visual-context protocol. Web capture is best-effort while the tab is active; iOS screen capture can continue in the background. Provider routing for visual context will expand as the separate decision, vision, and reasoning pools are connected to the client orchestrator.'
       }
     ]
   },

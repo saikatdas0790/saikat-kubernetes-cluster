@@ -32,6 +32,21 @@
   });
 
   let transcriptElement = $state<HTMLOListElement>();
+  let previewElement = $state<HTMLVideoElement>();
+
+  $effect(() => {
+    const stream = $snapshot.context.visualStream;
+    if (!previewElement) return;
+    previewElement.srcObject = stream;
+    if (stream) {
+      void previewElement.play().catch(() => undefined);
+    }
+    return () => {
+      if (previewElement) {
+        previewElement.srcObject = null;
+      }
+    };
+  });
 
   $effect(() => {
     const transcripts = $snapshot.context.transcripts;
@@ -52,64 +67,92 @@
   aria-labelledby="live-conversation-heading"
   aria-busy={$snapshot.hasTag('busy')}
 >
-  <p class="eyebrow">Live conversation</p>
-  <h2 id="live-conversation-heading">Talk with Agent P</h2>
+  <h2 id="live-conversation-heading" class="visually-hidden">
+    Talk with Agent P
+  </h2>
 
-  <p
-    class="status"
-    data-testid="live-conversation-state"
-    data-state={$snapshot.value}
-    aria-live="polite"
-  >
-    <span class="status-dot" aria-hidden="true"></span>
-    {$snapshot.matches('idle')
-      ? 'Ready when you are'
-      : $snapshot.matches('requestingPermission')
-        ? 'Requesting microphone access…'
-        : $snapshot.matches('creatingSession')
-          ? 'Choosing a live provider…'
-          : $snapshot.matches('connecting')
-            ? 'Connecting…'
-            : $snapshot.matches('listening')
-              ? 'Listening'
-              : $snapshot.matches('thinking')
-                ? 'Agent P is thinking…'
-                : $snapshot.matches('speaking')
-                  ? 'Agent P is speaking'
-                  : $snapshot.matches('reconnecting')
-                    ? 'Trying another provider…'
-                    : $snapshot.matches('failed')
-                      ? 'Conversation unavailable'
-                      : 'Conversation ended'}
-  </p>
-
-  <div class="agent-p-face-container">
-    <AgentPFace speaking={$snapshot.matches('speaking')} />
+  <div class="conversation-header">
+    <AgentPFace speaking={$snapshot.matches('speaking')} size={56} />
+    <p
+      class="status"
+      data-testid="live-conversation-state"
+      data-state={$snapshot.value}
+      aria-live="polite"
+    >
+      <span class="status-dot" aria-hidden="true"></span>
+      {$snapshot.matches('idle')
+        ? 'Ready when you are'
+        : $snapshot.matches('requestingPermission')
+          ? 'Requesting microphone access…'
+          : $snapshot.matches('creatingSession')
+            ? 'Choosing a live provider…'
+            : $snapshot.matches('connecting')
+              ? 'Connecting…'
+              : $snapshot.matches('listening')
+                ? 'Listening'
+                : $snapshot.matches('thinking')
+                  ? 'Agent P is thinking…'
+                  : $snapshot.matches('speaking')
+                    ? 'Agent P is speaking'
+                    : $snapshot.matches('reconnecting')
+                      ? 'Trying another provider…'
+                      : $snapshot.matches('failed')
+                        ? 'Conversation unavailable'
+                        : 'Conversation ended'}
+    </p>
   </div>
 
-  {#if $snapshot.context.error}
-    <p class="error-message" role="alert">
-      {$snapshot.context.error.message}
-    </p>
+  {#if $snapshot.context.error || $snapshot.context.visualError}
+    <div class="error-stack">
+      {#if $snapshot.context.error}
+        <p class="error-message" role="alert">
+          {$snapshot.context.error.message}
+        </p>
+      {/if}
+      {#if $snapshot.context.visualError}
+        <p class="error-message" role="alert">
+          {$snapshot.context.visualError}
+        </p>
+      {/if}
+    </div>
   {/if}
 
-  {#if $snapshot.context.transcripts.length > 0}
-    <ol
-      class="transcript"
-      aria-label="Conversation transcript"
-      aria-live="polite"
-      bind:this={transcriptElement}
-    >
-      {#each $snapshot.context.transcripts as entry (entry.id)}
-        <li class:user={entry.role === 'user'} class:assistant={entry.role === 'assistant'}>
-          <span class="transcript-role">
-            {entry.role === 'user' ? 'You' : 'Agent P'}
-          </span>
-          <span class="transcript-text">{entry.text}</span>
-        </li>
-      {/each}
-    </ol>
-  {/if}
+  <div class="conversation-body">
+    {#if $snapshot.context.visualStream}
+      <video
+        class="visual-preview"
+        bind:this={previewElement}
+        autoplay
+        playsinline
+        muted
+        aria-label={$snapshot.context.visualSource === 'screen'
+          ? 'Shared screen preview'
+          : 'Camera preview'}
+      ></video>
+    {/if}
+
+    {#if $snapshot.context.transcripts.length > 0}
+      <ol
+        class="transcript"
+        aria-label="Conversation transcript"
+        aria-live="polite"
+        bind:this={transcriptElement}
+      >
+        {#each $snapshot.context.transcripts as entry (entry.id)}
+          <li class:user={entry.role === 'user'} class:assistant={entry.role === 'assistant'}>
+            <span class="transcript-role">
+              {entry.role === 'user' ? 'You' : 'Agent P'}
+            </span>
+            <span class="transcript-text">{entry.text}</span>
+          </li>
+        {/each}
+      </ol>
+    {:else}
+      <p class="empty-transcript">
+        Your conversation will appear here.
+      </p>
+    {/if}
+  </div>
 
   <div class="conversation-controls">
     {#if $snapshot.matches('idle') || $snapshot.matches('failed') || $snapshot.matches('ended')}
@@ -139,6 +182,57 @@
         >
           {$snapshot.context.muted ? 'Unmute' : 'Mute'}
         </button>
+        {#if $snapshot.context.provider === 'vertex-gemini'}
+          {#if $snapshot.context.visualSource === 'screen'}
+            <button
+              type="button"
+              class="secondary-button"
+              disabled={!interactive}
+              onclick={() => send({ type: 'visual.stopRequested' })}
+            >
+              Stop screen
+            </button>
+          {:else}
+            <button
+              type="button"
+              class="secondary-button"
+              disabled={!interactive}
+              onclick={() =>
+                send({ type: 'visual.screenStartRequested' })}
+            >
+              Share screen
+            </button>
+          {/if}
+          {#if $snapshot.context.visualSource === 'camera'}
+            <button
+              type="button"
+              class="secondary-button"
+              disabled={!interactive}
+              onclick={() =>
+                send({ type: 'visual.switchCameraRequested' })}
+            >
+              Switch camera
+            </button>
+            <button
+              type="button"
+              class="secondary-button"
+              disabled={!interactive}
+              onclick={() => send({ type: 'visual.stopRequested' })}
+            >
+              Stop camera
+            </button>
+          {:else}
+            <button
+              type="button"
+              class="secondary-button"
+              disabled={!interactive}
+              onclick={() =>
+                send({ type: 'visual.cameraStartRequested' })}
+            >
+              Share camera
+            </button>
+          {/if}
+        {/if}
         <button
           type="button"
           class="secondary-button"
@@ -165,38 +259,39 @@
     display: flex;
     flex: 1;
     flex-direction: column;
+    gap: 0.75rem;
     min-height: 0;
-    margin-top: 1.75rem;
-    padding-top: 1.5rem;
-    border-top: 1px solid var(--border-color);
+    height: 100%;
     text-align: center;
   }
 
-  .live-conversation > :not(.transcript) {
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .conversation-header {
+    display: flex;
     flex-shrink: 0;
-  }
-
-  .eyebrow {
-    margin: 0 0 0.5rem;
-    color: var(--accent-color);
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-  }
-
-  h2 {
-    margin: 0;
-    font-size: clamp(1.5rem, 5vw, 2rem);
-    letter-spacing: -0.03em;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 3.5rem;
+    text-align: left;
   }
 
   .status {
     display: flex;
+    flex: 1;
     align-items: center;
-    justify-content: center;
     gap: 0.5rem;
-    margin: 0.75rem 0 0;
+    margin: 0;
     color: var(--muted-text-color);
     line-height: 1.5;
   }
@@ -208,10 +303,28 @@
     background: var(--accent-color);
   }
 
-  .agent-p-face-container {
+  .conversation-body {
     display: flex;
-    justify-content: center;
-    margin-top: 1rem;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-height: 0;
+  }
+
+  .visual-preview {
+    flex-shrink: 0;
+    width: 100%;
+    max-height: min(40vh, 18rem);
+    aspect-ratio: 16 / 9;
+    border-radius: 0.875rem;
+    background: #000;
+    object-fit: contain;
+  }
+
+  .empty-transcript {
+    margin: auto;
+    color: var(--muted-text-color);
+    line-height: 1.5;
   }
 
   .transcript {
@@ -219,8 +332,8 @@
     flex: 1;
     align-content: start;
     gap: 0.625rem;
-    min-height: 6rem;
-    margin: 1.25rem 0 0;
+    min-height: 0;
+    margin: 0;
     padding: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -251,8 +364,14 @@
     overflow-wrap: anywhere;
   }
 
+  .error-stack {
+    display: grid;
+    flex-shrink: 0;
+    gap: 0.5rem;
+  }
+
   .error-message {
-    margin: 1rem 0 0;
+    margin: 0;
     padding: 0.875rem 1rem;
     border: 1px solid var(--error-border-color);
     border-radius: 0.75rem;
@@ -267,7 +386,9 @@
     position: sticky;
     bottom: 0;
     z-index: 1;
-    padding-top: 1rem;
+    flex-shrink: 0;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--border-color);
     background: var(--card-background);
   }
 

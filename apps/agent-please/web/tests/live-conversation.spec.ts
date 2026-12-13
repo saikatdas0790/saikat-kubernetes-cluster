@@ -51,9 +51,31 @@ test('transcript bubbles follow speaker turns and controls stay visible', async 
     Object.defineProperty(navigator, 'mediaDevices', {
       configurable: true,
       value: {
-        getUserMedia: async () => {
+        getUserMedia: async (constraints: MediaStreamConstraints) => {
+          if (constraints.video) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 640;
+            canvas.height = 480;
+            const context = canvas.getContext('2d');
+            if (context) {
+              context.fillStyle = '#3867d6';
+              context.fillRect(0, 0, canvas.width, canvas.height);
+            }
+            return canvas.captureStream(1);
+          }
           const audioContext = new AudioContext();
           return audioContext.createMediaStreamDestination().stream;
+        },
+        getDisplayMedia: async () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = 640;
+          canvas.height = 480;
+          const context = canvas.getContext('2d');
+          if (context) {
+            context.fillStyle = '#3867d6';
+            context.fillRect(0, 0, canvas.width, canvas.height);
+          }
+          return canvas.captureStream(1);
         }
       }
     });
@@ -147,4 +169,22 @@ test('transcript bubbles follow speaker turns and controls stay visible', async 
   await expect(page.getByRole('button', { name: 'Mute' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Interrupt' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'End' })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Share screen' })
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Share camera' })
+  ).toBeVisible();
+
+  await page.getByRole('button', { name: 'Share screen' }).click();
+  await expect(page.locator('.visual-preview')).toBeVisible();
+  await page.getByRole('button', { name: 'Stop screen' }).click();
+  await expect(page.locator('.visual-preview')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Share camera' }).click();
+  await expect(page.locator('.visual-preview')).toBeVisible();
+  await page.getByRole('button', { name: 'Switch camera' }).click();
+  await expect(page.locator('.visual-preview')).toBeVisible();
+  await page.getByRole('button', { name: 'Stop camera' }).click();
+  await expect(page.locator('.visual-preview')).toHaveCount(0);
 });

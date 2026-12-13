@@ -113,12 +113,14 @@ describe('relay websocket transport', () => {
     }
 
     connection.sendAudio(new Uint8Array([1, 2, 3]));
+    connection.sendVideo?.(new Uint8Array([4, 5, 6]), 'image/jpeg');
     connection.sendText('Hello');
     await connection.interrupt();
     await connection.end();
 
     expect(socket.sent.map((value) => JSON.parse(value))).toEqual([
       { type: 'input_audio', audio: 'AQID' },
+      { type: 'input_video', video: 'BAUG', mimeType: 'image/jpeg' },
       { type: 'input_text', text: 'Hello' },
       { type: 'interrupt' },
       { type: 'end' }

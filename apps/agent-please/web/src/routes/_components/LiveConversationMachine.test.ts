@@ -671,4 +671,74 @@ describe('live conversation machine', () => {
     );
     expect(harness.actor.getSnapshot().context.muted).toBe(false);
   });
+
+  test('starts and stops screen sharing through the actor', async () => {
+    const harness = createHarness();
+    await startToListening(harness);
+    const stream = {
+      getTracks: () => [],
+      getAudioTracks: () => [],
+      getVideoTracks: () => []
+    } as unknown as MediaStream;
+
+    harness.actor.send({ type: 'visual.screenStartRequested' });
+    await waitFor(harness.actor, () =>
+      harness.received.some(
+        (event) => event.type === 'startScreenCapture'
+      )
+    );
+
+    harness.emit({
+      type: 'visual.started',
+      source: 'screen',
+      stream,
+      facingMode: 'environment'
+    });
+    await waitFor(
+      harness.actor,
+      (state) => state.context.visualSource === 'screen'
+    );
+    expect(harness.actor.getSnapshot().context.visualStream).toBe(stream);
+
+    harness.actor.send({ type: 'visual.stopRequested' });
+    await waitFor(harness.actor, () =>
+      harness.received.some(
+        (event) => event.type === 'stopVisualCapture'
+      )
+    );
+    harness.emit({ type: 'visual.stopped' });
+    await waitFor(
+      harness.actor,
+      (state) => state.context.visualSource === null
+    );
+  });
+
+  test('switches cameras only while camera sharing is active', async () => {
+    const harness = createHarness();
+    await startToListening(harness);
+    const stream = {
+      getTracks: () => [],
+      getAudioTracks: () => [],
+      getVideoTracks: () => []
+    } as unknown as MediaStream;
+
+    harness.emit({
+      type: 'visual.started',
+      source: 'camera',
+      stream,
+      facingMode: 'user'
+    });
+    await waitFor(
+      harness.actor,
+      (state) => state.context.visualSource === 'camera'
+    );
+    expect(harness.actor.getSnapshot().context.cameraFacingMode).toBe(
+      'user'
+    );
+
+    harness.actor.send({ type: 'visual.switchCameraRequested' });
+    await waitFor(harness.actor, () =>
+      harness.received.some((event) => event.type === 'switchCamera')
+    );
+  });
 });

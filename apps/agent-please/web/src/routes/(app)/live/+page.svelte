@@ -19,14 +19,7 @@
 </svelte:head>
 
 <div class="live-layout">
-  <header class="page-heading">
-    <p class="eyebrow">Conversation</p>
-    <h1>Live conversation</h1>
-    <p class="description">
-      Talk with Agent P using your microphone, or type a message while the
-      conversation is active.
-    </p>
-  </header>
+  <h1 class="visually-hidden">Live conversation</h1>
   {#if initialContext}
     <p class="context-note">
       Continuing from an earlier conversation. The previous transcript is
@@ -43,36 +36,27 @@
 
 <style>
   .live-layout {
-    display: grid;
-    gap: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    height: calc(100dvh - 4rem);
+    min-height: 0;
   }
 
-  .page-heading {
-    max-width: 44rem;
-  }
-
-  .eyebrow {
-    margin: 0 0 0.5rem;
-    color: var(--accent-color);
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-  }
-
-  h1 {
-    margin: 0;
-    font-size: clamp(2rem, 5vw, 3rem);
-    letter-spacing: -0.04em;
-  }
-
-  .description {
-    margin: 0.75rem 0 0;
-    color: var(--muted-text-color);
-    line-height: 1.6;
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
   }
 
   .context-note {
+    flex-shrink: 0;
     margin: 0;
     padding: 0.875rem 1rem;
     border: 1px solid var(--border-color);
@@ -84,11 +68,11 @@
 
   .live-card {
     display: flex;
+    flex: 1;
     flex-direction: column;
     min-width: 0;
     min-height: 0;
-    max-height: calc(100dvh - 18rem);
-    padding: clamp(1.25rem, 3vw, 2.5rem);
+    padding: clamp(1rem, 2vw, 1.5rem);
     overflow: hidden;
     border: 1px solid var(--border-color);
     border-radius: 1.25rem;
