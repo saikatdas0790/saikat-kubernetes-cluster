@@ -32,21 +32,28 @@
   });
 
   let transcriptElement = $state<HTMLOListElement>();
-  let previewElement = $state<HTMLVideoElement>();
 
-  $effect(() => {
-    const stream = $snapshot.context.visualStream;
-    if (!previewElement) return;
-    previewElement.srcObject = stream;
-    if (stream) {
-      void previewElement.play().catch(() => undefined);
-    }
-    return () => {
-      if (previewElement) {
-        previewElement.srcObject = null;
+  // ! A snapshot-wide effect would reassign srcObject on every transcript
+  // update and reload the video. Only attach when the stream identity changes.
+  function visualStreamPreview(
+    node: HTMLVideoElement,
+    stream: MediaStream | null
+  ) {
+    const attach = (nextStream: MediaStream | null) => {
+      if (node.srcObject === nextStream) return;
+      node.srcObject = nextStream;
+      if (nextStream) {
+        void node.play().catch(() => undefined);
       }
     };
-  });
+    attach(stream);
+    return {
+      update: attach,
+      destroy() {
+        node.srcObject = null;
+      }
+    };
+  }
 
   $effect(() => {
     const transcripts = $snapshot.context.transcripts;
@@ -121,7 +128,7 @@
     {#if $snapshot.context.visualStream}
       <video
         class="visual-preview"
-        bind:this={previewElement}
+        use:visualStreamPreview={$snapshot.context.visualStream}
         autoplay
         playsinline
         muted

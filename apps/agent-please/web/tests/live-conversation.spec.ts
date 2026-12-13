@@ -14,6 +14,29 @@ test('transcript bubbles follow speaker turns and controls stay visible', async 
     }
   ]);
   await page.addInitScript(() => {
+    const srcObjectDescriptor = Object.getOwnPropertyDescriptor(
+      HTMLMediaElement.prototype,
+      'srcObject'
+    );
+    if (srcObjectDescriptor?.get && srcObjectDescriptor.set) {
+      Object.defineProperty(HTMLMediaElement.prototype, 'srcObject', {
+        configurable: true,
+        get() {
+          return srcObjectDescriptor.get?.call(this);
+        },
+        set(value: MediaProvider | null) {
+          const state = window as typeof window & {
+            __visualPreviewAssignments?: number;
+          };
+          if (value) {
+            state.__visualPreviewAssignments =
+              (state.__visualPreviewAssignments ?? 0) + 1;
+          }
+          srcObjectDescriptor.set?.call(this, value);
+        }
+      });
+    }
+
     class TestWebSocket {
       static readonly CONNECTING = 0;
       static readonly OPEN = 1;
@@ -178,6 +201,39 @@ test('transcript bubbles follow speaker turns and controls stay visible', async 
 
   await page.getByRole('button', { name: 'Share screen' }).click();
   await expect(page.locator('.visual-preview')).toBeVisible();
+
+  await page.evaluate(() => {
+    const state = window as typeof window & {
+      __visualPreviewAssignments?: number;
+      __agentPleaseTestSocket?: {
+        onmessage: ((event: MessageEvent) => void) | null;
+      };
+    };
+    state.__visualPreviewAssignments = 0;
+    state.__agentPleaseTestSocket?.onmessage?.(
+      new MessageEvent('message', {
+        data: JSON.stringify({
+          type: 'transcript',
+          role: 'assistant',
+          text: 'A state update must not reload the preview.'
+        })
+      })
+    );
+  });
+  await expect(
+    page.locator('.transcript li').last()
+  ).toContainText('A state update must not reload the preview.');
+  expect(
+    await page.evaluate(
+      () =>
+        (
+          window as typeof window & {
+            __visualPreviewAssignments?: number;
+          }
+        ).__visualPreviewAssignments
+    )
+  ).toBe(0);
+
   await page.getByRole('button', { name: 'Stop screen' }).click();
   await expect(page.locator('.visual-preview')).toHaveCount(0);
 
