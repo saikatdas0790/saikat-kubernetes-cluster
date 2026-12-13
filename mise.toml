@@ -72,7 +72,7 @@ CLUSTER_INFERENCE_API_KEY = { age = "YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IHNzaC1lZDI
 
 # ── agent-please-durable-object ──
 AGENT_PLEASE_CHALLENGE_COOKIE_SECRET = { age = "YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IHNzaC1lZDI1NTE5IG5QMTlMdyBRSWZtOEdLU0toSG9PM2Y3Mm9sNWZYUWw0bzNid003QnFCb3JXS2JsYmdJCkdhbUJuU3poRXc0SnhvWHlHajJtbzAvaXhFSytyRkpORUJuZUZTa1p5TzgKLT4gZmNFPi1ncmVhc2UKbzdaQUVvbDJJNUlEYXpqUituRllpU2JXcDZsemJPR1hLeDVwMnJYVFlCNmVhMlpZWFlITW9kL3FTTGNJUEhtKwpnekFjRlJhMXFpYWVBVXJwaHFoR3dwOTdtNkkKLS0tIENwbFFLb1lNekFOVnpCSEp5QWZ0Q3c5MWNVeFl1RWZiL3lRcXhjK25DbE0K+Cf8UGGIAP1x8woN40OgL7ejGu7hb4TI7WHUZkKWnwzqzkzwVZ1VDsOzfW0n+aDBDj35QAAsP9FROSVaf9CmF6gm4/H9jFImpGgYD4vfOi44ZANhbRdpAZjKQQ9gu0Iw" }
-LIVE_PROVIDER_ORDER = "vertex-gemini,azure-gpt-live,amazon-nova-sonic"
+LIVE_PROVIDER_ORDER = "vertex-gemini,amazon-nova-sonic,azure-gpt-live"
 LIVE_RELAY_BASE_URL = "ws://localhost:8787"
 LIVE_SYSTEM_INSTRUCTIONS = "You are Agent P, a helpful voice assistant. Keep responses concise and conversational."
 VERTEX_PROJECT_ID = "saikat-1-510608"

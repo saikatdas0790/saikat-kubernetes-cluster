@@ -29,8 +29,8 @@ export interface CreateLiveProviderSessionOptions
 
 export const DEFAULT_LIVE_PROVIDER_ORDER: readonly LiveProvider[] = [
   'vertex-gemini',
-  'azure-gpt-live',
-  'amazon-nova-sonic'
+  'amazon-nova-sonic',
+  'azure-gpt-live'
 ];
 
 const LIVE_PROVIDERS: readonly LiveProvider[] = [

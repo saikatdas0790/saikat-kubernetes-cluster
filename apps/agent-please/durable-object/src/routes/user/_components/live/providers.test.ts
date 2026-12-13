@@ -90,8 +90,8 @@ describe('configuredLiveProviders', () => {
   test('parses provider order, ignoring unknown and duplicate entries', () => {
     expect(parseLiveProviderOrder(undefined)).toEqual([
       'vertex-gemini',
-      'azure-gpt-live',
-      'amazon-nova-sonic'
+      'amazon-nova-sonic',
+      'azure-gpt-live'
     ]);
     expect(
       parseLiveProviderOrder(
