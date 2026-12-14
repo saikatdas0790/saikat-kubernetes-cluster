@@ -173,8 +173,8 @@ These are brand behaviors, not just visual rules:
 | Path | Purpose |
 | --- | --- |
 | `apps/agent-please/brand/tokens/agent-please.tokens.json` | Canonical color, typography, spacing, radius, and motion tokens. |
-| `apps/agent-please/brand/logo/agent-please-mark.svg` | Primary P mark for light backgrounds. |
-| `apps/agent-please/brand/logo/agent-please-mark-mono.svg` | Single-color mark for small sizes, engraving, and platform masks. |
+| `apps/agent-please/brand/logo/agent-please-mark.svg` | Primary panda-face mark for light backgrounds and app/fav icons. |
+| `apps/agent-please/brand/logo/agent-please-mark-mono.svg` | Single-color panda-face mark for small sizes, engraving, and platform masks. |
 | `apps/agent-please/brand/agent-p/agent-p-concept.svg` | Editable flat vector source retained for icon and future vector work; no longer the primary screen illustration. |
 | `apps/agent-please/brand/agent-p/agent-p-reference.jpg` | Provisional 3D reference for future imagery and motion. |
 | `apps/agent-please/brand/agent-p/agent-p-expressions.svg` | Four editable expressions using the same face geometry and tuxedo as the full-body vector. |
@@ -186,6 +186,7 @@ These are brand behaviors, not just visual rules:
 | `apps/agent-please/brand/explorations/nano-banana-3-visual-context-01/` | Transparent camera/window-context pose for live visual sharing, with prompts and review provenance; web export is `agent-p-3d-visual-context.webp`, with iOS exports for the visual-context capability. |
 | `apps/agent-please/brand/explorations/nano-banana-3-account-settings-01/` | Transparent account-card-and-key pose for WebAuthn account settings, with prompts and review provenance; exports are `agent-p-3d-account-settings.webp` and the native settings assets. |
 | `apps/agent-please/brand/explorations/nano-banana-3-account-deletion-01/` | Transparent card-erasing pose for account deletion, with prompts and review provenance; the web export is `agent-p-3d-account-deletion.webp`. |
+| `apps/agent-please/brand/explorations/nano-banana-3-panda-face-icons-01/` | Dedicated panda-face app-icon artwork and exports for web, iOS, Android, and macOS, with generation and vision-review provenance. |
 | `apps/agent-please/brand/explorations/omni-1.2-flash-motion-01/` | Four Omni 1.2 Flash motion studies for the state vocabulary, with prompts and interaction provenance. |
 | `apps/agent-please/brand/explorations/omni-1.2-flash-playful-01/` | Two playful Omni 1.2 Flash motion studies: paws-for-approval and a secret-agent entrance. |
 | `apps/agent-please/web/static/agent-p/` | Optimized 1024 px WebP exports consumed by the web app; native exports come from the same masters. |

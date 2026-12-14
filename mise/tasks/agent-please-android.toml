@@ -131,3 +131,44 @@ fi
 "$ADB" -s "$EMULATOR_SERIAL" shell input keyevent 224
 echo "Emulator test PIN is 1234."
 '''
+
+[agent-please-android-signing-restore]
+description = "Restore the encrypted Android upload keystore to ~/.config"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+keystore_path="$HOME/.config/agent-please/android-upload.jks"
+mkdir -p "$(dirname "$keystore_path")"
+chmod 700 "$(dirname "$keystore_path")"
+SOPS_AGE_KEY="$(mise run ansible-vault-view -- vault_age_private_key)" \
+  sops --decrypt --input-type binary --output-type binary \
+  apps/agent-please/android/signing/upload-keystore.jks.sops \
+  > "$keystore_path"
+chmod 600 "$keystore_path"
+echo "Restored Android upload keystore to $keystore_path"
+'''
+
+[agent-please-android-release]
+description = "Build the signed Android App Bundle and APK"
+dir = "apps/agent-please/android"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ -z "${ANDROID_HOME:-}" ]]; then
+  if [[ -d "$HOME/Library/Android/sdk" ]]; then
+    export ANDROID_HOME="$HOME/Library/Android/sdk"
+  elif [[ -d "$HOME/Android/Sdk" ]]; then
+    export ANDROID_HOME="$HOME/Android/Sdk"
+  else
+    echo "Android SDK not found; install Android Studio or set ANDROID_HOME."
+    exit 1
+  fi
+fi
+export AGENT_PLEASE_ANDROID_UPLOAD_KEYSTORE="${AGENT_PLEASE_ANDROID_UPLOAD_KEYSTORE:-$HOME/.config/agent-please/android-upload.jks}"
+if [[ ! -f "$AGENT_PLEASE_ANDROID_UPLOAD_KEYSTORE" ]]; then
+  echo "Android upload keystore not found. Run: mise run agent-please-android-signing-restore"
+  exit 1
+fi
+: "${AGENT_PLEASE_ANDROID_UPLOAD_KEYSTORE_PASSWORD:?Set the mise age secret AGENT_PLEASE_ANDROID_UPLOAD_KEYSTORE_PASSWORD}"
+./gradlew :app:bundleRelease :app:assembleRelease
+'''

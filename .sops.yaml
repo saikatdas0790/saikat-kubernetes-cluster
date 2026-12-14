@@ -22,3 +22,9 @@ creation_rules:
   - path_regex: archive/.*\.sops\.yaml$
     age: >-
       age1pdqae3ffmt9rxtmn2758pxjqaaxnytg6mzx3wpepuhs7de2ttfkqk3z7hl
+  - path_regex: apps/agent-please/android/signing/.*\.sops$
+    age: >-
+      age1pdqae3ffmt9rxtmn2758pxjqaaxnytg6mzx3wpepuhs7de2ttfkqk3z7hl
+  - path_regex: apps/agent-please/ios/signing/.*\.sops$
+    age: >-
+      age1pdqae3ffmt9rxtmn2758pxjqaaxnytg6mzx3wpepuhs7de2ttfkqk3z7hl

@@ -17,10 +17,39 @@ android {
         applicationId = "com.atmzaiinformationtechnologyltd.agentplease"
         minSdk = 29
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.0.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    val releaseKeystorePath =
+        providers.environmentVariable("AGENT_PLEASE_ANDROID_UPLOAD_KEYSTORE").orNull
+    val releaseKeystorePassword =
+        providers.environmentVariable(
+            "AGENT_PLEASE_ANDROID_UPLOAD_KEYSTORE_PASSWORD"
+        ).orNull
+    val releaseSigningConfigured =
+        !releaseKeystorePath.isNullOrEmpty() &&
+            !releaseKeystorePassword.isNullOrEmpty()
+
+    signingConfigs {
+        if (releaseSigningConfigured) {
+            create("release") {
+                storeFile = file(requireNotNull(releaseKeystorePath))
+                storePassword = requireNotNull(releaseKeystorePassword)
+                keyAlias = "agent-please-upload"
+                keyPassword = requireNotNull(releaseKeystorePassword)
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            if (releaseSigningConfigured) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
     }
 
     buildFeatures {

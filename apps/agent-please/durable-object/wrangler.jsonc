@@ -35,6 +35,6 @@
     "WEBAUTHN_RP_ID": "localhost",
     "WEBAUTHN_RP_NAME": "Agent Please",
     "WEBAUTHN_ORIGIN": "http://localhost:8787",
-    "WEBAUTHN_ANDROID_ORIGINS": ""
+    "WEBAUTHN_ANDROID_ORIGINS": "android:apk-key-hash:AqMu4wecTxFJzjg75PQSxVXiSESmWw3D4EYyNS3su-U,android:apk-key-hash:XrmwSlukab1LR0Q_e-sIx5VVHvacqTKX27BG-axwThk,android:apk-key-hash:7xTyVH58uKB1sLHH2vwL-0ygakoRULStVEPSpG31o50,android:apk-key-hash:O3HLM8Fy1bx-D9D7a_yOvV9c7lRY-O_-A-AYITOa1Oo,android:apk-key-hash:br9WB3niwBFD7lXX8le72Tle88e5NNV7NjN1LQReX5s"
   }
 }

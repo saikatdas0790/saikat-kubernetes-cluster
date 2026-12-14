@@ -1,0 +1,8 @@
+{
+  "usable": true,
+  "summary": "Both candidates successfully meet all prompt criteria, featuring Agent P's face clearly against a solid dark teal background without clipping, text, or artifacts. Candidate 1 is the stronger app icon choice due to better framing and canvas fill at small sizes.",
+  "concerns": [
+    "Candidate 2 has excessive negative space around the head, which will make the panda face appear notably small and less impactful at standard app-icon dimensions."
+  ],
+  "decision": "Candidate 1 is used for standard app and web icons; candidate 2 is intentionally used for the maskable web icon so the face stays inside the safe zone."
+}

@@ -32,7 +32,7 @@ Transcripts persist to the `agent-please-conversations` IndexedDB database keyed
 
 ## PWA
 
-`static/manifest.webmanifest` declares the installable app, and `src/app.html` links it plus the Apple touch icon and standalone-mode metadata. Icons are generated from `apps/agent-please/brand/logo/agent-please-mark.svg` into `static/icons/` and `static/apple-touch-icon.png`; regenerate them when the brand mark changes.
+`static/manifest.webmanifest` declares the installable app, and `src/app.html` links it plus the Apple touch icon and standalone-mode metadata. The panda-face app icons are generated from the approved artwork in `apps/agent-please/brand/explorations/nano-banana-3-panda-face-icons-01/` into `static/icons/` and `static/apple-touch-icon.png`; regenerate them when the brand mark changes. The maskable icon keeps the face inside the safe zone.
 
 `src/service-worker/index.ts` is a thin runtime adapter. `serviceWorkerMachine.ts` owns the per-event install, activate, and fetch decisions as states and guards, with cache and network effects injected as ports. It precaches build output and static assets, serves cached assets first, uses the network for navigations, and falls back to `static/offline.html` when offline. It does not cache transition or authenticated HTML responses.
 
@@ -70,7 +70,7 @@ The same-origin transition proxies at `src/routes/user/[userId]/transition/+serv
 
 `/desktop/sign-in` reuses the auth layout for native-app browser handoff. `DesktopHandoffMachine` validates the app's state/PKCE/redirect parameters, creates a handoff through the same-origin `/desktop/handoff` proxy, waits for the passkey machine when the browser has no session, and returns a one-time code to the app's custom scheme or loopback callback. The callback must preserve the app's state. Never put a session token in that URL.
 
-`src/routes/.well-known/assetlinks.json/+server.ts` declares the Android app for app links and passkeys. Keep its package name and signing-certificate fingerprints aligned with the Android app; add the Play App Signing fingerprint before release.
+`src/routes/.well-known/assetlinks.json/+server.ts` declares the Android app for app links and passkeys. Keep its package name and signing-certificate fingerprints aligned with the Android app; include the upload fingerprint and every active Play App Signing fingerprint for release.
 
 ## Build and runtime
 

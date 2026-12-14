@@ -1,0 +1,20 @@
+{
+  "batch": "nano-banana-3-panda-face-icons-01",
+  "source": "apps/agent-please/brand/explorations/nano-banana-3-panda-face-icons-01/agent-p-icon-generated-01.png",
+  "sourceSha256": "631f2705aa34dee9c7e93234103b1e108611218697af15e7b11ea946b464c4a8",
+  "sourceReference": "apps/agent-please/brand/agent-p/agent-p-reference.jpg",
+  "model": "gemini-nano-banana-3",
+  "prompt": "Square app-icon portrait of only Agent P's head, front-facing, both ears fully visible, eyes/cheeks/nose/muzzle, ending cleanly at the chin, no neck/shoulders/torso, head fills about 85 percent of frame, crisp silhouette, transparent background.",
+  "background": "#0F4C4A",
+  "outputs": {
+    "web": [
+      "apps/agent-please/web/static/icons/icon-512.png",
+      "apps/agent-please/web/static/icons/icon-192.png",
+      "apps/agent-please/web/static/icons/icon-maskable-512.png",
+      "apps/agent-please/web/static/apple-touch-icon.png"
+    ],
+    "ios": "apps/agent-please/ios/agent-please-ios/Assets.xcassets/AppIcon.appiconset",
+    "android": "apps/agent-please/android/app/src/main/res/drawable-xxxhdpi/ic_launcher_foreground_image.png",
+    "macos": "apps/agent-please/macos/agent-please-macos/Assets.xcassets/AppIcon.appiconset"
+  }
+}

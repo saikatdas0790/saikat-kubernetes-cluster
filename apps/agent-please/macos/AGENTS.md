@@ -21,7 +21,7 @@ is not the chosen baseline for this new app.
 
 ## Source layout
 
-- `agent-please-macos/` — app entry point and asset catalog.
+- `agent-please-macos/` — app entry point and asset catalog. `AppIcon.appiconset` contains the panda-face macOS icons generated from `apps/agent-please/brand/explorations/nano-banana-3-panda-face-icons-01/`; keep all required sizes opaque.
 - `agent-please-macos.xcodeproj` — app target and local package reference.
 - `Sources/AgentPleaseMacFeature/App/` — app composition and navigation machine.
 - `Sources/AgentPleaseMacFeature/Routes/<Feature>/` — feature machines and

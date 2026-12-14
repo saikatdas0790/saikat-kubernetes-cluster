@@ -54,3 +54,51 @@ xcodebuild test -project agent-please-ios.xcodeproj -scheme AgentPleaseUITests -
 description = "Run the shared Apple WebRTC transport tests"
 dir = "apps/agent-please/apple-transport"
 run = "swift test"
+
+[agent-please-ios-signing-restore]
+description = "Restore the encrypted App Store Connect API key"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+key_path="$HOME/.config/agent-please/AuthKey_9HST3S269W.p8"
+mkdir -p "$(dirname "$key_path")"
+chmod 700 "$(dirname "$key_path")"
+SOPS_AGE_KEY="$(mise run ansible-vault-view -- vault_age_private_key)" \
+  sops --decrypt --input-type binary --output-type binary \
+  apps/agent-please/ios/signing/AuthKey_9HST3S269W.p8.sops \
+  > "$key_path"
+chmod 600 "$key_path"
+echo "Restored App Store Connect API key to $key_path"
+'''
+
+[agent-please-ios-release]
+description = "Archive and upload the iOS app to App Store Connect"
+dir = "apps/agent-please/ios"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+key_path="${APP_STORE_CONNECT_API_KEY_PATH:-$HOME/.config/agent-please/AuthKey_9HST3S269W.p8}"
+if [[ ! -f "$key_path" ]]; then
+  echo "App Store Connect API key not found. Run: mise run agent-please-ios-signing-restore"
+  exit 1
+fi
+archive_path="${TMPDIR:-/tmp}/agent-please-ios.xcarchive"
+xcodebuild -project agent-please-ios.xcodeproj \
+  -scheme agent-please-ios \
+  -destination "generic/platform=iOS" \
+  -archivePath "$archive_path" \
+  -allowProvisioningUpdates \
+  -skipPackagePluginValidation \
+  -skipMacroValidation \
+  -authenticationKeyPath "$key_path" \
+  -authenticationKeyID 9HST3S269W \
+  -authenticationKeyIssuerID 0dd957d2-ba66-40a7-99a2-fd8eaade0ce5 \
+  archive
+xcodebuild -exportArchive \
+  -archivePath "$archive_path" \
+  -exportOptionsPlist ExportOptions.plist \
+  -allowProvisioningUpdates \
+  -authenticationKeyPath "$key_path" \
+  -authenticationKeyID 9HST3S269W \
+  -authenticationKeyIssuerID 0dd957d2-ba66-40a7-99a2-fd8eaade0ce5
+'''
