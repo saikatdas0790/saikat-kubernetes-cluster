@@ -30,6 +30,7 @@ export type TransitionRequest =
       type: 'account.profile.update';
       payload: { name: string; displayName: string };
     }
+  | { type: 'account.delete'; payload: Record<string, never> }
   | {
       type: 'live.session.requested';
       payload: {
@@ -243,6 +244,14 @@ export const transitionRequestMachine = setup({
           guard: ({ context }) =>
             context.envelope?.type === 'account.profile.update',
           target: 'validatingAccountProfileUpdate'
+        },
+        {
+          guard: ({ context }) =>
+            context.envelope?.type === 'account.delete',
+          target: 'valid',
+          actions: assign({
+            result: () => ({ type: 'account.delete', payload: {} })
+          })
         },
         {
           guard: ({ context }) => context.envelope?.type === 'session.ended',

@@ -4,22 +4,28 @@ public struct AccountSettingsScreen: View {
     private let machine: AccountSettingsMachine
     private let onDismiss: @MainActor () -> Void
     private let onUserUpdated: @MainActor (PasskeyUser) -> Void
+    private let onAccountDeleted: @MainActor () -> Void
 
     @State private var accountName: String
 
     public init(
         machine: AccountSettingsMachine,
         onDismiss: @escaping @MainActor () -> Void = {},
-        onUserUpdated: @escaping @MainActor (PasskeyUser) -> Void = { _ in }
+        onUserUpdated: @escaping @MainActor (PasskeyUser) -> Void = { _ in },
+        onAccountDeleted: @escaping @MainActor () -> Void = {}
     ) {
         self.machine = machine
         self.onDismiss = onDismiss
         self.onUserUpdated = onUserUpdated
+        self.onAccountDeleted = onAccountDeleted
         switch machine.state {
         case let .editing(user, _),
              let .saving(user),
              let .notifyingProvider(user),
-             let .saved(user):
+             let .saved(user),
+             let .confirmingDeletion(user),
+             let .deleting(user),
+             let .deleted(user, _):
             _accountName = State(initialValue: user.name)
         }
     }
@@ -77,8 +83,59 @@ public struct AccountSettingsScreen: View {
                 }
                 .disabled(isSaving)
             }
+
+            if case let .deleted(_, localCleanupFailed) = machine.state {
+                Section {
+                    Text(
+                        localCleanupFailed
+                            ? "Account deleted. Local conversation history could not be removed."
+                            : "Account deleted."
+                    )
+                    .foregroundStyle(BrandTheme.secondaryText)
+                }
+            } else {
+                Section {
+                    Button("Delete account", role: .destructive) {
+                        machine.send(.deleteRequested)
+                    }
+                    .disabled(isSaving)
+                } footer: {
+                    Text(
+                        "Permanently deletes your passkey account, sessions, device links, and server-side data. This cannot be undone."
+                    )
+                }
+            }
         }
         .navigationTitle("Settings")
+        .confirmationDialog(
+            "Delete account?",
+            isPresented: Binding(
+                get: {
+                    if case .confirmingDeletion = machine.state {
+                        true
+                    } else {
+                        false
+                    }
+                },
+                set: { isPresented in
+                    if !isPresented {
+                        machine.send(.deleteCancelled)
+                    }
+                }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("Delete account", role: .destructive) {
+                machine.send(.deleteConfirmed)
+            }
+            Button("Cancel", role: .cancel) {
+                machine.send(.deleteCancelled)
+            }
+        } message: {
+            Text(
+                "This permanently deletes your account and associated server data."
+            )
+        }
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 Button("Done", action: onDismiss)
@@ -89,14 +146,17 @@ public struct AccountSettingsScreen: View {
                 accountName = user.name
                 onUserUpdated(user)
             }
+            if case .deleted = state {
+                onAccountDeleted()
+            }
         }
     }
 
     private var isSaving: Bool {
         switch machine.state {
-        case .saving, .notifyingProvider:
+        case .saving, .notifyingProvider, .deleting:
             true
-        case .editing, .saved:
+        case .editing, .saved, .confirmingDeletion, .deleted:
             false
         }
     }

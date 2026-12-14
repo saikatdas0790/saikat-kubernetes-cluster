@@ -439,6 +439,60 @@ describe('user machine', () => {
     });
   });
 
+  test('deletes account data and invalidates the session', async () => {
+    const stub = env.USER.getByName('account-delete-user');
+    await runInDurableObject(stub, async (_instance: User, state) => {
+      const actor = startDesktopActor(state);
+      try {
+        const registration = await registerDesktopUser(actor);
+        const deleted = await finishCommand(actor, {
+          type: 'account.delete',
+          commandId: 'account-delete:1',
+          userId: user.id,
+          sessionId: registration.sessionId
+        });
+        expect(deleted).toEqual({
+          ok: true,
+          kind: 'accountDeleted'
+        });
+
+        for (const table of [
+          'user_profile',
+          'passkeys',
+          'sessions',
+          'live_tickets',
+          'device_pairings',
+          'desktop_handoffs',
+          'processed_commands'
+        ]) {
+          const count = state.storage.sql
+            .exec<{ count: number }>(
+              `SELECT COUNT(*) AS count FROM ${table}`
+            )
+            .one().count;
+          expect(count).toBe(0);
+        }
+
+        const session = await finishCommand(actor, {
+          type: 'session.read',
+          commandId: 'session-read:after-delete',
+          userId: user.id,
+          sessionId: registration.sessionId
+        });
+        expect(session).toEqual({
+          ok: false,
+          error: {
+            code: 'session_invalid',
+            message: 'The session is invalid or has expired.',
+            retryable: false
+          }
+        });
+      } finally {
+        actor.stop();
+      }
+    });
+  });
+
   test('creates and exchanges a desktop handoff', async () => {
     const stub = env.USER.getByName('desktop-handoff-user');
     await runInDurableObject(stub, async (_instance: User, state) => {

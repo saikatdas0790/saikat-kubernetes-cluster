@@ -110,6 +110,13 @@ export interface AccountProfileUpdateCommand {
   displayName: string;
 }
 
+export interface AccountDeleteCommand {
+  type: 'account.delete';
+  commandId: string;
+  userId: string;
+  sessionId: string;
+}
+
 export interface PairingStartCommand {
   type: 'pairing.start';
   commandId: string;
@@ -202,6 +209,7 @@ export type UserCommand =
   | LiveTicketConsumeCommand
   | SessionRevokeCommand
   | AccountProfileUpdateCommand
+  | AccountDeleteCommand
   | PairingStartCommand
   | PairingStatusCommand
   | PairingCancelCommand
@@ -250,6 +258,10 @@ export type SessionResult =
 
 export type AccountProfileResult =
   | { ok: true; kind: 'accountProfile'; user: PasskeyUser }
+  | { ok: false; error: { code: string; message: string; retryable: boolean } };
+
+export type AccountDeleteResult =
+  | { ok: true; kind: 'accountDeleted' }
   | { ok: false; error: { code: string; message: string; retryable: boolean } };
 
 export type LiveSessionResult =
@@ -343,6 +355,7 @@ export type UserResult =
   | LoginResult
   | SessionResult
   | AccountProfileResult
+  | AccountDeleteResult
   | LiveSessionResult
   | ThinkingSessionResult
   | VisionSessionResult
@@ -429,6 +442,12 @@ type SessionInput = {
 type AccountProfileUpdateInput = {
   storage: DurableObjectStorage;
   command: AccountProfileUpdateCommand;
+};
+
+type AccountDeleteInput = {
+  storage: DurableObjectStorage;
+  pairing: DurableObjectNamespace<Pairing>;
+  command: AccountDeleteCommand;
 };
 
 type LiveSessionInput = {
@@ -1227,6 +1246,70 @@ export const userMachine = setup({
         );
         return result;
       })
+    ),
+    deleteAccount: fromPromise<AccountDeleteResult, AccountDeleteInput>(
+      async ({ input }) => {
+        const session = input.storage.sql
+          .exec<{ user_id: string; expires_at: number }>(
+            'SELECT user_id, expires_at FROM sessions WHERE id = ?',
+            input.command.sessionId
+          )
+          .toArray()[0];
+        if (
+          !session ||
+          session.user_id !== input.command.userId ||
+          session.expires_at <= Date.now()
+        ) {
+          return {
+            ok: false,
+            error: {
+              code: 'session_invalid',
+              message: 'The session is invalid or has expired.',
+              retryable: false
+            }
+          };
+        }
+        const pairingIds = input.storage.sql
+          .exec<{ id: string }>(
+            'SELECT id FROM device_pairings WHERE user_id = ?',
+            input.command.userId
+          )
+          .toArray();
+        await Promise.all(
+          pairingIds.map(({ id }) =>
+            input.pairing.getByName(id).deleteAll()
+          )
+        );
+        return input.storage.transactionSync(() => {
+          const { sql } = input.storage;
+          sql.exec(
+            'DELETE FROM live_tickets WHERE user_id = ?',
+            input.command.userId
+          );
+          sql.exec(
+            'DELETE FROM desktop_handoffs WHERE user_id = ?',
+            input.command.userId
+          );
+          sql.exec(
+            'DELETE FROM device_pairings WHERE user_id = ?',
+            input.command.userId
+          );
+          sql.exec(
+            'DELETE FROM sessions WHERE user_id = ?',
+            input.command.userId
+          );
+          sql.exec(
+            'DELETE FROM passkeys WHERE user_id = ?',
+            input.command.userId
+          );
+          sql.exec('DELETE FROM processed_commands');
+          sql.exec(
+            'DELETE FROM user_profile WHERE id = ?',
+            input.command.userId
+          );
+          return { ok: true, kind: 'accountDeleted' };
+        });
+      }
     ),
     startPairing: fromPromise<UserResult, PairingStartInput>(async ({ input }) => {
       const { sql } = input.storage;
@@ -2117,6 +2200,12 @@ export const userMachine = setup({
         },
         {
           guard: ({ context }) =>
+            context.queuedCommands[0]?.type === 'account.delete',
+          target: 'deletingAccount',
+          actions: 'dequeueCommand'
+        },
+        {
+          guard: ({ context }) =>
             context.queuedCommands[0]?.type === 'live.session.requested',
           target: 'requestingLiveSession',
           actions: 'dequeueCommand'
@@ -2197,6 +2286,10 @@ export const userMachine = setup({
         },
         'account.profile.update': {
           target: 'updatingAccountProfile',
+          actions: 'activateCommand'
+        },
+        'account.delete': {
+          target: 'deletingAccount',
           actions: 'activateCommand'
         },
         'live.session.requested': {
@@ -2488,6 +2581,51 @@ export const userMachine = setup({
                   event.error instanceof Error
                     ? event.error.message
                     : 'The account profile could not be updated.',
+                retryable: true
+              }
+            })
+          })
+        }
+      }
+    },
+    deletingAccount: {
+      on: {
+        '*': { actions: 'queueCommand' }
+      },
+      invoke: {
+        src: 'deleteAccount',
+        input: ({ context }) => {
+          if (context.activeCommand?.type !== 'account.delete') {
+            throw new Error('An account deletion command is required.');
+          }
+          return {
+            storage: context.storage,
+            pairing: context.pairing,
+            command: context.activeCommand
+          };
+        },
+        onDone: [
+          {
+            guard: ({ event }) => event.output.ok,
+            target: 'completed',
+            actions: assign({ result: ({ event }) => event.output })
+          },
+          {
+            target: 'failed',
+            actions: assign({ result: ({ event }) => event.output })
+          }
+        ],
+        onError: {
+          target: 'failed',
+          actions: assign({
+            result: ({ event }) => ({
+              ok: false,
+              error: {
+                code: 'account_delete_failed',
+                message:
+                  event.error instanceof Error
+                    ? event.error.message
+                    : 'The account could not be deleted.',
                 retryable: true
               }
             })

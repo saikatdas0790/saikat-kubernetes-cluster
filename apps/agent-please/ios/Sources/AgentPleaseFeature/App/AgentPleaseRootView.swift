@@ -204,6 +204,9 @@ public struct AgentPleaseRootView: View {
                                             authMachine.send(
                                                 .userUpdated(updatedUser)
                                             )
+                                        },
+                                        onAccountDeleted: {
+                                            authMachine.send(.sessionCleared)
                                         }
                                     )
                                 }

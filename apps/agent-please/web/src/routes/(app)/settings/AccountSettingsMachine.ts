@@ -1,5 +1,9 @@
 import { assign, fromPromise, setup } from 'xstate';
 import type { PasskeyUser } from '#lib/authTypes.js';
+import {
+  createIndexedDbConversationStore,
+  type ConversationStore
+} from '../../_components/LiveConversationMachine.js';
 
 export type AccountSettingsInput = {
   user: PasskeyUser;
@@ -8,6 +12,7 @@ export type AccountSettingsInput = {
     user: PasskeyUser,
     accountName: string
   ) => Promise<void>;
+  conversationStore?: ConversationStore;
 };
 
 type AccountSettingsContext = {
@@ -17,8 +22,11 @@ type AccountSettingsContext = {
     user: PasskeyUser,
     accountName: string
   ) => Promise<void>;
+  conversationStore: ConversationStore;
   pendingAccountName: string;
   errorMessage: string | null;
+  deletionErrorMessage: string | null;
+  localDataCleanupFailed: boolean;
 };
 
 type AccountSettingsEvent =
@@ -26,6 +34,9 @@ type AccountSettingsEvent =
     type: 'save.requested';
     accountName: string;
   }
+  | { type: 'delete.requested' }
+  | { type: 'delete.confirmed' }
+  | { type: 'delete.cancelled' }
   | { type: 'dismissed' };
 
 type UpdateProfileInput = {
@@ -36,6 +47,10 @@ type UpdateProfileInput = {
 
 type UpdateProfileResult =
   | { ok: true; user: PasskeyUser }
+  | { ok: false; message: string };
+
+type DeleteAccountResult =
+  | { ok: true; localCleanupFailed: boolean }
   | { ok: false; message: string };
 
 export function signalWebAuthnAccountMetadata(
@@ -152,6 +167,51 @@ export const accountSettingsMachine = setup({
       } catch {
         // Provider metadata updates are best-effort and never block the save.
       }
+    }),
+    deleteAccount: fromPromise<
+      DeleteAccountResult,
+      {
+        user: PasskeyUser;
+        fetch: typeof fetch;
+        conversationStore: ConversationStore;
+      }
+    >(async ({ input }) => {
+      const response = await input.fetch(
+        `/user/${encodeURIComponent(input.user.id)}/transition`,
+        {
+          method: 'POST',
+          headers: {
+            accept: 'application/json',
+            'content-type': 'application/json'
+          },
+          body: JSON.stringify({
+            type: 'account.delete',
+            payload: {}
+          })
+        }
+      );
+      const body = (await response.json()) as {
+        type?: string;
+        payload?: { error?: { message?: string } };
+      };
+      if (!response.ok || body.type !== 'account.deleted') {
+        return {
+          ok: false,
+          message:
+            body.payload?.error?.message ??
+            `Account deletion returned HTTP ${response.status}`
+        };
+      }
+      let localCleanupFailed = false;
+      try {
+        await input.conversationStore.deleteAllForUser(input.user.id);
+        globalThis.sessionStorage?.removeItem(
+          'agent-please:continuation-context'
+        );
+      } catch {
+        localCleanupFailed = true;
+      }
+      return { ok: true, localCleanupFailed };
     })
   }
 }).createMachine({
@@ -163,8 +223,12 @@ export const accountSettingsMachine = setup({
       input.signalCurrentUser ??
       ((user, accountName) =>
         signalWebAuthnAccountMetadata(user, accountName)),
+    conversationStore:
+      input.conversationStore ?? createIndexedDbConversationStore(),
     pendingAccountName: input.user.name,
-    errorMessage: null
+    errorMessage: null,
+    deletionErrorMessage: null,
+    localDataCleanupFailed: false
   }),
   initial: 'editing',
   states: {
@@ -175,8 +239,63 @@ export const accountSettingsMachine = setup({
           actions: assign({
             pendingAccountName: ({ event }) => event.accountName
           })
+        },
+        'delete.requested': {
+          target: 'confirmingDeletion',
+          actions: assign({
+            deletionErrorMessage: () => null
+          })
         }
       }
+    },
+    confirmingDeletion: {
+      on: {
+        'delete.confirmed': 'deleting',
+        'delete.cancelled': 'editing'
+      }
+    },
+    deleting: {
+      invoke: {
+        src: 'deleteAccount',
+        input: ({ context }) => ({
+          user: context.user,
+          fetch: context.fetch,
+          conversationStore: context.conversationStore
+        }),
+        onDone: [
+          {
+            guard: ({ event }) => event.output.ok,
+            target: 'deleted',
+            actions: assign({
+              localDataCleanupFailed: ({ event }) =>
+                event.output.ok
+                  ? event.output.localCleanupFailed
+                  : false
+            })
+          },
+          {
+            target: 'editing',
+            actions: assign({
+              deletionErrorMessage: ({ event }) =>
+                event.output.ok
+                  ? null
+                  : event.output.message
+            })
+          }
+        ],
+        onError: {
+          target: 'editing',
+          actions: assign({
+            deletionErrorMessage: ({ event }) =>
+              event.error instanceof Error
+                ? event.error.message
+                : 'The account could not be deleted.'
+          })
+        }
+      }
+    },
+    deleted: {
+      type: 'final'
     },
     saving: {
       invoke: {
@@ -232,6 +351,12 @@ export const accountSettingsMachine = setup({
           target: 'saving',
           actions: assign({
             pendingAccountName: ({ event }) => event.accountName
+          })
+        },
+        'delete.requested': {
+          target: 'confirmingDeletion',
+          actions: assign({
+            deletionErrorMessage: () => null
           })
         },
         dismissed: 'editing'

@@ -803,6 +803,15 @@ components:
           enum: [session.ended]
         payload:
           $ref: "#/components/schemas/EmptyPayload"
+    AccountDeleteRequest:
+      type: object
+      required: [type, payload]
+      properties:
+        type:
+          type: string
+          enum: [account.delete]
+        payload:
+          $ref: "#/components/schemas/EmptyPayload"
     PairingStartedRequest:
       type: object
       required: [type, payload]
@@ -882,6 +891,7 @@ components:
         - $ref: "#/components/schemas/LoginSubmittedRequest"
         - $ref: "#/components/schemas/SessionReadRequest"
         - $ref: "#/components/schemas/AccountProfileUpdateRequest"
+        - $ref: "#/components/schemas/AccountDeleteRequest"
         - $ref: "#/components/schemas/SessionEndedRequest"
         - $ref: "#/components/schemas/LiveSessionRequestedRequest"
         - $ref: "#/components/schemas/ThinkingSessionRequestedRequest"
@@ -901,6 +911,7 @@ components:
           login.submitted: "#/components/schemas/LoginSubmittedRequest"
           session.read: "#/components/schemas/SessionReadRequest"
           account.profile.update: "#/components/schemas/AccountProfileUpdateRequest"
+          account.delete: "#/components/schemas/AccountDeleteRequest"
           session.ended: "#/components/schemas/SessionEndedRequest"
           live.session.requested: "#/components/schemas/LiveSessionRequestedRequest"
           thinking.session.requested: "#/components/schemas/ThinkingSessionRequestedRequest"
@@ -1018,6 +1029,15 @@ components:
           properties:
             user:
               $ref: "#/components/schemas/PasskeyUser"
+    AccountDeletedResponse:
+      type: object
+      required: [type, payload]
+      properties:
+        type:
+          type: string
+          enum: [account.deleted]
+        payload:
+          $ref: "#/components/schemas/EmptyPayload"
     PairingStartedResponse:
       type: object
       required: [type, payload]
@@ -1097,6 +1117,7 @@ components:
         - $ref: "#/components/schemas/LoginCompletedResponse"
         - $ref: "#/components/schemas/SessionReadResponse"
         - $ref: "#/components/schemas/AccountProfileUpdatedResponse"
+        - $ref: "#/components/schemas/AccountDeletedResponse"
         - $ref: "#/components/schemas/SessionEndedResponse"
         - $ref: "#/components/schemas/LiveSessionCreatedResponse"
         - $ref: "#/components/schemas/LiveSessionFailedResponse"
@@ -1120,6 +1141,7 @@ components:
           login.completed: "#/components/schemas/LoginCompletedResponse"
           session.read: "#/components/schemas/SessionReadResponse"
           account.profile.updated: "#/components/schemas/AccountProfileUpdatedResponse"
+          account.deleted: "#/components/schemas/AccountDeletedResponse"
           session.ended: "#/components/schemas/SessionEndedResponse"
           live.session.created: "#/components/schemas/LiveSessionCreatedResponse"
           live.session.failed: "#/components/schemas/LiveSessionFailedResponse"

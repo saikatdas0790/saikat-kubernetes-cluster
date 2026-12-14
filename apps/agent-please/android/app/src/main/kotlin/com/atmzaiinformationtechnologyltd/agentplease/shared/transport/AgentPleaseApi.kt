@@ -71,6 +71,7 @@ sealed interface UserTransition {
         val name: String,
         val displayName: String
     ) : UserTransition
+    data object AccountDelete : UserTransition
     data class LiveSessionRequested(
         val request: LiveSessionRequest
     ) : UserTransition
@@ -110,6 +111,7 @@ sealed interface UserTransitionResult {
     data class AccountProfileUpdated(
         val user: PasskeyUser
     ) : UserTransitionResult
+    data object AccountDeleted : UserTransitionResult
     data class LiveSessionCreated(
         val session: LiveSessionResponse
     ) : UserTransitionResult

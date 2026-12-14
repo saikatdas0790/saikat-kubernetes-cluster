@@ -46,9 +46,12 @@ fun AgentPleaseRootRoute(
     val context = LocalContext.current
     val activity = LocalActivity.current
     val scope = rememberCoroutineScope()
+    val sessionCookieJar = remember(context) {
+        SessionCookieJar(context.applicationContext)
+    }
     val transportActors = remember(context) {
         val clientBuilder = OkHttpClient.Builder()
-            .cookieJar(SessionCookieJar(context.applicationContext))
+            .cookieJar(sessionCookieJar)
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(15, TimeUnit.SECONDS)
             .writeTimeout(15, TimeUnit.SECONDS)
@@ -244,6 +247,13 @@ fun AgentPleaseRootRoute(
                         authMachine.send(
                             AuthMachine.Event.UserUpdated(updatedUser)
                         )
+                    },
+                    onAccountDeleted = {
+                        sessionCookieJar.clear()
+                        authMachine.send(
+                            AuthMachine.Event.SessionCleared
+                        )
+                        navController.popBackStack()
                     }
                 )
             }

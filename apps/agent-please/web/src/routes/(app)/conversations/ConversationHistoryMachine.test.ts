@@ -52,7 +52,8 @@ function storeWith(
     async save() {},
     async delete(_userId, conversationId) {
       onDelete?.(conversationId);
-    }
+    },
+    async deleteAllForUser() {}
   };
 }
 

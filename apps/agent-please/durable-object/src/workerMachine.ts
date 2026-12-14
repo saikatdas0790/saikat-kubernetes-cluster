@@ -840,6 +840,15 @@ export const workerMachine = setup({
         displayName: input.displayName
       });
     }),
+    deleteAccount: fromPromise<UserResult, SessionInput>(async ({ input }) => {
+      const user = input.environment.USER.getByName(input.userId);
+      return user.transition({
+        type: 'account.delete',
+        commandId: crypto.randomUUID(),
+        userId: input.userId,
+        sessionId: input.sessionId
+      });
+    }),
     startPairing: fromPromise<UserResult, PairingStartInput>(async ({ input }) => {
       const user = input.environment.USER.getByName(input.userId);
       return user.transition({
@@ -1673,6 +1682,7 @@ export const workerMachine = setup({
           guard: ({ context }) =>
             (context.transition?.type === 'session.read' ||
               context.transition?.type === 'account.profile.update' ||
+              context.transition?.type === 'account.delete' ||
               context.transition?.type === 'live.session.requested' ||
               context.transition?.type === 'thinking.session.requested' ||
               context.transition?.type === 'vision.session.requested' ||
@@ -3087,6 +3097,12 @@ export const workerMachine = setup({
         },
         {
           guard: ({ context }) =>
+            context.transition?.type === 'account.delete' &&
+            context.userId === context.sessionCookie?.userId,
+          target: 'deletingAccount'
+        },
+        {
+          guard: ({ context }) =>
             context.transition?.type === 'live.session.requested',
           target: 'requestingLiveSession'
         },
@@ -3498,6 +3514,88 @@ export const workerMachine = setup({
                         event.error instanceof Error
                           ? event.error.message
                           : 'The account profile could not be updated.',
+                      retryable: true
+                    }
+                  }
+                },
+                { status: 500, headers: jsonHeaders }
+              )
+          })
+        }
+      }
+    },
+    deletingAccount: {
+      invoke: {
+        src: 'deleteAccount',
+        input: ({ context }) => {
+          if (
+            !context.sessionCookie ||
+            context.transition?.type !== 'account.delete'
+          ) {
+            throw new Error('An account deletion request is required.');
+          }
+          return {
+            environment: context.environment,
+            userId: context.sessionCookie.userId,
+            sessionId: context.sessionCookie.sessionId
+          };
+        },
+        onDone: {
+          target: 'responding',
+          actions: assign({
+            response: ({ context, event }) => {
+              const result = event.output;
+              if (result.ok && result.kind === 'accountDeleted') {
+                const headers = new Headers(jsonHeaders);
+                const secureAttribute =
+                  new URL(context.environment.WEBAUTHN_ORIGIN).protocol ===
+                  'https:'
+                    ? '; Secure'
+                    : '';
+                headers.append(
+                  'Set-Cookie',
+                  `${sessionCookieName}=; Path=/; HttpOnly${secureAttribute}; SameSite=Lax; Max-Age=0`
+                );
+                return Response.json(
+                  { type: 'account.deleted', payload: {} },
+                  { headers }
+                );
+              }
+              const error = result.ok
+                ? {
+                    code: 'unexpected_result',
+                    message: 'The account could not be deleted.',
+                    retryable: true
+                  }
+                : result.error;
+              return Response.json(
+                {
+                  type: 'account.delete.failed',
+                  payload: { error }
+                },
+                {
+                  status:
+                    error.code === 'session_invalid' ? 401 : 500,
+                  headers: jsonHeaders
+                }
+              );
+            }
+          })
+        },
+        onError: {
+          target: 'responding',
+          actions: assign({
+            response: ({ event }) =>
+              Response.json(
+                {
+                  type: 'account.delete.failed',
+                  payload: {
+                    error: {
+                      code: 'account_delete_failed',
+                      message:
+                        event.error instanceof Error
+                          ? event.error.message
+                          : 'The account could not be deleted.',
                       retryable: true
                     }
                   }

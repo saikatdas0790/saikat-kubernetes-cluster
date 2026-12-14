@@ -102,6 +102,7 @@ export interface ConversationStore {
   load(userId: string, conversationId: string): Promise<ConversationRecord | null>;
   save(record: ConversationRecord): Promise<void>;
   delete(userId: string, conversationId: string): Promise<void>;
+  deleteAllForUser(userId: string): Promise<void>;
 }
 
 type StoredConversationRecord = ConversationRecord & { key: string };
@@ -181,6 +182,34 @@ export function createIndexedDbConversationStore(): ConversationStore {
       await transaction('readwrite', (store) =>
         store.delete(`${userId}:${conversationId}`)
       );
+    },
+    async deleteAllForUser(userId) {
+      const records = await transaction<StoredConversationRecord[]>(
+        'readonly',
+        (store) => store.getAll()
+      );
+      const keys = records
+        .filter((record) => record.userId === userId)
+        .map((record) => record.key);
+      if (keys.length === 0) return;
+      const database = await openDatabase();
+      try {
+        await new Promise<void>((resolve, reject) => {
+          const transaction = database.transaction(
+            'conversations',
+            'readwrite'
+          );
+          const store = transaction.objectStore('conversations');
+          for (const key of keys) {
+            store.delete(key);
+          }
+          transaction.oncomplete = () => resolve();
+          transaction.onerror = () => reject(transaction.error);
+          transaction.onabort = () => reject(transaction.error);
+        });
+      } finally {
+        database.close();
+      }
     }
   };
 }

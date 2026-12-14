@@ -5,6 +5,7 @@ import android.os.Build
 import android.util.Base64
 import androidx.credentials.CredentialManager
 import androidx.credentials.SignalCurrentUserDetailsRequest
+import com.atmzaiinformationtechnologyltd.agentplease.routes.live.ConversationStore
 import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.AgentPleaseApiError
 import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.PasskeyUser
 import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.TransportActors
@@ -36,6 +37,15 @@ class AccountSettingsMachine(
         data class NotifyingProvider(val user: PasskeyUser) : State
 
         data class Saved(val user: PasskeyUser) : State
+
+        data class ConfirmingDeletion(val user: PasskeyUser) : State
+
+        data class Deleting(val user: PasskeyUser) : State
+
+        data class Deleted(
+            val user: PasskeyUser,
+            val localCleanupFailed: Boolean
+        ) : State
     }
 
     sealed interface Event {
@@ -50,6 +60,18 @@ class AccountSettingsMachine(
         data object ProviderNotified : Event
 
         data object Dismissed : Event
+
+        data object DeleteRequested : Event
+
+        data object DeleteConfirmed : Event
+
+        data object DeleteCancelled : Event
+
+        data class DeleteCompleted(
+            val localCleanupFailed: Boolean
+        ) : Event
+
+        data class DeleteFailed(val message: String) : Event
     }
 
     sealed interface Effect {
@@ -58,6 +80,8 @@ class AccountSettingsMachine(
         ) : Effect
 
         data class NotifyProvider(val user: PasskeyUser) : Effect
+
+        data object DeleteAccount : Effect
     }
 
     data class Transition(
@@ -67,7 +91,8 @@ class AccountSettingsMachine(
 
     data class Actors(
         val updateAccountProfile: suspend (String) -> PasskeyUser,
-        val signalAccountMetadata: suspend (PasskeyUser) -> Unit
+        val signalAccountMetadata: suspend (PasskeyUser) -> Unit,
+        val deleteAccount: suspend () -> Boolean
     )
 
     private val _state = MutableStateFlow(initialState)
@@ -107,6 +132,25 @@ class AccountSettingsMachine(
                     actors.signalAccountMetadata(effect.user)
                     send(Event.ProviderNotified)
                 }
+                Effect.DeleteAccount -> {
+                    try {
+                        send(
+                            Event.DeleteCompleted(
+                                actors.deleteAccount()
+                            )
+                        )
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (error: Throwable) {
+                        send(
+                            Event.DeleteFailed(
+                                (error as? AgentPleaseApiError)?.message
+                                    ?: error.message
+                                    ?: error.toString()
+                            )
+                        )
+                    }
+                }
             }
         }
     }
@@ -118,12 +162,16 @@ class AccountSettingsMachine(
                     when (on) {
                         is Event.SaveRequested ->
                             saveTransition(from.user, on)
+                        Event.DeleteRequested ->
+                            Transition(State.ConfirmingDeletion(from.user))
                         else -> Transition(from)
                     }
                 is State.Saved ->
                     when (on) {
                         is Event.SaveRequested ->
                             saveTransition(from.user, on)
+                        Event.DeleteRequested ->
+                            Transition(State.ConfirmingDeletion(from.user))
                         Event.Dismissed ->
                             Transition(State.Editing(from.user, null))
                         else -> Transition(from)
@@ -147,6 +195,33 @@ class AccountSettingsMachine(
                             Transition(State.Saved(from.user))
                         else -> Transition(from)
                     }
+                is State.ConfirmingDeletion ->
+                    when (on) {
+                        Event.DeleteConfirmed ->
+                            Transition(
+                                State.Deleting(from.user),
+                                Effect.DeleteAccount
+                            )
+                        Event.DeleteCancelled ->
+                            Transition(State.Editing(from.user, null))
+                        else -> Transition(from)
+                    }
+                is State.Deleting ->
+                    when (on) {
+                        is Event.DeleteCompleted ->
+                            Transition(
+                                State.Deleted(
+                                    from.user,
+                                    on.localCleanupFailed
+                                )
+                            )
+                        is Event.DeleteFailed ->
+                            Transition(
+                                State.Editing(from.user, on.message)
+                            )
+                        else -> Transition(from)
+                    }
+                is State.Deleted -> Transition(from)
             }
 
         private fun saveTransition(
@@ -223,5 +298,30 @@ fun liveAccountSettingsActors(
                     // Provider metadata updates are best-effort.
                 }
             }
+        },
+        deleteAccount = {
+            val result = TransitionTransportMachine.perform(
+                TransitionTransportMachine.Request.User(
+                    transition = UserTransition.AccountDelete,
+                    userId = userId
+                ),
+                transport
+            )
+            if (result !is UserTransitionResult.AccountDeleted) {
+                throw AgentPleaseApiError(
+                    statusCode = 200,
+                    body = result.toString(),
+                    message = "Unexpected account deletion response."
+                )
+            }
+            var localCleanupFailed = false
+            try {
+                ConversationStore(
+                    context.applicationContext
+                ).deleteAllForUser(userId)
+            } catch (_: Throwable) {
+                localCleanupFailed = true
+            }
+            localCleanupFailed
         }
     )

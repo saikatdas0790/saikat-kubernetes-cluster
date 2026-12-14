@@ -447,6 +447,59 @@ describe('worker transition endpoint', () => {
     });
   });
 
+  test('deletes the account and clears the session cookie', async () => {
+    const userId = crypto.randomUUID();
+    const currentTime = Date.now();
+    const commands: CapturedCommand[] = [];
+    const environment = {
+      ...env,
+      USER: {
+        getByName: () => ({
+          transition: async (command: CapturedCommand) => {
+            commands.push(command);
+            if (command.type === 'account.delete') {
+              return { ok: true, kind: 'accountDeleted' };
+            }
+            throw new Error(`Unexpected command: ${command.type}`);
+          }
+        })
+      }
+    } as unknown as typeof env;
+    const cookie = `agent_please_session=${await sealSessionValue(env, {
+      sessionId: 'session-id',
+      userId,
+      expiresAt: currentTime + 60_000
+    })}`;
+
+    const response = await runWorker(
+      new Request(`https://agentp.lease/user/${userId}/transition`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', cookie },
+        body: JSON.stringify({
+          type: 'account.delete',
+          payload: {}
+        })
+      }),
+      environment,
+      currentTime
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      type: 'account.deleted',
+      payload: {}
+    });
+    expect(response.headers.get('set-cookie')).toContain(
+      'agent_please_session=;'
+    );
+    expect(response.headers.get('set-cookie')).toContain('Max-Age=0');
+    expect(commands[0]).toMatchObject({
+      type: 'account.delete',
+      userId,
+      sessionId: 'session-id'
+    });
+  });
+
   test('reports a missing login challenge', async () => {
     const response = await postTransition(crypto.randomUUID(), {
       type: 'login.submitted',

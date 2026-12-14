@@ -76,6 +76,45 @@ class AccountSettingsMachineTest {
     }
 
     @Test
+    fun accountDeletionRequiresConfirmationAndCompletes() {
+        val confirming = AccountSettingsMachine.transition(
+            from = AccountSettingsMachine.State.Editing(user, null),
+            on = AccountSettingsMachine.Event.DeleteRequested
+        )
+        assertEquals(
+            AccountSettingsMachine.State.ConfirmingDeletion(user),
+            confirming.state
+        )
+
+        val deleting = AccountSettingsMachine.transition(
+            from = confirming.state,
+            on = AccountSettingsMachine.Event.DeleteConfirmed
+        )
+        assertEquals(
+            AccountSettingsMachine.State.Deleting(user),
+            deleting.state
+        )
+        assertEquals(
+            AccountSettingsMachine.Effect.DeleteAccount,
+            deleting.effect
+        )
+
+        val deleted = AccountSettingsMachine.transition(
+            from = deleting.state,
+            on = AccountSettingsMachine.Event.DeleteCompleted(
+                localCleanupFailed = true
+            )
+        )
+        assertEquals(
+            AccountSettingsMachine.State.Deleted(
+                user,
+                localCleanupFailed = true
+            ),
+            deleted.state
+        )
+    }
+
+    @Test
     fun updateFailureSurfacesTheServerError() {
         val transition = AccountSettingsMachine.transition(
             from = AccountSettingsMachine.State.Saving(user),

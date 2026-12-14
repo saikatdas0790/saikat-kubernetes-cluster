@@ -10,6 +10,9 @@ public final class AccountSettingsMachine {
         case saving(PasskeyUser)
         case notifyingProvider(PasskeyUser)
         case saved(PasskeyUser)
+        case confirmingDeletion(PasskeyUser)
+        case deleting(PasskeyUser)
+        case deleted(PasskeyUser, localCleanupFailed: Bool)
     }
 
     public nonisolated enum Event: Sendable {
@@ -18,11 +21,17 @@ public final class AccountSettingsMachine {
         case updateFailed(String)
         case providerNotified
         case dismissed
+        case deleteRequested
+        case deleteConfirmed
+        case deleteCancelled
+        case deleteCompleted(Bool)
+        case deleteFailed(String)
     }
 
     public nonisolated enum Effect: Equatable, Sendable {
         case update(accountName: String)
         case notifyProvider(PasskeyUser)
+        case deleteAccount
     }
 
     public nonisolated struct Transition: Equatable, Sendable {
@@ -42,6 +51,7 @@ public final class AccountSettingsMachine {
         public var signalAccountMetadata: @MainActor (
             _ user: PasskeyUser
         ) async -> Void
+        public var deleteAccount: @MainActor () async throws -> Bool
 
         public init(
             updateAccountProfile: @escaping @MainActor (
@@ -49,10 +59,14 @@ public final class AccountSettingsMachine {
             ) async throws -> PasskeyUser,
             signalAccountMetadata: @escaping @MainActor (
                 _ user: PasskeyUser
-            ) async -> Void
+            ) async -> Void,
+            deleteAccount: @escaping @MainActor () async throws -> Bool = {
+                false
+            }
         ) {
             self.updateAccountProfile = updateAccountProfile
             self.signalAccountMetadata = signalAccountMetadata
+            self.deleteAccount = deleteAccount
         }
     }
 
@@ -116,6 +130,31 @@ public final class AccountSettingsMachine {
             transition = Transition(
                 state: .editing(user, errorMessage: nil)
             )
+        case let (.editing(user, _), .deleteRequested),
+             let (.saved(user), .deleteRequested):
+            transition = Transition(
+                state: .confirmingDeletion(user)
+            )
+        case let (.confirmingDeletion(user), .deleteConfirmed):
+            transition = Transition(
+                state: .deleting(user),
+                effect: .deleteAccount
+            )
+        case let (.confirmingDeletion(user), .deleteCancelled):
+            transition = Transition(
+                state: .editing(user, errorMessage: nil)
+            )
+        case let (.deleting(user), .deleteCompleted(localCleanupFailed)):
+            transition = Transition(
+                state: .deleted(
+                    user,
+                    localCleanupFailed: localCleanupFailed
+                )
+            )
+        case let (.deleting(user), .deleteFailed(message)):
+            transition = Transition(
+                state: .editing(user, errorMessage: message)
+            )
         default:
             transition = Transition(state: state)
         }
@@ -143,6 +182,19 @@ public final class AccountSettingsMachine {
             case let .notifyProvider(user):
                 await actors.signalAccountMetadata(user)
                 send(.providerNotified)
+            case .deleteAccount:
+                do {
+                    let localCleanupFailed =
+                        try await actors.deleteAccount()
+                    send(.deleteCompleted(localCleanupFailed))
+                } catch is CancellationError {
+                    return
+                } catch {
+                    let message =
+                        (error as? AgentPleaseAPIError)?.message
+                        ?? error.localizedDescription
+                    send(.deleteFailed(message))
+                }
             }
         }
     }
@@ -186,6 +238,31 @@ extension AccountSettingsMachine.Actors {
                 } catch {
                     // Provider metadata updates are best-effort.
                 }
+            },
+            deleteAccount: {
+                guard case .accountDeleted = try await transport.perform(
+                    .accountDelete,
+                    userID: userID
+                ) else {
+                    throw AgentPleaseAPIError(
+                        statusCode: 200,
+                        body: nil,
+                        message: "The server returned an unexpected account deletion response."
+                    )
+                }
+                var localCleanupFailed = false
+                do {
+                    try await ConversationStore.shared.deleteAll(
+                        userID: userID
+                    )
+                } catch {
+                    localCleanupFailed = true
+                }
+                for cookie in HTTPCookieStorage.shared.cookies ?? []
+                where cookie.name == "agent_please_session" {
+                    HTTPCookieStorage.shared.deleteCookie(cookie)
+                }
+                return localCleanupFailed
             }
         )
     }

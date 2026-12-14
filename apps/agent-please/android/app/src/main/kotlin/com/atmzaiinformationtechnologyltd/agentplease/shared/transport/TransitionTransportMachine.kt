@@ -1,6 +1,8 @@
 package com.atmzaiinformationtechnologyltd.agentplease.shared.transport
 
 import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.generated.infrastructure.Serializer
+import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.generated.models.AccountDeletedResponse
+import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.generated.models.AccountDeleteRequest
 import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.generated.models.AccountProfileUpdatedResponse
 import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.generated.models.AccountProfileUpdateRequest
 import com.atmzaiinformationtechnologyltd.agentplease.shared.transport.generated.models.AccountProfileUpdateRequestPayload
@@ -286,6 +288,12 @@ class TransitionTransportMachine(
                                                     request.transition.displayName
                                             )
                                         )
+                                    UserTransition.AccountDelete ->
+                                        AccountDeleteRequest(
+                                            type = AccountDeleteRequest.Type
+                                                .accountPeriodDelete,
+                                            payload = emptyMap<String, Any>()
+                                        )
                                     is UserTransition.LiveSessionRequested ->
                                         LiveSessionRequestedRequest(
                                             type = LiveSessionRequestedRequest
@@ -489,6 +497,15 @@ class TransitionTransportMachine(
                                                         .AccountProfileUpdated(
                                                             actual.payload.user
                                                         )
+                                                )
+                                            )
+                                        )
+                                    is AccountDeletedResponse ->
+                                        Transition(
+                                            State.Succeeded(
+                                                Result.User(
+                                                    UserTransitionResult
+                                                        .AccountDeleted
                                                 )
                                             )
                                         )

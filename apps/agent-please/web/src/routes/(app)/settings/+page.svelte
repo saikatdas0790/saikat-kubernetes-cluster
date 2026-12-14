@@ -17,6 +17,13 @@
   );
   const errorMessage = $derived($snapshot.context.errorMessage);
   const isSaved = $derived($snapshot.matches('saved'));
+  const isDeleting = $derived($snapshot.matches('deleting'));
+  const deletionErrorMessage = $derived(
+    $snapshot.context.deletionErrorMessage
+  );
+  const localDataCleanupFailed = $derived(
+    $snapshot.context.localDataCleanupFailed
+  );
 
   $effect(() => {
     if ($snapshot.matches('saved')) {
@@ -51,13 +58,14 @@
     />
   </div>
 
-  <form
-    class="settings-form"
-    onsubmit={(event) => {
-      event.preventDefault();
-      send({ type: 'save.requested', accountName });
-    }}
-  >
+  {#if !$snapshot.matches('deleted')}
+    <form
+      class="settings-form"
+      onsubmit={(event) => {
+        event.preventDefault();
+        send({ type: 'save.requested', accountName });
+      }}
+    >
     <label>
       <span>Account name <code>user.name + user.displayName</code></span>
       <input
@@ -87,7 +95,67 @@
     <button class="primary-button" type="submit" disabled={isSaving}>
       {isSaving ? 'Saving…' : 'Save account details'}
     </button>
-  </form>
+    </form>
+  {/if}
+
+  {#if $snapshot.matches('deleted')}
+    <section class="settings-form" aria-live="polite">
+      <h2>Account deleted</h2>
+      <p>
+        Your account and server-side data have been deleted, and this device
+        has been signed out.
+      </p>
+      {#if localDataCleanupFailed}
+        <p class="error-message" role="alert">
+          Local conversation history could not be removed automatically.
+          Clear this site's storage in your browser settings.
+        </p>
+      {/if}
+      <a class="primary-link" href="/">Return to sign in</a>
+    </section>
+  {:else}
+    <section class="danger-zone" aria-labelledby="delete-heading">
+      <h2 id="delete-heading">Delete account</h2>
+      <p>
+        Permanently delete your passkey account, sessions, device links,
+        and server-side data. This cannot be undone.
+      </p>
+      {#if deletionErrorMessage}
+        <p class="error-message" role="alert">
+          {deletionErrorMessage}
+        </p>
+      {/if}
+      {#if $snapshot.matches('confirmingDeletion')}
+        <p><strong>Are you sure?</strong></p>
+        <div class="danger-actions">
+          <button
+            class="danger-button"
+            type="button"
+            disabled={isDeleting}
+            onclick={() => send({ type: 'delete.confirmed' })}
+          >
+            {isDeleting ? 'Deleting…' : 'Yes, delete my account'}
+          </button>
+          <button
+            class="secondary-button"
+            type="button"
+            onclick={() => send({ type: 'delete.cancelled' })}
+          >
+            Cancel
+          </button>
+        </div>
+      {:else}
+        <button
+          class="danger-button"
+          type="button"
+          disabled={isSaving}
+          onclick={() => send({ type: 'delete.requested' })}
+        >
+          Delete account
+        </button>
+      {/if}
+    </section>
+  {/if}
 </section>
 
 <style>
@@ -204,6 +272,66 @@
   }
 
   .primary-button:disabled {
+    cursor: progress;
+    opacity: 0.7;
+  }
+
+  .danger-zone {
+    display: grid;
+    gap: 0.9rem;
+    padding: 1.5rem;
+    border: 1px solid var(--error-text-color);
+    border-radius: 1.25rem;
+    background: var(--card-background);
+  }
+
+  .danger-zone h2,
+  .danger-zone p {
+    margin: 0;
+  }
+
+  .danger-zone p {
+    color: var(--muted-text-color);
+    line-height: 1.5;
+  }
+
+  .danger-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
+  .danger-button,
+  .secondary-button,
+  .primary-link {
+    justify-self: start;
+    padding: 0.75rem 1rem;
+    border-radius: 999px;
+    font: inherit;
+    font-weight: 800;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .danger-button {
+    border: 0;
+    background: var(--error-text-color);
+    color: var(--page-background);
+  }
+
+  .secondary-button {
+    border: 1px solid var(--border-color);
+    background: transparent;
+    color: var(--text-color);
+  }
+
+  .primary-link {
+    background: var(--accent-color);
+    color: var(--accent-text-color);
+  }
+
+  .danger-button:disabled,
+  .secondary-button:disabled {
     cursor: progress;
     opacity: 0.7;
   }

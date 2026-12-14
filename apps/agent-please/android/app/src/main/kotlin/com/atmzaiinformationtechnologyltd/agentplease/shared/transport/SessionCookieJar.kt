@@ -61,6 +61,7 @@ internal class CookieJarMachine(
     sealed interface Event {
         data object RestoreRequested : Event
         data class Restored(val cookies: List<CookieRecord>) : Event
+        data object Cleared : Event
         data class ResponseReceived(
             val url: HttpUrl,
             val cookies: List<CookieRecord>,
@@ -127,6 +128,11 @@ internal class CookieJarMachine(
                     Event.RestoreRequested -> Transition(from)
                     is Event.Restored ->
                         Transition(State.Ready(on.cookies))
+                    Event.Cleared ->
+                        Transition(
+                            State.Ready(emptyList()),
+                            listOf(Effect.Persist(emptyList()))
+                        )
                     is Event.ResponseReceived -> {
                         val merged = from.cookies
                             .filterNot { stored ->
@@ -218,6 +224,12 @@ class SessionCookieJar(context: Context) : CookieJar {
             )
         )
         return deliveredCookies
+    }
+
+    @Synchronized
+    fun clear() {
+        machine.send(CookieJarMachine.Event.Cleared)
+        deliveredCookies = emptyList()
     }
 
     private companion object {

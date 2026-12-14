@@ -87,6 +87,45 @@ struct AccountSettingsMachineTests {
     }
 
     @Test
+    func accountDeletionConfirmsAndCompletes() async throws {
+        var deleteCount = 0
+        let machine = AccountSettingsMachine(
+            user: user,
+            actors: AccountSettingsMachine.Actors(
+                updateAccountProfile: { _ in user },
+                signalAccountMetadata: { _ in },
+                deleteAccount: {
+                    deleteCount += 1
+                    return true
+                }
+            )
+        )
+
+        machine.send(.deleteRequested)
+        guard case .confirmingDeletion = machine.state else {
+            Issue.record("Expected account deletion confirmation")
+            return
+        }
+        machine.send(.deleteConfirmed)
+        try await waitForSettingsState(machine) { settings in
+            if case .deleted = settings.state {
+                true
+            } else {
+                false
+            }
+        }
+
+        #expect(deleteCount == 1)
+        guard case let .deleted(_, localCleanupFailed) =
+            machine.state
+        else {
+            Issue.record("Expected the deleted state")
+            return
+        }
+        #expect(localCleanupFailed)
+    }
+
+    @Test
     func updateFailureKeepsTheUserInTheEditor() async throws {
         let machine = AccountSettingsMachine(
             user: user,

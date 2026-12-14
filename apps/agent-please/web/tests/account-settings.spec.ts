@@ -93,6 +93,47 @@ test('account settings saves WebAuthn metadata and signals the provider', async 
   ]);
 });
 
+test('account settings deletes the account after confirmation', async ({
+  page
+}) => {
+  await signIn(page);
+  let deleteRequest: Record<string, unknown> | null = null;
+  await page.route('**/user/*/transition', async (route) => {
+    const request = route.request().postDataJSON() as {
+      type: string;
+      payload: Record<string, unknown>;
+    };
+    if (request.type === 'account.delete') {
+      deleteRequest = request;
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          type: 'account.deleted',
+          payload: {}
+        })
+      });
+      return;
+    }
+    await route.continue();
+  });
+
+  await page.goto('/settings');
+  await page.getByRole('button', { name: 'Delete account' }).click();
+  await page.getByRole('button', { name: 'Yes, delete my account' }).click();
+
+  await expect(
+    page.getByRole('heading', { name: 'Account deleted' })
+  ).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'Return to sign in' })
+  ).toBeVisible();
+  expect(deleteRequest).toMatchObject({
+    type: 'account.delete',
+    payload: {}
+  });
+});
+
 test('account settings surfaces the server error', async ({ page }) => {
   await signIn(page);
   await page.route('**/user/*/transition', async (route) => {

@@ -3817,6 +3817,16 @@ class ConversationStore(context: Context) {
         }
     }
 
+    fun deleteAllForUser(userId: String) {
+        synchronized(lock) {
+            write(
+                read().filterNot {
+                    it.userId == userId
+                }
+            )
+        }
+    }
+
     private fun read(): List<ConversationRecord> {
         if (!file.exists()) {
             return emptyList()

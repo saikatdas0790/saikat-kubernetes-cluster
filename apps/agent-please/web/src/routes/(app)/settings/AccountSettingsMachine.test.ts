@@ -1,6 +1,7 @@
 import { createActor, waitFor } from 'xstate';
 import { describe, expect, test } from 'vitest';
 import type { PasskeyUser } from '#lib/authTypes.js';
+import type { ConversationStore } from '../../_components/LiveConversationMachine.js';
 import {
   accountSettingsMachine,
   signalWebAuthnAccountMetadata
@@ -63,6 +64,35 @@ describe('account settings machine', () => {
         accountName: 'Ada Lovelace'
       }
     ]);
+    actor.stop();
+  });
+
+  test('deletes the account and local conversation history', async () => {
+    const deletedUsers: string[] = [];
+    const conversationStore = {
+      async deleteAllForUser(userId: string) {
+        deletedUsers.push(userId);
+      }
+    } as unknown as ConversationStore;
+    const actor = createActor(accountSettingsMachine, {
+      input: {
+        user,
+        fetch: async () =>
+          jsonResponse({
+            type: 'account.deleted',
+            payload: {}
+          }),
+        conversationStore
+      }
+    }).start();
+
+    actor.send({ type: 'delete.requested' });
+    expect(actor.getSnapshot().matches('confirmingDeletion')).toBe(true);
+    actor.send({ type: 'delete.confirmed' });
+
+    await waitFor(actor, (snapshot) => snapshot.matches('deleted'));
+    expect(deletedUsers).toEqual([user.id]);
+    expect(actor.getSnapshot().context.localDataCleanupFailed).toBe(false);
     actor.stop();
   });
 

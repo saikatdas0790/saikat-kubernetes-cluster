@@ -35,6 +35,7 @@ public nonisolated enum UserTransition: Sendable {
     case sessionRead
     case sessionEnded
     case accountProfileUpdate(name: String, displayName: String)
+    case accountDelete
     case liveSessionRequested(
         LiveConversationMachine.SessionRequest,
         sdpOffer: String?
@@ -61,6 +62,7 @@ public nonisolated enum UserTransitionResult: Sendable {
     case sessionRead(AuthMachine.User)
     case sessionEnded
     case accountProfileUpdated(AuthMachine.User)
+    case accountDeleted
     case liveSessionCreated(LiveConversationMachine.Session)
     case liveSessionFailed(LiveConversationMachine.TransportFailure)
     case pairingStarted(DeviceEnrollmentMachine.StartedPairing)
@@ -301,6 +303,13 @@ public nonisolated struct TransitionTransportMachine: TransitionTransport {
                     )
                 )
             )
+        case .accountDelete:
+            .account_period_delete(
+                Components.Schemas.AccountDeleteRequest(
+                    _type: .account_period_delete,
+                    payload: .init()
+                )
+            )
         case let .liveSessionRequested(request, sdpOffer):
             .live_period_session_period_requested(
                 Components.Schemas.LiveSessionRequestedRequest(
@@ -397,6 +406,8 @@ public nonisolated struct TransitionTransportMachine: TransitionTransport {
             .sessionEnded
         case let .account_period_profile_period_updated(value):
             .accountProfileUpdated(user(from: value.payload.user))
+        case .account_period_deleted:
+            .accountDeleted
         case let .live_period_session_period_created(value):
             .liveSessionCreated(try liveSession(from: value.payload, request: request))
         case let .live_period_session_period_failed(value):

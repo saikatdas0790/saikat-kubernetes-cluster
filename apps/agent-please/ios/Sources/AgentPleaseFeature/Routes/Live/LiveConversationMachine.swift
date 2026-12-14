@@ -3766,6 +3766,13 @@ public actor ConversationStore {
         try write(conversations)
     }
 
+    public func deleteAll(userID: String) throws {
+        let conversations = try read().filter {
+            $0.userID != userID
+        }
+        try write(conversations)
+    }
+
     private func read() throws -> [SavedConversation] {
         guard FileManager.default.fileExists(atPath: fileURL.path) else {
             return []

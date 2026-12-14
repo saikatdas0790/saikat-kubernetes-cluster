@@ -196,6 +196,18 @@ describe('transition request machine', () => {
     });
   });
 
+  test('parses an account deletion request', async () => {
+    await expect(
+      parseTransition({
+        type: 'account.delete',
+        payload: {}
+      })
+    ).resolves.toEqual({
+      type: 'account.delete',
+      payload: {}
+    });
+  });
+
   test('rejects invalid account profile updates', async () => {
     await expect(
       parseTransition({

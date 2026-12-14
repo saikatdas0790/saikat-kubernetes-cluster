@@ -33,4 +33,8 @@ export class Pairing extends DurableObject<WorkerEnvironment> {
     }
     return result;
   }
+
+  async deleteAll(): Promise<void> {
+    await this.ctx.storage.deleteAll();
+  }
 }

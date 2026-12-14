@@ -43,7 +43,8 @@ fun AccountSettingsRoute(
     transportActors: TransportActors,
     onBack: () -> Unit,
     onUserUpdated: (PasskeyUser) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onAccountDeleted: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -64,6 +65,7 @@ fun AccountSettingsRoute(
         onEvent = machine::send,
         onBack = onBack,
         onUserUpdated = onUserUpdated,
+        onAccountDeleted = onAccountDeleted,
         modifier = modifier
     )
 }
@@ -74,23 +76,32 @@ fun AccountSettingsScreen(
     onEvent: (AccountSettingsMachine.Event) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    onUserUpdated: (PasskeyUser) -> Unit = {}
+    onUserUpdated: (PasskeyUser) -> Unit = {},
+    onAccountDeleted: () -> Unit = {}
 ) {
     val currentUser = when (state) {
         is AccountSettingsMachine.State.Editing -> state.user
         is AccountSettingsMachine.State.Saving -> state.user
         is AccountSettingsMachine.State.NotifyingProvider -> state.user
         is AccountSettingsMachine.State.Saved -> state.user
+        is AccountSettingsMachine.State.ConfirmingDeletion -> state.user
+        is AccountSettingsMachine.State.Deleting -> state.user
+        is AccountSettingsMachine.State.Deleted -> state.user
     }
     var accountName by remember { mutableStateOf(currentUser.name) }
     val isSaving =
         state is AccountSettingsMachine.State.Saving ||
             state is AccountSettingsMachine.State.NotifyingProvider
+    val isDeleting =
+        state is AccountSettingsMachine.State.Deleting
 
     LaunchedEffect(state) {
         if (state is AccountSettingsMachine.State.Saved) {
             accountName = state.user.name
             onUserUpdated(state.user)
+        }
+        if (state is AccountSettingsMachine.State.Deleted) {
+            onAccountDeleted()
         }
     }
 
@@ -169,7 +180,7 @@ fun AccountSettingsScreen(
                     )
                 )
             },
-            enabled = !isSaving,
+            enabled = !isSaving && !isDeleting,
             modifier = Modifier.fillMaxWidth()
         ) {
             if (isSaving) {
@@ -180,6 +191,75 @@ fun AccountSettingsScreen(
                 Text("Saving…")
             } else {
                 Text("Save account details")
+            }
+        }
+        if (state is AccountSettingsMachine.State.Deleted) {
+            Text(
+                text = "Account deleted"
+                    + if (state.localCleanupFailed) {
+                        ". Local conversation history could not be removed."
+                    } else {
+                        "."
+                    },
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.bodyMedium
+            )
+        } else {
+            Text(
+                text = "Delete account",
+                style = MaterialTheme.typography.titleMedium
+            )
+            Text(
+                text = "Permanently delete your passkey account, " +
+                    "sessions, device links, and server-side data. " +
+                    "This cannot be undone.",
+                style = MaterialTheme.typography.bodyMedium
+            )
+            if (state is AccountSettingsMachine.State.ConfirmingDeletion) {
+                Text(
+                    text = "Are you sure?",
+                    style = MaterialTheme.typography.titleSmall
+                )
+                Button(
+                    onClick = {
+                        onEvent(
+                            AccountSettingsMachine.Event.DeleteConfirmed
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Yes, delete my account")
+                }
+                TextButton(
+                    onClick = {
+                        onEvent(
+                            AccountSettingsMachine.Event.DeleteCancelled
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Cancel")
+                }
+            } else {
+                Button(
+                    onClick = {
+                        onEvent(
+                            AccountSettingsMachine.Event.DeleteRequested
+                        )
+                    },
+                    enabled = !isSaving && !isDeleting,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    if (isDeleting) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.width(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Deleting…")
+                    } else {
+                        Text("Delete account")
+                    }
+                }
             }
         }
     }
