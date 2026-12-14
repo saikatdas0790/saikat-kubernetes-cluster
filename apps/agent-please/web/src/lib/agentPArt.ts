@@ -55,6 +55,10 @@ export const agentPArt = {
     src: '/agent-p/agent-p-3d-account-settings.webp',
     alt: 'Agent P presenting an account card and a key'
   },
+  accountDeletion: {
+    src: '/agent-p/agent-p-3d-account-deletion.webp',
+    alt: 'Agent P erasing the details from an account card'
+  },
   fixingServer: {
     src: '/agent-p/agent-p-3d-fixing-server.webp',
     alt: 'Agent P repairing a small server'

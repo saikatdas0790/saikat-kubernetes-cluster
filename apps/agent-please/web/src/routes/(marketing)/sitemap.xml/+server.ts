@@ -1,4 +1,9 @@
-import { capabilities, investorPage, marketingSite } from '#lib/marketingContent.js';
+import {
+  capabilities,
+  investorPage,
+  legalPages,
+  marketingSite
+} from '#lib/marketingContent.js';
 
 export const prerender = true;
 
@@ -15,7 +20,11 @@ export function GET() {
       path: `/capabilities/${capability.slug}`,
       updatedAt: capability.updatedAt
     })),
-    { path: '/investors', updatedAt: investorPage.updatedAt }
+    { path: '/investors', updatedAt: investorPage.updatedAt },
+    ...Object.values(legalPages).map((page) => ({
+      path: page.path,
+      updatedAt: page.updatedAt
+    }))
   ];
   const urls = pages
     .map(

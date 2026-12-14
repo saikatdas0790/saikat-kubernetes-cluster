@@ -11,6 +11,7 @@ All Agent Please source lives in this directory so the product can move to anoth
 - `windows/` — native Rust/WinUI Reactor app.
 - `linux/` — native Rust egui/eframe app.
 - `brand/` — cross-platform brand strategy, design tokens, source artwork, motion contracts, and generation prompts.
+- `store/` — store-listing privacy declarations, reviewer access notes, and submission checklist aligned with the shipped apps.
 
 Read `brand/AGENTS.md` before changing product UI or creating brand assets. Cluster-specific deployment declarations remain in `kubernetes/apps/agent-please-*`; moving the product to another cluster or repository requires moving or recreating those declarations and the root tooling paths that reference them.
 

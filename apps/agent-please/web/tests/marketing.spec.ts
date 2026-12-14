@@ -3,6 +3,7 @@ import {
   agentPStory,
   capabilities,
   investorPage,
+  legalPages,
   marketingSite
 } from '../src/lib/marketingContent.ts';
 
@@ -114,6 +115,58 @@ test('the investor overview is public and describes the product thesis', async (
   ).toBeVisible();
 });
 
+for (const page of Object.values(legalPages)) {
+  test(`the ${page.path} trust page is public and has unique metadata`, async ({
+    page: browserPage
+  }) => {
+    await browserPage.goto(page.path);
+
+    await expect(browserPage).toHaveTitle(page.title);
+    await expect(
+      browserPage.locator('meta[name="description"]')
+    ).toHaveAttribute('content', page.description);
+    await expect(
+      browserPage.locator('link[rel="canonical"]')
+    ).toHaveAttribute('href', `${marketingSite.url}${page.path}`);
+    await expect(
+      browserPage.locator('main h1')
+    ).toBeVisible();
+    await expect(
+      browserPage.getByRole('navigation', { name: 'On this page' })
+    ).toBeVisible();
+    await expect(
+      browserPage.locator('footer').getByRole('link', {
+        name: 'Privacy policy'
+      })
+    ).toBeVisible();
+  });
+}
+
+test('the account-deletion resource is reachable without the mobile app', async ({
+  page
+}) => {
+  await page.goto('/account-deletion');
+
+  await expect(
+    page.getByRole('heading', {
+      level: 1,
+      name: 'Delete your account and your data.'
+    })
+  ).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'Open Agent Please settings' })
+  ).toHaveAttribute('href', '/settings');
+  await expect(
+    page.getByRole('link', { name: 'Sign in to Agent Please' })
+  ).toHaveAttribute('href', '/login');
+  await expect(
+    page.getByRole('link', { name: 'Email a deletion request' })
+  ).toHaveAttribute(
+    'href',
+    'mailto:agent-please@atmz.ai?subject=Agent%20Please%20account%20deletion'
+  );
+});
+
 test('the sitemap covers every public capability without exposing app routes', async ({
   request
 }) => {
@@ -129,7 +182,8 @@ test('the sitemap covers every public capability without exposing app routes', a
     ...capabilities.map(
       (capability) => `/capabilities/${capability.slug}`
     ),
-    '/investors'
+    '/investors',
+    ...Object.values(legalPages).map((page) => page.path)
   ];
 
   for (const path of publicPaths) {

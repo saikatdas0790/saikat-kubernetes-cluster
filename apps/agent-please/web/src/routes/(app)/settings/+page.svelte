@@ -156,6 +156,14 @@
       {/if}
     </section>
   {/if}
+
+  <section class="legal-links" aria-labelledby="legal-heading">
+    <h2 id="legal-heading">Privacy and legal</h2>
+    <a href="/privacy">Privacy policy</a>
+    <a href="/terms">Terms of service</a>
+    <a href="/account-deletion">Account deletion instructions</a>
+    <a href="/support">Support</a>
+  </section>
 </section>
 
 <style>
@@ -276,11 +284,34 @@
     opacity: 0.7;
   }
 
+  .legal-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 1.25rem;
+    align-items: center;
+    padding: 1.25rem 1.5rem;
+    border: 1px solid var(--border-color);
+    border-radius: 1.25rem;
+    background: var(--card-background);
+  }
+
+  .legal-links h2 {
+    width: 100%;
+    margin: 0 0 0.25rem;
+    font-size: 1.1rem;
+  }
+
+  .legal-links a {
+    color: var(--accent-color);
+    font-weight: 700;
+    text-underline-offset: 0.2em;
+  }
+
   .danger-zone {
     display: grid;
     gap: 0.9rem;
     padding: 1.5rem;
-    border: 1px solid var(--error-text-color);
+    border: 1px solid var(--error-color);
     border-radius: 1.25rem;
     background: var(--card-background);
   }
@@ -315,7 +346,7 @@
 
   .danger-button {
     border: 0;
-    background: var(--error-text-color);
+    background: var(--error-color);
     color: var(--page-background);
   }
 
@@ -346,7 +377,7 @@
 
   .error-message {
     background: var(--error-background);
-    color: var(--error-text-color);
+    color: var(--error-color);
   }
 
   .success-message {

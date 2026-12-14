@@ -105,6 +105,27 @@ public struct AccountSettingsScreen: View {
                     )
                 }
             }
+
+            Section("Privacy and legal") {
+                Link(
+                    "Privacy policy",
+                    destination: URL(string: "https://agentp.lease/privacy")!
+                )
+                Link(
+                    "Terms of service",
+                    destination: URL(string: "https://agentp.lease/terms")!
+                )
+                Link(
+                    "Account deletion instructions",
+                    destination: URL(
+                        string: "https://agentp.lease/account-deletion"
+                    )!
+                )
+                Link(
+                    "Support",
+                    destination: URL(string: "https://agentp.lease/support")!
+                )
+            }
         }
         .navigationTitle("Settings")
         .confirmationDialog(

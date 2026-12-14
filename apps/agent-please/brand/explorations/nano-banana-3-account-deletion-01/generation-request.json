@@ -1,0 +1,13 @@
+{
+  "identityPrompt": "Use the panda character in the reference image and preserve the design exactly: round black panda ears, black eye patches shaped like a subtle spy mask, oversized glossy anime eyes with teal irises and bright highlights, natural black-and-white coat, short black tuxedo jacket with satin lapels, white shirt front and cuffs, tiny black bow tie, coral pocket square, one small gold P pin, visible cream belly, short arms, and small rounded paws. Premium 3D animated-feature style, 2.5-head-tall chibi proportions, soft tactile fur, soft warm studio lighting, clean silhouette, transparent background. No text, no logos, no weapons, no existing character likeness, no extra fingers, no claws, no white outline, no outer glow, no drop shadow.",
+  "posePrompt": "Full-body pose holding one small rounded account card in one paw and a soft white eraser in the other, gently erasing the card's two plain soft teal account lines so the card is becoming blank. The eraser physically touches the card, and both props are held naturally, with no floating objects. Warm calm expression, looking at the viewer, as if confirming that the person can remove their account details. No readable text, no logos, no flames, no trash, no warning symbols, no extra fingers. Keep both feet visible with generous clear space around the silhouette.",
+  "referenceAssetPaths": [
+    "apps/agent-please/brand/agent-p/agent-p-reference.jpg"
+  ],
+  "output": {
+    "aspectRatio": "1:1",
+    "imageSize": "2K",
+    "background": "TRANSPARENT",
+    "format": "image/png"
+  }
+}

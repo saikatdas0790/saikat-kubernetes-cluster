@@ -18,6 +18,8 @@ When a feature changes, update the relevant capability entry and its `updatedAt`
 
 Every public page uses `SeoHead.svelte` for a unique title, description, canonical URL, Open Graph/Twitter metadata, and JSON-LD. The `(marketing)` route group prerenders public pages; the root remains server-rendered because it reads the session. `MarketingShell.svelte` owns public navigation and footer links, and `src/routes/+page.svelte` owns the signed-out landing page. Keep these public pages usable without JavaScript beyond the links and content, and validate their metadata and sitemap coverage in Playwright.
 
+Public trust pages live at `/privacy`, `/terms`, `/support`, and `/account-deletion`. Their metadata comes from `legalPages` in `marketingContent.ts`, and all four are in `sitemap.xml` and the marketing footer. The account-deletion page is the store-required web resource: it links signed-in users to the real deletion flow and gives people who uninstalled the app a support path. Web, iOS, and Android settings link the public trust pages. Keep the policy aligned with the actual permissions, storage, provider routing, retention periods, and deletion behavior; do not add generic legal claims the product cannot support.
+
 ## Live conversation
 
 The authenticated home screen starts a full-duplex conversation through `LiveConversationMachine`. Session creation uses the existing `/user/<uuid>/transition` proxy with `live.session.requested`; there is no separate live API. Provider order and credential vending live in the User Durable Object.

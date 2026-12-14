@@ -1,0 +1,75 @@
+{
+  "batch": "nano-banana-3-account-deletion-01",
+  "generatedAt": "2026-12-14T08:36:49+04:00",
+  "provider": "Google Cloud Gemini Enterprise Agent Platform (Vertex AI)",
+  "account": "saikat@atmz.ai",
+  "serviceAccount": "agent-please-live@saikat-1-510608.iam.gserviceaccount.com",
+  "project": "saikat-1-510608",
+  "location": "global",
+  "model": "Nano Banana 3",
+  "modelResource": "gemini-nano-banana-3",
+  "api": "generateContent",
+  "sourcePromptKey": "imagePrompts.candidPoseLibrary.poses.agent-p-3d-account-deletion",
+  "identityPrompt": "Use the panda character in the reference image and preserve the design exactly: round black panda ears, black eye patches shaped like a subtle spy mask, oversized glossy anime eyes with teal irises and bright highlights, natural black-and-white coat, short black tuxedo jacket with satin lapels, white shirt front and cuffs, tiny black bow tie, coral pocket square, one small gold P pin, visible cream belly, short arms, and small rounded paws. Premium 3D animated-feature style, 2.5-head-tall chibi proportions, soft tactile fur, soft warm studio lighting, clean silhouette, transparent background. No text, no logos, no weapons, no existing character likeness, no extra fingers, no claws, no white outline, no outer glow, no drop shadow.",
+  "posePrompt": "Full-body pose holding one small rounded account card in one paw and a soft white eraser in the other, gently erasing the card's two plain soft teal account lines so the card is becoming blank. The eraser physically touches the card, and both props are held naturally, with no floating objects. Warm calm expression, looking at the viewer, as if confirming that the person can remove their account details. No readable text, no logos, no flames, no trash, no warning symbols, no extra fingers. Keep both feet visible with generous clear space around the silhouette.",
+  "referenceAssetPaths": [
+    "apps/agent-please/brand/agent-p/agent-p-reference.jpg"
+  ],
+  "output": {
+    "aspectRatio": "1:1",
+    "imageSize": "2K",
+    "background": "TRANSPARENT",
+    "format": "image/png"
+  },
+  "assets": [
+    {
+      "path": "agent-p-3d-account-deletion-01.png",
+      "width": 2048,
+      "height": 2048,
+      "hasAlpha": true,
+      "sha256": "b9d32735ea3f3f1e7f1e2a8a8a88b6b8c8dfed580894ae4a5aaf5eb40dd55c8d",
+      "approvalStatus": "rejected",
+      "reviewedBy": "gemini-3.8-flash",
+      "review": "Rejected: the account card and key float detached from the character, and the visual concept does not clearly communicate account deletion.",
+      "automatedReview": {
+        "alpha_extrema": [0, 255],
+        "corner_alpha": [0, 0, 2, 2],
+        "usable": false
+      }
+    },
+    {
+      "path": "agent-p-3d-account-deletion-02.png",
+      "width": 2048,
+      "height": 2048,
+      "hasAlpha": true,
+      "sha256": "67b3e42c800f7fc5797a4dcf11eff49b15ffbee9b94129a85f287e94e60d97b4",
+      "approvalStatus": "candidate",
+      "reviewedBy": "gemini-3.8-flash",
+      "review": "Clean character and props, but the key and card imply access or check-in more strongly than account deletion.",
+      "automatedReview": {
+        "alpha_extrema": [0, 255],
+        "corner_alpha": [0, 0, 0, 3],
+        "usable": true
+      }
+    },
+    {
+      "path": "agent-p-3d-account-deletion-03.png",
+      "width": 2048,
+      "height": 2048,
+      "hasAlpha": true,
+      "sha256": "eedf729fc927765d4ea65428bdee2ea5912d6fac6e547070f015a9acc21522c0",
+      "approvalStatus": "approved",
+      "reviewedBy": "gemini-3.8-flash",
+      "review": "Selected for the clear, calm card-erasing concept and clean character, attire, paws, and silhouette.",
+      "automatedReview": {
+        "alpha_extrema": [0, 255],
+        "corner_alpha": [2, 0, 0, 7],
+        "usable": true
+      }
+    }
+  ],
+  "exports": {
+    "web": "apps/agent-please/web/static/agent-p/agent-p-3d-account-deletion.webp"
+  },
+  "motionStudy": "Not required; erasing the account-card details communicates deletion without animation."
+}

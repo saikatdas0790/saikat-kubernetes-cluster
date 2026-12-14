@@ -71,6 +71,13 @@
           <a href="/login">Sign in</a>
           <a href="/link">Link a device</a>
           <a href="/investors">Our thesis</a>
+          <a href="/support">Support</a>
+        </div>
+        <div>
+          <h2>Trust</h2>
+          <a href="/privacy">Privacy policy</a>
+          <a href="/terms">Terms of service</a>
+          <a href="/account-deletion">Delete your account</a>
         </div>
       </nav>
     </div>

@@ -33,7 +33,38 @@ export const marketingSite = {
   title: 'Agent Please — Your personal agent, on your side',
   description:
     'A private, cross-platform personal agent for live conversation, shared visual context, and everyday help, designed around your interests rather than an engagement feed.',
-  updatedAt: '2026-12-13'
+  updatedAt: '2026-12-14'
+} as const;
+
+export const legalPages = {
+  privacy: {
+    path: '/privacy',
+    title: 'Privacy Policy — Agent Please',
+    description:
+      'How Agent Please handles passkeys, sessions, live audio and visual context, local transcripts, AI providers, retention, and account deletion.',
+    updatedAt: '2026-12-14'
+  },
+  terms: {
+    path: '/terms',
+    title: 'Terms of Service — Agent Please',
+    description:
+      'The terms for using Agent Please, including passkey accounts, AI limitations, live sharing, acceptable use, and account deletion.',
+    updatedAt: '2026-12-14'
+  },
+  support: {
+    path: '/support',
+    title: 'Support — Agent Please',
+    description:
+      'Get help with Agent Please accounts, passkeys, microphone, camera, screen sharing, conversation history, privacy, and account deletion.',
+    updatedAt: '2026-12-14'
+  },
+  accountDeletion: {
+    path: '/account-deletion',
+    title: 'Delete your account — Agent Please',
+    description:
+      'Delete your Agent Please account and associated data from the app or the web, with instructions for users who have uninstalled the app.',
+    updatedAt: '2026-12-14'
+  }
 } as const;
 
 export const agentPStory = {
@@ -244,14 +275,14 @@ export const capabilities: Capability[] = [
   {
     slug: 'account-settings',
     shortTitle: 'Account settings',
-    title: 'A sign-in name you can update',
+    title: 'Your account, under your control',
     summary:
-      'Set one account name used as both your WebAuthn user.name and displayName, then update it from settings without repeating account creation.',
+      'Set one sign-in name used by your passkeys, then update it from settings. You can also permanently delete your account and its associated data.',
     metaDescription:
-      'Set one WebAuthn account name used as both user.name and displayName, and let supported passkey providers refresh the sign-in name for existing passkeys.',
+      'Update the account name used by Agent Please passkeys and delete your account and associated data from web, iOS, or Android settings.',
     status: 'available',
     art: 'accountSettings',
-    updatedAt: '2026-12-12',
+    updatedAt: '2026-12-14',
     highlights: [
       {
         title: 'No sign-up detour',
@@ -277,6 +308,49 @@ export const capabilities: Capability[] = [
       {
         title: 'What stays the same',
         body: 'Your stable WebAuthn user handle does not change, and this is not a per-passkey rename. Provider support is best-effort, so the settings screen does not promise that every native chooser will update.'
+      },
+      {
+        title: 'Deletion is part of control',
+        body: 'Settings includes a confirmed account-deletion flow on web, iOS, and Android. It removes the account profile, passkeys, sessions, pairings, handoffs, live tickets, and local transcripts on the device where deletion completes. A public web resource explains the same path for people who have uninstalled the app.'
+      }
+    ]
+  },
+  {
+    slug: 'account-deletion',
+    shortTitle: 'Account deletion',
+    title: 'Leave with your data, not a support maze',
+    summary:
+      'Delete your Agent Please account from the app or the web. The flow removes server-side account records and the local transcripts on the device where you confirm deletion.',
+    metaDescription:
+      'Delete your Agent Please account and associated data from web, iOS, or Android, with a public web resource for users who have uninstalled the app.',
+    status: 'available',
+    art: 'accountDeletion',
+    updatedAt: '2026-12-14',
+    highlights: [
+      {
+        title: 'A real delete action',
+        description:
+          'A confirmed settings flow calls the account.delete transition and signs you out instead of merely hiding the profile.'
+      },
+      {
+        title: 'Associated records removed',
+        description:
+          'The backend removes the profile, passkeys, sessions, device pairings, pairing-rendezvous objects, desktop handoffs, live tickets, and account-scoped command records.'
+      },
+      {
+        title: 'A web path too',
+        description:
+          'The public account-deletion page explains how to sign in on the web, what is removed, and what remains local to other devices.'
+      }
+    ],
+    sections: [
+      {
+        title: 'Available in the apps and on the web',
+        body: 'Web, iOS, and Android each present the same confirmed deletion contract. The backend authenticates the request, deletes the account-scoped records, and clears the session cookie. The client then removes its local conversation store and returns to the signed-out state.'
+      },
+      {
+        title: 'Clear boundaries',
+        body: 'Local transcripts on other devices must be deleted there. AI providers may retain content under their own policies, and a third-party passkey provider is not deleted by removing Agent Please. The deletion page states those boundaries rather than implying that one button erases every copy everywhere.'
       }
     ]
   },

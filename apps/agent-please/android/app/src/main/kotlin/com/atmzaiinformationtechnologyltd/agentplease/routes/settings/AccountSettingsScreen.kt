@@ -28,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -89,6 +90,7 @@ fun AccountSettingsScreen(
         is AccountSettingsMachine.State.Deleted -> state.user
     }
     var accountName by remember { mutableStateOf(currentUser.name) }
+    val uriHandler = LocalUriHandler.current
     val isSaving =
         state is AccountSettingsMachine.State.Saving ||
             state is AccountSettingsMachine.State.NotifyingProvider
@@ -261,6 +263,44 @@ fun AccountSettingsScreen(
                     }
                 }
             }
+        }
+        Text(
+            text = "Privacy and legal",
+            style = MaterialTheme.typography.titleMedium
+        )
+        TextButton(
+            onClick = {
+                uriHandler.openUri("https://agentp.lease/privacy")
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Privacy policy")
+        }
+        TextButton(
+            onClick = {
+                uriHandler.openUri("https://agentp.lease/terms")
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Terms of service")
+        }
+        TextButton(
+            onClick = {
+                uriHandler.openUri(
+                    "https://agentp.lease/account-deletion"
+                )
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Account deletion instructions")
+        }
+        TextButton(
+            onClick = {
+                uriHandler.openUri("https://agentp.lease/support")
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Support")
         }
     }
 }

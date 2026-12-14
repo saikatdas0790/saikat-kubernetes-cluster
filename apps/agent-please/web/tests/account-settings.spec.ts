@@ -68,6 +68,12 @@ test('account settings saves WebAuthn metadata and signals the provider', async 
   });
 
   await page.goto('/settings');
+  await expect(
+    page.getByRole('link', { name: 'Privacy policy' })
+  ).toHaveAttribute('href', '/privacy');
+  await expect(
+    page.getByRole('link', { name: 'Account deletion instructions' })
+  ).toHaveAttribute('href', '/account-deletion');
   await page.getByLabel('Account name').fill('Ada Lovelace');
   await page.getByRole('button', { name: 'Save account details' }).click();
 
