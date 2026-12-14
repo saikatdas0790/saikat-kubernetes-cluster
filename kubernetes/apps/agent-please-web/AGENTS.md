@@ -1,6 +1,6 @@
 # Agent Please Web Deployment
 
-The SvelteKit source lives in `apps/agent-please/web`. The UI is served at `https://agentp.lease`; the build webhook is `https://agent-please-web-build.agentp.lease`.
+The SvelteKit source lives in `agent-please/agent-please` (the `apps/agent-please` submodule). The UI is served at `https://agentp.lease`; the build webhook is `https://agent-please-web-build.agentp.lease`. Shipwright clones the standalone repository directly, so builds do not depend on submodule checkout support. The push filter covers `web/`, `brand/`, and `VERSION`.
 
 The Deployment calls the workerd API through its in-cluster Service for session validation. The browser only talks to the SvelteKit origin, so the worker does not need CORS.
 

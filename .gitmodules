@@ -1,0 +1,3 @@
+[submodule "apps/agent-please"]
+	path = apps/agent-please
+	url = git@github.com:agent-please/agent-please.git

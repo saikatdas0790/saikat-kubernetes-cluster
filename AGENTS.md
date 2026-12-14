@@ -31,6 +31,20 @@ Keep either path declarative; a scheduling guard is not a substitute for a hard 
 
 **Non-Flux exceptions (CoreDNS manifests only):** `kubectl apply -f` the committed `coredns-*-topology.yaml` files after node changes. Commit first.
 
+## Agent Please Submodule
+
+`apps/agent-please` is a submodule of `agent-please/agent-please`. Clone with
+`--recurse-submodules`, or run `git submodule update --init --recursive` in an
+existing checkout. Make product changes inside the submodule, commit and push
+them there, then commit the updated gitlink in this repository. The standalone
+repository owns its `VERSION`, app source, local tasks, and release tooling.
+
+Cluster deployment declarations stay under `kubernetes/apps/agent-please-*`.
+The Shipwright Build clones the standalone repository directly, so production
+builds do not depend on submodule checkout support. The parent mise tasks and
+Docker build contexts continue to use `apps/agent-please`; the backend build
+task copies the generated worker bundle into the deployment manifests.
+
 ## Core Architecture Principles
 
 ### 0. Kubernetes-Native First

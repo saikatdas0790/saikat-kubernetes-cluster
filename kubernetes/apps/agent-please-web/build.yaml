@@ -7,14 +7,14 @@ spec:
   source:
     type: Git
     git:
-      url: https://github.com/saikatdas0790/saikat-kubernetes-cluster.git
+      url: https://github.com/agent-please/agent-please.git
       revision: main
   strategy:
     name: buildkit
     kind: ClusterBuildStrategy
   paramValues:
     - name: dockerfile
-      value: apps/agent-please/web/Dockerfile.buildkit
+      value: web/Dockerfile.buildkit
     - name: cache
       value: registry
   output:

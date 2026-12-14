@@ -43,9 +43,9 @@ description = "Build the Agent Please container image locally"
 depends = ["container-system-start"]
 run = '''
 if [[ "$(uname)" == "Darwin" ]]; then
-  exec container build -f apps/agent-please/web/Dockerfile.buildkit -t docker.io/test/agent-please-web:latest --platform linux/amd64 --cpus 17 --memory 40gb .
+  exec container build -f apps/agent-please/web/Dockerfile.buildkit --build-arg APP_ROOT=apps/agent-please -t docker.io/test/agent-please-web:latest --platform linux/amd64 --cpus 17 --memory 40gb .
 else
-  exec podman build -f apps/agent-please/web/Dockerfile.buildkit -t docker.io/test/agent-please-web:latest --platform linux/amd64 .
+  exec podman build -f apps/agent-please/web/Dockerfile.buildkit --build-arg APP_ROOT=apps/agent-please -t docker.io/test/agent-please-web:latest --platform linux/amd64 .
 fi
 '''
 

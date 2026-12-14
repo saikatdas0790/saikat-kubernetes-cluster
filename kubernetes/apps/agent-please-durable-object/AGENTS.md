@@ -1,8 +1,8 @@
 # Agent Please Durable Object deployment
 
-Clustered workerd deployment for the Agent Please backend. The Worker bundle is built from `apps/agent-please/durable-object` with esbuild and committed at `dist/worker.js`; the upstream no-bundle runtime does not transpile TypeScript or resolve npm packages.
+Clustered workerd deployment for the Agent Please backend. The Worker bundle is built from the `apps/agent-please` submodule's `durable-object/` source with esbuild and committed at `dist/worker.js`; the upstream no-bundle runtime does not transpile TypeScript or resolve npm packages.
 
-Run `mise run agent-please-durable-object-build` after changing backend source and commit the regenerated bundle with the source. The bundle externalizes only `cloudflare:workers`, which workerd provides.
+Run `mise run agent-please-durable-object-build` after changing backend source and commit the regenerated bundle with the source and updated submodule gitlink. The build task copies the standalone repo's local `dist/worker.js` into this directory. The bundle externalizes only `cloudflare:workers`, which workerd provides.
 
 The production `wrangler.json` is a SOPS-encrypted Secret named `agent-please-durable-object-config`, mounted at `/app/wrangler.json`. It contains the WebAuthn relying-party configuration, `CHALLENGE_COOKIE_SECRET`, live-provider order/relay settings, the Vertex service-account JSON, AWS caller/role settings, the Azure API key, and the `USER` and `PAIRING` Durable Object bindings/migrations. The worker bundle is a generated ConfigMap mounted at `/app/dist/worker.js`. Reloader restarts the Deployment when the config or credentials Secret changes.
 

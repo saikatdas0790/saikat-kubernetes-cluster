@@ -4,10 +4,10 @@ dir = "apps/agent-please/durable-object"
 run = "npm ci"
 
 [agent-please-durable-object-build]
-description = "Bundle the Agent Please Durable Object worker for workerd"
+description = "Bundle the Agent Please Durable Object worker and stage it for deployment"
 depends = ["agent-please-durable-object-install"]
 dir = "apps/agent-please/durable-object"
-run = "npm run build"
+run = "npm run build && mkdir -p ../../../kubernetes/apps/agent-please-durable-object/dist && cp dist/worker.js ../../../kubernetes/apps/agent-please-durable-object/dist/worker.js"
 
 [agent-please-durable-object-check]
 description = "Type-check the Agent Please Durable Object backend"
@@ -25,7 +25,7 @@ run = "npm test"
 description = "Type-check, test, and bundle the Agent Please Durable Object backend"
 depends = ["agent-please-durable-object-install"]
 dir = "apps/agent-please/durable-object"
-run = "npm run check && npm test && npm run build"
+run = "npm run check && npm test && npm run build && mkdir -p ../../../kubernetes/apps/agent-please-durable-object/dist && cp dist/worker.js ../../../kubernetes/apps/agent-please-durable-object/dist/worker.js"
 
 [agent-please-durable-object-browser-test]
 description = "Run the Agent Please passkey registration browser test"
