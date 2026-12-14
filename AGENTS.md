@@ -124,19 +124,23 @@ Select the latest stable release compatible with the cluster. When a deployment 
 
 ### Dependency Update Discovery
 
-Renovate manages version updates for application dependencies (npm, Gradle/Android,
-SwiftPM/iOS), Dockerfiles, GitHub Actions, mise tools, Ansible dependencies, and the
-infrastructure releases and images below. Keep GitHub vulnerability alerts enabled
-independently of version updates.
+Renovate manages version updates for the website's npm dependencies, Dockerfiles,
+GitHub Actions, mise tools, Ansible dependencies, and the infrastructure releases
+and images below. Agent Please's application dependencies are managed in
+`agent-please/agent-please`, not through the `apps/agent-please` submodule. Keep
+GitHub vulnerability alerts enabled independently of version updates.
 Dependabot also opens daily PRs for npm, Python, GitHub Actions, Dockerfile,
-Gradle/Android, and SwiftPM/iOS updates for visibility. Only Renovate auto-merges
-its own PRs; do not enable auto-merge for Dependabot PRs.
+Gradle/Android, SwiftPM/iOS, and Cargo updates in the repositories that own those
+manifests. Only Renovate auto-merges its own PRs; do not enable auto-merge for
+Dependabot PRs.
 
 [Renovate-managed auto-merge](https://docs.renovatebot.com/key-concepts/automerge/)
 squash-merges updates after reported CI checks pass and refreshes branches behind
-`main`. Infrastructure Releases (Linux) and Website Checks run on PRs.
-GitHub does not independently require those checks: a missing check is not a
-failure. Flux continues writing image tags directly to `main`.
+`main`. Infrastructure Releases (Linux) and Website Checks run on PRs. Website
+Checks checks out the Agent Please submodule recursively because it validates
+the app source; keep that when editing the workflow. GitHub does not independently
+require those checks: a missing check is not a failure. Flux continues writing
+image tags directly to `main`.
 
 **Automerge is universal (Hard Rule).** Never add per-package `automerge: false`,
 `dependencyDashboardApproval`, or similar opt-outs. If an upgrade needs
