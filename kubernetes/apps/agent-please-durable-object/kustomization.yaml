@@ -5,9 +5,12 @@ resources:
   - namespace.yaml
   - workload.yaml
   - credentials.sops.yaml
-  - wrangler.sops.yaml
+  - secrets.sops.yaml
   - reference-grant.yaml
 configMapGenerator:
   - name: agent-please-durable-object-project
     files:
       - worker.js=dist/worker.js
+  - name: agent-please-durable-object-wrangler
+    files:
+      - wrangler.json=wrangler.json

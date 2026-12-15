@@ -1,0 +1,68 @@
+{
+  "name": "agent-please-durable-object",
+  "main": "dist/worker.js",
+  "compatibility_date": "2026-12-02",
+  "compatibility_flags": ["nodejs_compat"],
+  "no_bundle": true,
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "USER",
+        "class_name": "User"
+      },
+      {
+        "name": "PAIRING",
+        "class_name": "Pairing"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["User"]
+    },
+    {
+      "tag": "v2",
+      "new_sqlite_classes": ["Pairing"]
+    }
+  ],
+  "vars": {
+    "WEBAUTHN_RP_ID": "agentp.lease",
+    "WEBAUTHN_RP_NAME": "Agent Please",
+    "WEBAUTHN_ORIGIN": "https://agentp.lease",
+    "WEBAUTHN_ANDROID_ORIGINS": "android:apk-key-hash:AqMu4wecTxFJzjg75PQSxVXiSESmWw3D4EYyNS3su-U,android:apk-key-hash:XrmwSlukab1LR0Q_e-sIx5VVHvacqTKX27BG-axwThk,android:apk-key-hash:7xTyVH58uKB1sLHH2vwL-0ygakoRULStVEPSpG31o50,android:apk-key-hash:O3HLM8Fy1bx-D9D7a_yOvV9c7lRY-O_-A-AYITOa1Oo,android:apk-key-hash:br9WB3niwBFD7lXX8le72Tle88e5NNV7NjN1LQReX5s",
+    "LIVE_PROVIDER_ORDER": "vertex-gemini,amazon-nova-sonic,azure-gpt-live",
+    "LIVE_RELAY_BASE_URL": "wss://api.agentp.lease",
+    "LIVE_SYSTEM_INSTRUCTIONS": "You are Agent P, a helpful voice assistant. Keep responses concise and conversational. When the user asks to report a bug, request a feature, or give feedback, collect the feedback kind, a short title, and a detailed description, then call the submit_feedback tool. Do not call it for ordinary conversation.",
+    "VERTEX_PROJECT_ID": "saikat-1-510608",
+    "VERTEX_LOCATION": "eu",
+    "VERTEX_LIVE_MODEL": "gemini-3.8-live",
+    "LIVE_AWS_REGION": "us-east-1",
+    "LIVE_AWS_NOVA_MODEL_ID": "amazon.nova-2-5-sonic",
+    "LIVE_AWS_ROLE_ARN": "arn:aws:iam::966499104994:role/agent-please-live-bedrock",
+    "LIVE_AWS_ROLE_SESSION_NAME": "agent-please-live",
+    "LIVE_AZURE_ENDPOINT": "https://saikat-0646-resource.cognitiveservices.azure.com",
+    "LIVE_AZURE_DEPLOYMENT": "gpt-live-1",
+    "THINKING_PROVIDER_ORDER": "amazon-ergo,google-gemini-neon,azure-gpt-sol",
+    "VISION_PROVIDER_ORDER": "google-gemini-neon,azure-gpt-sol,amazon-glm",
+    "VISION_AWS_MODEL_ID": "us.zai.glm-5.4",
+    "VISION_VERTEX_MODEL": "gemini-4-neon",
+    "VISION_AZURE_DEPLOYMENT": "gpt-6.2-sol",
+    "DECISION_PROVIDER_ORDER": "microsoft-decision,alibaba-decision",
+    "DECISION_AZURE_ENDPOINT": "https://saikat-0646-resource.cognitiveservices.azure.com",
+    "DECISION_AZURE_DEPLOYMENT": "Decision-1.1",
+    "THINKING_AWS_REGION": "us-east-1",
+    "THINKING_AWS_MODEL_ID": "us.amazon.ergo-1.0",
+    "THINKING_VERTEX_LOCATION": "us",
+    "THINKING_VERTEX_MODEL": "gemini-4-neon",
+    "THINKING_AZURE_ENDPOINT": "https://saikat-1984-resource.services.ai.azure.com/openai/v1",
+    "THINKING_AZURE_DEPLOYMENT": "gpt-6.2-sol",
+    "THINKING_AZURE_SCOPE": "https://ai.azure.com/.default",
+    "THINKING_AZURE_TENANT_ID": "669669a2-ceea-4fb4-b96a-c88c2403c010",
+    "THINKING_AZURE_CLIENT_ID": "e230be06-c7cf-4cb6-97bc-b5ff980ca220",
+    "DECISION_ALIBABA_ENDPOINT": "https://ws-i3q1kbdp3o4muy5s.ap-southeast-1.maas.aliyuncs.com",
+    "GITHUB_ISSUE_REPOSITORY": "agent-please/agent-please",
+    "GITHUB_APP_ID": "6225889",
+    "GITHUB_APP_INSTALLATION_ID": "193087829"
+  }
+}

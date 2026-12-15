@@ -38,7 +38,7 @@ spec:
       containers:
         - name: workerd
           image: docker.io/cloudflare/workerd:1.20261210.1
-          args: [--experimental, '--cluster-addr=$(POD_IP):7000', --data-dir=/data]
+          args: [--experimental, '--cluster-addr=$(POD_IP):7000', --data-dir=/data, --env-file=/etc/workerd-secrets/secrets.env]
           ports:
             - name: http
               containerPort: 8787
@@ -87,6 +87,9 @@ spec:
               mountPath: /app/wrangler.json
               subPath: wrangler.json
               readOnly: true
+            - name: secrets
+              mountPath: /etc/workerd-secrets
+              readOnly: true
             - name: cluster-key
               mountPath: /etc/workerd
               readOnly: true
@@ -97,8 +100,14 @@ spec:
           configMap:
             name: agent-please-durable-object-project
         - name: config
+          configMap:
+            name: agent-please-durable-object-wrangler
+        - name: secrets
           secret:
             secretName: agent-please-durable-object-config
+            items:
+              - key: secrets.env
+                path: secrets.env
         - name: cluster-key
           secret:
             secretName: agent-please-durable-object-credentials
