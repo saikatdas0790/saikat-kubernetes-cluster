@@ -63,6 +63,11 @@
     "DECISION_ALIBABA_ENDPOINT": "https://ws-i3q1kbdp3o4muy5s.ap-southeast-1.maas.aliyuncs.com",
     "GITHUB_ISSUE_REPOSITORY": "agent-please/agent-please",
     "GITHUB_APP_ID": "6225889",
-    "GITHUB_APP_INSTALLATION_ID": "193087829"
+    "GITHUB_APP_INSTALLATION_ID": "193087829",
+    "BILLING_STARTER_CREDITS": "100",
+    "BILLING_RATE_CARD_JSON": "{\"live\":100,\"thinking\":20,\"vision\":20,\"decision\":5}",
+    "BILLING_APPLE_BUNDLE_ID": "com.atmzaiinformationtechnologyltd.agentpleaseios",
+    "BILLING_APPLE_ENVIRONMENT": "production",
+    "BILLING_GOOGLE_PACKAGE_NAME": "com.atmzaiinformationtechnologyltd.agentplease"
   }
 }
