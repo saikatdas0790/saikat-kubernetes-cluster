@@ -37,7 +37,7 @@ run = "npm run test:browser"
 description = "Run the Agent Please Durable Object backend locally"
 depends = [
   "agent-please-durable-object-install",
-  "secrets-check AGENT_PLEASE_CHALLENGE_COOKIE_SECRET AGENT_PLEASE_GITHUB_ISSUE_TOKEN VERTEX_SERVICE_ACCOUNT_JSON LIVE_AWS_ACCESS_KEY_ID LIVE_AWS_SECRET_ACCESS_KEY LIVE_AZURE_API_KEY",
+  "secrets-check AGENT_PLEASE_CHALLENGE_COOKIE_SECRET AGENT_PLEASE_GITHUB_APP_PRIVATE_KEY VERTEX_SERVICE_ACCOUNT_JSON LIVE_AWS_ACCESS_KEY_ID LIVE_AWS_SECRET_ACCESS_KEY LIVE_AZURE_API_KEY",
 ]
 run = "mise daemons restart agent-please-durable-object"
 

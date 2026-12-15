@@ -1,26 +1,31 @@
 [agent-please-ios-build]
 description = "Build the Agent Please Swift package"
+extends = "agent-please-native-build"
 dir = "apps/agent-please/ios"
 run = "swift build"
 
 [agent-please-ios-test]
 description = "Run Agent Please Swift state machine tests"
+extends = "agent-please-native-build"
 dir = "apps/agent-please/ios"
 run = "swift test"
 
 [agent-please-ios-checks]
 description = "Build and test the Agent Please Swift package"
+extends = "agent-please-native-build"
 dir = "apps/agent-please/ios"
 run = "swift build && swift test"
 
 [agent-please-ios-app-build]
 description = "Build the Agent Please iOS app for the simulator"
 dir = "apps/agent-please/ios"
+extends = "agent-please-native-build"
 run = "xcodebuild -project agent-please-ios.xcodeproj -scheme agent-please-ios -configuration Debug -derivedDataPath .build/xcode -destination \"generic/platform=iOS Simulator\" -skipPackagePluginValidation -skipMacroValidation -allowProvisioningUpdates build CODE_SIGNING_ALLOWED=YES"
 
 [agent-please-ios-app-run]
 description = "Build, install, and launch the Agent Please iOS app on the booted simulator"
 depends = ["agent-please-ios-app-build"]
+extends = "agent-please-native-build"
 dir = "apps/agent-please/ios"
 run = '''
 #!/usr/bin/env bash
@@ -37,6 +42,7 @@ SIMCTL_CHILD_AGENT_PLEASE_API_BASE_URL="${AGENT_PLEASE_API_BASE_URL:-http://loca
 
 [agent-please-ios-app-test]
 description = "Run Agent Please iOS UI tests on the booted simulator"
+extends = "agent-please-native-build"
 dir = "apps/agent-please/ios"
 run = '''
 #!/usr/bin/env bash
@@ -52,6 +58,7 @@ xcodebuild test -project agent-please-ios.xcodeproj -scheme AgentPleaseUITests -
 
 [agent-please-apple-transport-test]
 description = "Run the shared Apple WebRTC transport tests"
+extends = "agent-please-native-build"
 dir = "apps/agent-please/apple-transport"
 run = "swift test"
 
