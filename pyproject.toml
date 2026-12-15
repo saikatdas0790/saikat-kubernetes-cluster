@@ -21,7 +21,7 @@ dependencies = [
   "jsonpatch==1.48",
   "kubernetes==37.0.3",
   "pillow>=13.0.0",
-  "requests>=2.18.4",
+  "requests>=2.34.2",
   "yamllint>=1.38.0",
 ]
 
