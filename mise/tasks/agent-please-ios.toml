@@ -53,7 +53,22 @@ if [[ -z "$DEVICE_ID" ]]; then
   exit 1
 fi
 xcrun simctl privacy "$DEVICE_ID" grant microphone com.atmzaiinformationtechnologyltd.agentpleaseios
-xcodebuild test -project agent-please-ios.xcodeproj -scheme AgentPleaseUITests -configuration Debug -derivedDataPath .build/xcode -destination "id=$DEVICE_ID" -skipPackagePluginValidation -skipMacroValidation -allowProvisioningUpdates CODE_SIGNING_ALLOWED=YES
+xcodebuild test -project agent-please-ios.xcodeproj -scheme agent-please-ios -configuration Debug -derivedDataPath .build/xcode -destination "id=$DEVICE_ID" -skipPackagePluginValidation -skipMacroValidation -allowProvisioningUpdates CODE_SIGNING_ALLOWED=YES
+'''
+
+[agent-please-ios-billing-test]
+description = "Run the local StoreKit billing UI test on the booted simulator"
+extends = "agent-please-native-build"
+dir = "apps/agent-please/ios"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+DEVICE_ID=$(xcrun simctl list devices booted -j | jq -r '[.devices[][] | select(.state == "Booted") | .udid][0] // empty')
+if [[ -z "$DEVICE_ID" ]]; then
+  echo "Boot an iOS simulator first." >&2
+  exit 1
+fi
+xcodebuild test -project agent-please-ios.xcodeproj -scheme agent-please-ios -configuration Debug -derivedDataPath .build/xcode -destination "id=$DEVICE_ID" -only-testing:AgentPleaseUITests/BillingStoreKitUITests/testLocalStoreKitPurchaseUpdatesBillingUI -skipPackagePluginValidation -skipMacroValidation -allowProvisioningUpdates CODE_SIGNING_ALLOWED=YES
 '''
 
 [agent-please-apple-transport-test]
