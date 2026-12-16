@@ -119,6 +119,22 @@ xcodebuild -project agent-please-ios.xcodeproj \
   MARKETING_VERSION="$version" \
   CURRENT_PROJECT_VERSION="$version" \
   archive
+webrtc_version=$(jq -r '.pins[] | select(.identity == "webrtc") | .state.version' Package.resolved)
+webrtc_major="${webrtc_version%%.*}"
+webrtc_dsym_zip=".build/WebRTC-M${webrtc_major}-dSYM.zip"
+webrtc_dsym_dir=".build/WebRTC-M${webrtc_major}-dSYM"
+if [[ ! -f "$webrtc_dsym_zip" ]]; then
+  curl -fL "https://github.com/stasel/WebRTC/releases/download/${webrtc_version}/WebRTC-M${webrtc_major}-dSYM.zip" -o "$webrtc_dsym_zip"
+fi
+rm -rf "$webrtc_dsym_dir"
+unzip -q "$webrtc_dsym_zip" "WebRTC-ios-arm64.dSYM/*" -d "$webrtc_dsym_dir"
+mkdir -p "$archive_path/dSYMs"
+rm -rf "$archive_path/dSYMs/WebRTC-ios-arm64.dSYM"
+cp -R "$webrtc_dsym_dir/WebRTC-ios-arm64.dSYM" "$archive_path/dSYMs/"
+if [[ "${AGENT_PLEASE_RELEASE_DRY_RUN:-false}" == "true" ]]; then
+  echo "Archive created at $archive_path"
+  exit 0
+fi
 xcodebuild -exportArchive \
   -archivePath "$archive_path" \
   -exportOptionsPlist ExportOptions.plist \
