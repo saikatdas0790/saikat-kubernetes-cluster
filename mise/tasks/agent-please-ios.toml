@@ -127,6 +127,7 @@ webrtc_version=$(jq -r '.pins[] | select(.identity == "webrtc") | .state.version
 webrtc_major="${webrtc_version%%.*}"
 webrtc_dsym_zip=".build/WebRTC-M${webrtc_major}-dSYM.zip"
 webrtc_dsym_dir=".build/WebRTC-M${webrtc_major}-dSYM"
+mkdir -p .build
 if [[ ! -f "$webrtc_dsym_zip" ]]; then
   curl -fL "https://github.com/stasel/WebRTC/releases/download/${webrtc_version}/WebRTC-M${webrtc_major}-dSYM.zip" -o "$webrtc_dsym_zip"
 fi
