@@ -104,6 +104,10 @@ if [[ ! -f "$key_path" ]]; then
   echo "App Store Connect API key not found. Run: mise run agent-please-ios-signing-restore"
   exit 1
 fi
+export APP_STORE_CONNECT_API_KEY_ID="9HST3S269W"
+export APP_STORE_CONNECT_API_ISSUER_ID="0dd957d2-ba66-40a7-99a2-fd8eaade0ce5"
+export APP_STORE_CONNECT_API_KEY_PATH="$key_path"
+mise -C .. run agent-please-ios-signing-prune
 version="${AGENT_PLEASE_VERSION:-$(cat ../VERSION)}"
 archive_path="${TMPDIR:-/tmp}/agent-please-ios.xcarchive"
 xcodebuild -project agent-please-ios.xcodeproj \
