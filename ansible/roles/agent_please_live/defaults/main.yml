@@ -13,7 +13,7 @@ agent_please_live_aws_user_arn: "arn:aws:iam::{{ agent_please_live_aws_account_i
 agent_please_live_azure_resource_group: saikat-resource-group
 agent_please_live_azure_resource_name: saikat-0646-resource
 agent_please_live_azure_endpoint: https://saikat-0646-resource.cognitiveservices.azure.com
-agent_please_live_azure_deployment: gpt-live-1
+agent_please_live_azure_deployment: gpt-live-1.1
 agent_please_live_thinking_aws_region: us-east-1
 agent_please_live_thinking_aws_model_id: us.amazon.ergo-1.0
 agent_please_live_thinking_aws_base_model_id: amazon.ergo-1.0

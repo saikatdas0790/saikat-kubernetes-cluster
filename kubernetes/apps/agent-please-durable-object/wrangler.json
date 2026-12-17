@@ -42,7 +42,7 @@
     "LIVE_AWS_ROLE_ARN": "arn:aws:iam::966499104994:role/agent-please-live-bedrock",
     "LIVE_AWS_ROLE_SESSION_NAME": "agent-please-live",
     "LIVE_AZURE_ENDPOINT": "https://saikat-0646-resource.cognitiveservices.azure.com",
-    "LIVE_AZURE_DEPLOYMENT": "gpt-live-1",
+    "LIVE_AZURE_DEPLOYMENT": "gpt-live-1.1",
     "THINKING_PROVIDER_ORDER": "amazon-ergo,google-gemini-neon,azure-gpt-sol",
     "VISION_PROVIDER_ORDER": "google-gemini-neon,azure-gpt-sol,amazon-glm",
     "VISION_AWS_MODEL_ID": "us.zai.glm-5.4",
