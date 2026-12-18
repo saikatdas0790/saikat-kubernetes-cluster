@@ -43,9 +43,12 @@
 # * third-party services); that one is the cluster's own apex, regenerated from
 # * hosts.yml on every add/remove playbook.
 #
-# RE-RUNNING: a Completed Job never re-runs itself. After changing the records below,
-# delete the Job so Flux recreates it:
+# RE-RUNNING: a Completed Job never re-runs itself. Delete the Job BEFORE pushing the
+# ConfigMap change, so the push's reconcile recreates it (the webhook fires within
+# seconds):
 #   kubectl -n external-dns delete job pdns-static-records
+# Deleting it after that reconcile means waiting out the Kustomization's full 1h
+# interval before the records are applied.
 #
 # FORMAT: one record per line, pipe-separated:
 #   <zone>|<name>|<TYPE>|<ttl>|<content>

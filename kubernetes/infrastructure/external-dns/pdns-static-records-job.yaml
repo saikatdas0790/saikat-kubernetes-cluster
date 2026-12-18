@@ -13,7 +13,9 @@
 # this Job's ConfigMap does NOT change the Job's own spec, so there is no immutable-template
 # error to prompt you. Nothing will happen until the Job is deleted:
 #   kubectl -n external-dns delete job pdns-static-records
-# Flux then recreates it on the next reconcile (webhook within seconds of a push).
+# Do this BEFORE pushing the ConfigMap change: the push's reconcile is what recreates
+# it (webhook within seconds). Deleting it afterwards means waiting out the
+# Kustomization's full 1h interval.
 #
 # That silence is the trap: edit the ConfigMap, push, watch Flux report everything up to
 # date, and conclude the record is applied when it is not. If a record you added is not
