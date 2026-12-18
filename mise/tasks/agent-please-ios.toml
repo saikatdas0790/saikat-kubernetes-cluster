@@ -37,7 +37,7 @@ if [[ -z "$DEVICE_ID" ]]; then
 fi
 xcrun simctl install "$DEVICE_ID" .build/xcode/Build/Products/Debug-iphonesimulator/agent-please-ios.app
 SIMCTL_CHILD_AGENT_PLEASE_API_BASE_URL="${AGENT_PLEASE_API_BASE_URL:-http://localhost:8787}" \
-  xcrun simctl launch "$DEVICE_ID" com.atmzaiinformationtechnologyltd.agentpleaseios
+  xcrun simctl launch "$DEVICE_ID" com.atmzaiinformationtechnologyltd.agentpleaseios.debug
 '''
 
 [agent-please-ios-app-test]
@@ -52,7 +52,7 @@ if [[ -z "$DEVICE_ID" ]]; then
   echo "Boot an iOS simulator first." >&2
   exit 1
 fi
-xcrun simctl privacy "$DEVICE_ID" grant microphone com.atmzaiinformationtechnologyltd.agentpleaseios
+xcrun simctl privacy "$DEVICE_ID" grant microphone com.atmzaiinformationtechnologyltd.agentpleaseios.debug
 xcodebuild test -project agent-please-ios.xcodeproj -scheme agent-please-ios -configuration Debug -derivedDataPath .build/xcode -destination "id=$DEVICE_ID" -skipPackagePluginValidation -skipMacroValidation -allowProvisioningUpdates CODE_SIGNING_ALLOWED=YES
 '''
 
