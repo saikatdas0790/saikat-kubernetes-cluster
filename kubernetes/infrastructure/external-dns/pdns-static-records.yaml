@@ -80,3 +80,11 @@ data:
     # The enclosing double quotes are literal, not YAML decoration: they are what makes
     # this a valid TXT string, and they are preserved into PowerDNS.
     oleole.ai|oleole.ai|TXT|300|"v=spf1 include:_spf.google.com ~all"
+
+    # agentp.lease — Google Search Console domain verification, for the
+    # saikat@atmz.ai property. Apex TXT, so it lives here for the same reason as the
+    # oleole.ai records above: external-dns cannot own an apex record.
+    #
+    # One Google verification token per TXT value. The enclosing quotes are literal —
+    # they make this a single valid TXT string and are preserved into PowerDNS.
+    agentp.lease|agentp.lease|TXT|300|"google-site-verification=CgUf94Hi48kg35MaOFInQmg2C8y3PNfisCvo1CsvOEA"
