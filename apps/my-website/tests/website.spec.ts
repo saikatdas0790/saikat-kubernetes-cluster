@@ -159,7 +159,7 @@ test('all screens follow device appearance without JavaScript and retain readabl
   const page = await context.newPage();
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme });
-    for (const path of ['/', '/blog', '/projects', '/blog/posts/react-hooks-usestate', '/projects/entries/the-knotty-tales', '/missing']) {
+    for (const path of ['/', '/blog', '/projects', '/blog/posts/react-hooks-usestate', '/projects/entries/agent-please', '/projects/entries/the-knotty-tales', '/missing']) {
       await page.goto(path);
       const appearance = await page.evaluate(() => {
         const styles = getComputedStyle(document.body);
@@ -199,7 +199,7 @@ test('device appearance changes live and code blocks remain legible in both them
 test('mobile layouts contain cards media and code without horizontal page overflow', async ({ page }) => {
   for (const width of [320, 390, 768, 1280]) {
     await page.setViewportSize({ width, height: 844 });
-    for (const path of ['/', '/blog', '/projects', '/self-hosted', '/blog/posts/git-branching', '/projects/entries/the-knotty-tales', '/missing']) {
+    for (const path of ['/', '/blog', '/projects', '/self-hosted', '/blog/posts/git-branching', '/projects/entries/agent-please', '/projects/entries/the-knotty-tales', '/missing']) {
       await page.goto(path);
       const geometry = await page.evaluate(() => ({ viewport: document.documentElement.clientWidth, content: document.documentElement.scrollWidth }));
       expect(geometry.content, `${width}px ${path}`).toBeLessThanOrEqual(geometry.viewport);

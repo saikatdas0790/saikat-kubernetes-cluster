@@ -14,7 +14,7 @@
 
 <li class="project-card">
   <a href={entry.slug}>
-    <div class="project-cover"><img src="/assets/images/routes/projects/entries/{entry.coverPhoto}" alt="Screenshot of {entry.title}" width="1280" height="720" loading="lazy" /></div>
+    <div class="project-cover"><img src="/assets/images/routes/projects/entries/{entry.coverPhoto}" alt="Cover for {entry.title}" width="1280" height="720" loading="lazy" /></div>
     <div class="project-card-body">
       <p class="content-date">{formatDate(entry.startDate, true)} <span aria-hidden="true">—</span> {formatDate(entry.endDate, true)}</p>
       <h2>{entry.title}<span class="card-arrow" aria-hidden="true">↗</span></h2>
