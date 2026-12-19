@@ -12,12 +12,52 @@ run = "swift test"
 
 [agent-please-ios-checks]
 description = "Build and test the Agent Please Swift package"
+depends = ["agent-please-xcode-workspace-check"]
 extends = "agent-please-native-build"
 dir = "apps/agent-please/ios"
 run = "swift build && swift test"
 
+[agent-please-xcode-workspace-check]
+description = "Validate the Agent Please Xcode workspace references"
+run = '''
+python3 - <<'PY'
+from pathlib import Path
+import xml.etree.ElementTree as ElementTree
+
+workspace_path = Path("agent-please.xcworkspace")
+scheme_path = Path(
+    "apps/agent-please/ios/agent-please-ios.xcodeproj/xcshareddata/xcschemes/"
+    "agent-please-ios.xcscheme"
+)
+expected_configuration_path = Path(
+    "apps/agent-please/ios/StoreKit/AgentPlease.storekit"
+).resolve()
+
+storekit_reference = ElementTree.parse(scheme_path).find(
+    ".//StoreKitConfigurationFileReference"
+)
+if storekit_reference is None:
+    raise SystemExit("The iOS scheme has no StoreKit configuration reference")
+
+reference = storekit_reference.get("identifier")
+resolved_configuration_path = (workspace_path / reference).resolve()
+if resolved_configuration_path != expected_configuration_path:
+    raise SystemExit(
+        "The iOS scheme resolves StoreKit configuration to "
+        f"{resolved_configuration_path}, expected {expected_configuration_path}"
+    )
+if not resolved_configuration_path.is_file():
+    raise SystemExit(
+        f"StoreKit configuration not found at {resolved_configuration_path}"
+    )
+
+print(f"StoreKit configuration: {resolved_configuration_path}")
+PY
+'''
+
 [agent-please-ios-app-build]
 description = "Build the Agent Please iOS app for the simulator"
+depends = ["agent-please-xcode-workspace-check"]
 dir = "apps/agent-please/ios"
 extends = "agent-please-native-build"
 run = "xcodebuild -project agent-please-ios.xcodeproj -scheme agent-please-ios -configuration Debug -derivedDataPath .build/xcode -destination \"generic/platform=iOS Simulator\" -skipPackagePluginValidation -skipMacroValidation -allowProvisioningUpdates build CODE_SIGNING_ALLOWED=YES"
@@ -42,6 +82,7 @@ SIMCTL_CHILD_AGENT_PLEASE_API_BASE_URL="${AGENT_PLEASE_API_BASE_URL:-http://loca
 
 [agent-please-ios-app-test]
 description = "Run Agent Please iOS UI tests on the booted simulator"
+depends = ["agent-please-xcode-workspace-check"]
 extends = "agent-please-native-build"
 dir = "apps/agent-please/ios"
 run = '''
@@ -58,6 +99,7 @@ xcodebuild test -project agent-please-ios.xcodeproj -scheme agent-please-ios -co
 
 [agent-please-ios-billing-test]
 description = "Run the local StoreKit billing UI test on the booted simulator"
+depends = ["agent-please-xcode-workspace-check"]
 extends = "agent-please-native-build"
 dir = "apps/agent-please/ios"
 run = '''
@@ -95,6 +137,7 @@ echo "Restored App Store Connect API key to $key_path"
 
 [agent-please-ios-release]
 description = "Archive and upload the iOS app to App Store Connect"
+depends = ["agent-please-xcode-workspace-check"]
 dir = "apps/agent-please/ios"
 run = '''
 #!/usr/bin/env bash
