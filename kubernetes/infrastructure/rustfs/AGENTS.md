@@ -24,6 +24,30 @@ before retiring an old public hostname; confirm no external clients or unexpired
 presigned URLs still depend on it. Keep presigned URLs out of logs. In-cluster
 backups and Loki continue using Kubernetes Service DNS, not the public Gateway.
 
+## Upgrade gate: uniform erasure layout
+
+[RustFS 1.1.0](https://github.com/rustfs/rustfs/releases/tag/1.1.0) rejects
+storage pools whose drives-per-erasure-set counts differ, including the
+on-disk format. It also persists a cluster erasure-policy lock at
+`.rustfs.sys/config/erasure-ec-lock.json`; stripe width and STANDARD/RRS parity
+are immutable afterwards. Do not bypass the checks by setting
+`RUSTFS_ERASURE_SET_DRIVE_COUNT` or editing `format.json`.
+
+This cluster's pool 0 has three drives per set and pool 2 has five, both with
+STANDARD EC:1. It must stay on 1.0.7 until upstream explicitly supports this
+mixed-width layout or a separately reviewed data migration makes every pool
+uniform. Before retrying, verify the width from `xl.sets` in every pool's
+`format.json`, read the target release notes, and rehearse the restore path.
+
+To back out an attempted 1.1.0 rollout, restore the 1.0.7 chart and image tags
+in Git and let Flux roll both releases back sequentially. Preserve the PVs,
+PVCs, and all on-disk metadata; never force an image downgrade by deleting
+StatefulSets or jobs. Verify readiness, signed object reads/writes, bucket
+configuration, and a complete Azure backup. Stop and use an isolated restore if
+any 1.1.0-only feature gate listed in the
+[rolling-restart version floors](https://github.com/rustfs/rustfs/blob/1.1.0/docs/operations/rolling-restart.md#version-floors-that-break-mixed-version-fleets)
+was activated; a normal downgrade cannot read that data.
+
 ## Object encryption
 
 Create all new RustFS buckets through Flux-managed GitOps, never manually through
