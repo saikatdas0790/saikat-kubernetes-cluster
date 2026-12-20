@@ -1,0 +1,104 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: rustfs-v110-migrate-full
+  namespace: rustfs
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 172800
+  template:
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        topology.kubernetes.io/region: centralindia
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: copy-and-verify
+          image: rclone/rclone:1.76.0
+          command: [/bin/sh, -ec]
+          args:
+            - |
+              buckets='saikat-kubernetes-cluster-longhorn-volume-snapshot-backups
+              saikat-kubernetes-cluster-postgresql-base-backups-and-wal
+              saikat-kubernetes-loki-log-chunks-index-and-rules
+              saikat-personal-disk
+              workerd-v2'
+              failed=0
+              for bucket in $buckets; do
+                printf 'Copying bucket %s\n' "$bucket"
+                if ! rclone sync "source:$bucket" "dest:$bucket" \
+                  --metadata --ignore-checksum \
+                  --transfers 4 --checkers 8 \
+                  --retries 5 --retries-sleep 1m --low-level-retries 20 \
+                  --verbose; then
+                  printf 'Copy failed for bucket %s\n' "$bucket" >&2
+                  failed=1
+                fi
+              done
+              if [ "$failed" -ne 0 ]; then
+                exit "$failed"
+              fi
+              for bucket in $buckets; do
+                printf 'Verifying bucket %s byte-for-byte\n' "$bucket"
+                if ! rclone check "source:$bucket" "dest:$bucket" \
+                  --one-way --download \
+                  --retries 5 --retries-sleep 1m --low-level-retries 20 \
+                  --verbose; then
+                  printf 'Verification failed for bucket %s\n' "$bucket" >&2
+                  failed=1
+                fi
+              done
+              exit "$failed"
+          env:
+            - name: RCLONE_CONFIG
+              value: /dev/null
+            - name: RCLONE_CONFIG_SOURCE_TYPE
+              value: s3
+            - name: RCLONE_CONFIG_SOURCE_PROVIDER
+              value: Other
+            - name: RCLONE_CONFIG_SOURCE_ENDPOINT
+              value: http://rustfs-svc:9000
+            - name: RCLONE_CONFIG_SOURCE_REGION
+              value: us-east-1
+            - name: RCLONE_CONFIG_SOURCE_NO_CHECK_BUCKET
+              value: 'true'
+            - name: RCLONE_CONFIG_SOURCE_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: rustfs-credentials
+                  key: RUSTFS_ACCESS_KEY
+            - name: RCLONE_CONFIG_SOURCE_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: rustfs-credentials
+                  key: RUSTFS_SECRET_KEY
+            - name: RCLONE_CONFIG_DEST_TYPE
+              value: s3
+            - name: RCLONE_CONFIG_DEST_PROVIDER
+              value: Other
+            - name: RCLONE_CONFIG_DEST_ENDPOINT
+              value: http://rustfs-v110-svc:9000
+            - name: RCLONE_CONFIG_DEST_REGION
+              value: us-east-1
+            - name: RCLONE_CONFIG_DEST_NO_CHECK_BUCKET
+              value: 'true'
+            - name: RCLONE_CONFIG_DEST_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: rustfs-credentials
+                  key: RUSTFS_ACCESS_KEY
+            - name: RCLONE_CONFIG_DEST_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: rustfs-credentials
+                  key: RUSTFS_SECRET_KEY
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
