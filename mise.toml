@@ -21,7 +21,7 @@ kubectl = "latest"
 node = "latest"
 pitchfork = "latest"
 # * Apple's container runtime is declared in the machine-wide dotfiles on macOS.
-python = "3.15.2"
+python = "3.15.3"
 "rclone" = "latest"
 rg = "latest"
 "core:rust" = { version = "stable", targets = [
