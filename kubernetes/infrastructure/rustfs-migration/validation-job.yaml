@@ -1,0 +1,143 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: rustfs-v110-validate
+  namespace: rustfs
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 1200
+  template:
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        topology.kubernetes.io/region: centralindia
+      restartPolicy: Never
+      containers:
+        - name: validate
+          image: rustfs/rustfs:1.1.0
+          command: [/bin/sh, -ec]
+          args:
+            - |
+              service_url='http://rustfs-v110-svc:9000'
+              admin_url="$service_url/rustfs/admin/v3"
+              probe_name=".green-validation-$POD_NAME"
+
+              for bucket in \
+                saikat-kubernetes-cluster-longhorn-volume-snapshot-backups \
+                saikat-kubernetes-cluster-postgresql-base-backups-and-wal \
+                saikat-kubernetes-loki-log-chunks-index-and-rules \
+                saikat-personal-disk \
+                workerd-v2
+              do
+                printf 'Validating bucket %s\n' "$bucket"
+                curl --fail-with-body --silent --show-error --max-time 30 \
+                  --aws-sigv4 aws:amz:us-east-1:s3 \
+                  --variable '%RUSTFS_ACCESS_KEY' --variable '%RUSTFS_SECRET_KEY' \
+                  --expand-user '{{RUSTFS_ACCESS_KEY}}:{{RUSTFS_SECRET_KEY}}' \
+                  --head "$service_url/$bucket" >/dev/null
+                applied_encryption=$(curl --fail-with-body --silent --show-error --max-time 30 \
+                  --aws-sigv4 aws:amz:us-east-1:s3 \
+                  --variable '%RUSTFS_ACCESS_KEY' --variable '%RUSTFS_SECRET_KEY' \
+                  --expand-user '{{RUSTFS_ACCESS_KEY}}:{{RUSTFS_SECRET_KEY}}' \
+                  --request PUT --header 'x-amz-server-side-encryption: AES256' \
+                  --output /dev/null --write-out '%header{x-amz-server-side-encryption}' \
+                  --data-binary "$POD_NAME" "$service_url/$bucket/$probe_name")
+                test "$applied_encryption" = AES256
+                test "$(curl --fail-with-body --silent --show-error --max-time 30 \
+                  --aws-sigv4 aws:amz:us-east-1:s3 \
+                  --variable '%RUSTFS_ACCESS_KEY' --variable '%RUSTFS_SECRET_KEY' \
+                  --expand-user '{{RUSTFS_ACCESS_KEY}}:{{RUSTFS_SECRET_KEY}}' \
+                  "$service_url/$bucket/$probe_name")" = "$POD_NAME"
+                test "$(curl --fail-with-body --silent --show-error --max-time 30 \
+                  --aws-sigv4 aws:amz:us-east-1:s3 \
+                  --user "rustfs-azure-backup:$AZURE_BACKUP_SECRET_KEY" \
+                  "$service_url/$bucket/$probe_name")" = "$POD_NAME"
+                curl --fail-with-body --silent --show-error --max-time 30 \
+                  --aws-sigv4 aws:amz:us-east-1:s3 \
+                  --variable '%RUSTFS_ACCESS_KEY' --variable '%RUSTFS_SECRET_KEY' \
+                  --expand-user '{{RUSTFS_ACCESS_KEY}}:{{RUSTFS_SECRET_KEY}}' \
+                  --request DELETE "$service_url/$bucket/$probe_name" >/dev/null
+              done
+
+              printf 'Validating workerd IAM\n'
+              workerd_url="$service_url/workerd-v2/agent-please/durable-object/$probe_name"
+              curl --fail-with-body --silent --show-error --max-time 30 \
+                --aws-sigv4 aws:amz:us-east-1:s3 \
+                --user "workerd-agent-please:$WORKERD_SECRET_KEY" \
+                --request PUT --data-binary "$POD_NAME" "$workerd_url" >/dev/null
+              test "$(curl --fail-with-body --silent --show-error --max-time 30 \
+                --aws-sigv4 aws:amz:us-east-1:s3 \
+                --user "workerd-agent-please:$WORKERD_SECRET_KEY" \
+                "$workerd_url")" = "$POD_NAME"
+              curl --fail-with-body --silent --show-error --max-time 30 \
+                --aws-sigv4 aws:amz:us-east-1:s3 \
+                --user "workerd-agent-please:$WORKERD_SECRET_KEY" \
+                --request DELETE "$workerd_url" >/dev/null
+              forbidden_status=$(curl --no-fail-with-body --silent --show-error --max-time 30 \
+                --output /dev/null --write-out '%{http_code}' \
+                --aws-sigv4 aws:amz:us-east-1:s3 \
+                --user "workerd-agent-please:$WORKERD_SECRET_KEY" \
+                --request PUT --data-binary "$POD_NAME" "$service_url/workerd-v2/$probe_name")
+              test "$forbidden_status" = 403
+
+              printf 'Validating PhotoPrism IAM\n'
+              photoprism_url="$service_url/saikat-personal-disk/n5k3sl2g60cvrheo0erp9ul140/$probe_name"
+              curl --fail-with-body --silent --show-error --max-time 30 \
+                --aws-sigv4 aws:amz:us-east-1:s3 \
+                --user "photoprism-pilot:$PHOTOPRISM_PILOT_SECRET_KEY" \
+                --request PUT --data-binary "$POD_NAME" "$photoprism_url" >/dev/null
+              test "$(curl --fail-with-body --silent --show-error --max-time 30 \
+                --aws-sigv4 aws:amz:us-east-1:s3 \
+                --user "photoprism-pilot:$PHOTOPRISM_PILOT_SECRET_KEY" \
+                "$photoprism_url")" = "$POD_NAME"
+              curl --fail-with-body --silent --show-error --max-time 30 \
+                --aws-sigv4 aws:amz:us-east-1:s3 \
+                --user "photoprism-pilot:$PHOTOPRISM_PILOT_SECRET_KEY" \
+                --request DELETE "$photoprism_url" >/dev/null
+              forbidden_status=$(curl --no-fail-with-body --silent --show-error --max-time 30 \
+                --output /dev/null --write-out '%{http_code}' \
+                --aws-sigv4 aws:amz:us-east-1:s3 \
+                --user "photoprism-pilot:$PHOTOPRISM_PILOT_SECRET_KEY" \
+                --request PUT --data-binary "$POD_NAME" "$service_url/saikat-personal-disk/$probe_name")
+              test "$forbidden_status" = 403
+
+              printf 'Validating Google administrator policy\n'
+              google_policy=$(curl --fail-with-body --silent --show-error --max-time 30 \
+                --aws-sigv4 aws:amz:us-east-1:s3 \
+                --variable '%RUSTFS_ACCESS_KEY' --variable '%RUSTFS_SECRET_KEY' \
+                --expand-user '{{RUSTFS_ACCESS_KEY}}:{{RUSTFS_SECRET_KEY}}' \
+                "$admin_url/info-canned-policy?name=google-saikat-administrator")
+              case "$google_policy" in
+                *saikat@atmz.ai*) ;;
+                *) printf 'Google policy missing expected principal\n' >&2; exit 1 ;;
+              esac
+
+              printf 'Green validation completed\n'
+          envFrom:
+            - secretRef:
+                name: rustfs-credentials
+          env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: AZURE_BACKUP_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: rustfs-azure-backup
+                  key: rustfs-reader-secret-key
+            - name: WORKERD_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: agent-please-durable-object-provisioning
+                  key: secret-key
+            - name: PHOTOPRISM_PILOT_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: photoprism-pilot-provisioning
+                  key: secret-key
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
