@@ -1,0 +1,319 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: rustfs-v110-final-longhorn
+  namespace: rustfs
+spec:
+  suspend: true
+  backoffLimit: 1
+  activeDeadlineSeconds: 86400
+  template:
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        topology.kubernetes.io/region: centralindia
+      restartPolicy: Never
+      containers:
+        - name: final-sync
+          image: rclone/rclone:1.76.0
+          command: [/bin/sh, -ec]
+          args:
+            - |
+              printf 'Final sync of %s\n' "$BUCKET"
+              rclone sync "source:$BUCKET" "dest:$BUCKET" \
+                --metadata --ignore-checksum --s3-disable-checksum \
+                --transfers 32 --checkers 32 \
+                --retries 5 --retries-sleep 1m --low-level-retries 20 \
+                --verbose
+              rclone check "source:$BUCKET" "dest:$BUCKET" \
+                --one-way --download --s3-disable-checksum \
+                --checkers 32 --transfers 32 \
+                --retries 5 --retries-sleep 1m --low-level-retries 20 \
+                --verbose
+          envFrom:
+            - configMapRef:
+                name: rustfs-migration-rclone
+          env:
+            - name: BUCKET
+              value: saikat-kubernetes-cluster-longhorn-volume-snapshot-backups
+            - name: RCLONE_CONFIG_SOURCE_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: rustfs-credentials
+                  key: RUSTFS_ACCESS_KEY
+            - name: RCLONE_CONFIG_SOURCE_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: rustfs-credentials
+                  key: RUSTFS_SECRET_KEY
+            - name: RCLONE_CONFIG_DEST_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: rustfs-credentials
+                  key: RUSTFS_ACCESS_KEY
+            - name: RCLONE_CONFIG_DEST_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: rustfs-credentials
+                  key: RUSTFS_SECRET_KEY
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: rustfs-v110-final-postgresql
+  namespace: rustfs
+spec:
+  suspend: true
+  backoffLimit: 1
+  activeDeadlineSeconds: 86400
+  template:
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        topology.kubernetes.io/region: centralindia
+      restartPolicy: Never
+      containers:
+        - name: final-sync
+          image: rclone/rclone:1.76.0
+          command: [/bin/sh, -ec]
+          args:
+            - |
+              printf 'Final sync of %s\n' "$BUCKET"
+              rclone sync "source:$BUCKET" "dest:$BUCKET" \
+                --metadata --ignore-checksum --s3-disable-checksum \
+                --transfers 32 --checkers 32 \
+                --retries 5 --retries-sleep 1m --low-level-retries 20 \
+                --verbose
+              rclone check "source:$BUCKET" "dest:$BUCKET" \
+                --one-way --download --s3-disable-checksum \
+                --checkers 32 --transfers 32 \
+                --retries 5 --retries-sleep 1m --low-level-retries 20 \
+                --verbose
+          envFrom:
+            - configMapRef:
+                name: rustfs-migration-rclone
+          env:
+            - name: BUCKET
+              value: saikat-kubernetes-cluster-postgresql-base-backups-and-wal
+            - name: RCLONE_CONFIG_SOURCE_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: rustfs-credentials
+                  key: RUSTFS_ACCESS_KEY
+            - name: RCLONE_CONFIG_SOURCE_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: rustfs-credentials
+                  key: RUSTFS_SECRET_KEY
+            - name: RCLONE_CONFIG_DEST_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: rustfs-credentials
+                  key: RUSTFS_ACCESS_KEY
+            - name: RCLONE_CONFIG_DEST_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: rustfs-credentials
+                  key: RUSTFS_SECRET_KEY
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: rustfs-v110-final-loki
+  namespace: rustfs
+spec:
+  suspend: true
+  backoffLimit: 1
+  activeDeadlineSeconds: 86400
+  template:
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        topology.kubernetes.io/region: centralindia
+      restartPolicy: Never
+      containers:
+        - name: final-sync
+          image: rclone/rclone:1.76.0
+          command: [/bin/sh, -ec]
+          args:
+            - |
+              printf 'Final sync of %s\n' "$BUCKET"
+              rclone sync "source:$BUCKET" "dest:$BUCKET" \
+                --metadata --ignore-checksum --s3-disable-checksum \
+                --transfers 32 --checkers 32 \
+                --retries 5 --retries-sleep 1m --low-level-retries 20 \
+                --verbose
+              rclone check "source:$BUCKET" "dest:$BUCKET" \
+                --one-way --download --s3-disable-checksum \
+                --checkers 32 --transfers 32 \
+                --retries 5 --retries-sleep 1m --low-level-retries 20 \
+                --verbose
+          envFrom:
+            - configMapRef:
+                name: rustfs-migration-rclone
+          env:
+            - name: BUCKET
+              value: saikat-kubernetes-loki-log-chunks-index-and-rules
+            - name: RCLONE_CONFIG_SOURCE_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: rustfs-credentials
+                  key: RUSTFS_ACCESS_KEY
+            - name: RCLONE_CONFIG_SOURCE_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: rustfs-credentials
+                  key: RUSTFS_SECRET_KEY
+            - name: RCLONE_CONFIG_DEST_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: rustfs-credentials
+                  key: RUSTFS_ACCESS_KEY
+            - name: RCLONE_CONFIG_DEST_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: rustfs-credentials
+                  key: RUSTFS_SECRET_KEY
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: rustfs-v110-final-personal
+  namespace: rustfs
+spec:
+  suspend: true
+  backoffLimit: 1
+  activeDeadlineSeconds: 86400
+  template:
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        topology.kubernetes.io/region: centralindia
+      restartPolicy: Never
+      containers:
+        - name: final-sync
+          image: rclone/rclone:1.76.0
+          command: [/bin/sh, -ec]
+          args:
+            - |
+              printf 'Final sync of %s\n' "$BUCKET"
+              rclone sync "source:$BUCKET" "dest:$BUCKET" \
+                --metadata --ignore-checksum --s3-disable-checksum \
+                --transfers 32 --checkers 32 \
+                --retries 5 --retries-sleep 1m --low-level-retries 20 \
+                --verbose
+              rclone check "source:$BUCKET" "dest:$BUCKET" \
+                --one-way --download --s3-disable-checksum \
+                --checkers 32 --transfers 32 \
+                --retries 5 --retries-sleep 1m --low-level-retries 20 \
+                --verbose
+          envFrom:
+            - configMapRef:
+                name: rustfs-migration-rclone
+          env:
+            - name: BUCKET
+              value: saikat-personal-disk
+            - name: RCLONE_CONFIG_SOURCE_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: rustfs-credentials
+                  key: RUSTFS_ACCESS_KEY
+            - name: RCLONE_CONFIG_SOURCE_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: rustfs-credentials
+                  key: RUSTFS_SECRET_KEY
+            - name: RCLONE_CONFIG_DEST_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: rustfs-credentials
+                  key: RUSTFS_ACCESS_KEY
+            - name: RCLONE_CONFIG_DEST_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: rustfs-credentials
+                  key: RUSTFS_SECRET_KEY
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: rustfs-v110-final-workerd
+  namespace: rustfs
+spec:
+  suspend: true
+  backoffLimit: 1
+  activeDeadlineSeconds: 86400
+  template:
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        topology.kubernetes.io/region: centralindia
+      restartPolicy: Never
+      containers:
+        - name: final-sync
+          image: rclone/rclone:1.76.0
+          command: [/bin/sh, -ec]
+          args:
+            - |
+              printf 'Final sync of %s\n' "$BUCKET"
+              rclone sync "source:$BUCKET" "dest:$BUCKET" \
+                --metadata --ignore-checksum --s3-disable-checksum \
+                --transfers 32 --checkers 32 \
+                --retries 5 --retries-sleep 1m --low-level-retries 20 \
+                --verbose
+              rclone check "source:$BUCKET" "dest:$BUCKET" \
+                --one-way --download --s3-disable-checksum \
+                --checkers 32 --transfers 32 \
+                --retries 5 --retries-sleep 1m --low-level-retries 20 \
+                --verbose
+          envFrom:
+            - configMapRef:
+                name: rustfs-migration-rclone
+          env:
+            - name: BUCKET
+              value: workerd-v2
+            - name: RCLONE_CONFIG_SOURCE_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: rustfs-credentials
+                  key: RUSTFS_ACCESS_KEY
+            - name: RCLONE_CONFIG_SOURCE_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: rustfs-credentials
+                  key: RUSTFS_SECRET_KEY
+            - name: RCLONE_CONFIG_DEST_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: rustfs-credentials
+                  key: RUSTFS_ACCESS_KEY
+            - name: RCLONE_CONFIG_DEST_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: rustfs-credentials
+                  key: RUSTFS_SECRET_KEY
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
