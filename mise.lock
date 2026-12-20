@@ -53,7 +53,6 @@ backend = "asdf:mise-plugins/mise-gcloud"
 [[tools.aws-cli]]
 version = "2.43.3"
 backend = "aqua:aws/aws-cli"
-unsupported_platforms = ["windows-x64"]
 
 [tools.aws-cli."platforms.linux-arm64"]
 checksum = "sha256:e73c277e4e1f3e374092915ab9eaff6622578fae64ea4bb27dbdf073acf20ca7"
@@ -78,6 +77,10 @@ url = "https://awscli.amazonaws.com/AWSCLIV2-2.43.3.pkg"
 [tools.aws-cli."platforms.macos-x64"]
 checksum = "sha256:b71cb83e77382ae06700840a2ee647550637d437e0b42a72ddb2c4769000d20a"
 url = "https://awscli.amazonaws.com/AWSCLIV2-2.43.3.pkg"
+
+[tools.aws-cli."platforms.windows-x64"]
+checksum = "sha256:86fd2324fd709084ea5796f5dc9b08de88a5a6b6c5ece0dd04ea37496501ab4a"
+url = "https://awscli.amazonaws.com/AWSCLIV2-2.43.3.msi"
 
 [[tools.azure-cli]]
 version = "2.94.1"
