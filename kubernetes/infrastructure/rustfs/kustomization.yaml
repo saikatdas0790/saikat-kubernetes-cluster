@@ -6,6 +6,7 @@ resources:
   - green-storage.yaml
   - green-helmrelease.yaml
   - green-provisioning.yaml
+  - green-migration.yaml
   - helmrelease.yaml
   - pool2-helmrelease.yaml
   - credentials.sops.yaml
