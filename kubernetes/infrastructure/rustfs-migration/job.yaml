@@ -1,7 +1,7 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: rustfs-v110-migrate-full-v9
+  name: rustfs-v110-migrate-full-v11
   namespace: rustfs
 spec:
   backoffLimit: 2
@@ -33,7 +33,7 @@ spec:
                 printf 'Copying bucket %s\n' "$bucket"
                 if ! rclone sync "source:$bucket" "dest:$bucket" \
                   --metadata --ignore-checksum --s3-disable-checksum \
-                  --transfers 32 --checkers 32 \
+                  --transfers 64 --checkers 64 \
                   --retries 5 --retries-sleep 1m --low-level-retries 20 \
                   --verbose; then
                   printf 'Copy failed for bucket %s\n' "$bucket" >&2
@@ -47,7 +47,7 @@ spec:
                 printf 'Verifying bucket %s byte-for-byte\n' "$bucket"
                 if ! rclone check "source:$bucket" "dest:$bucket" \
                   --one-way --download --s3-disable-checksum \
-                  --checkers 32 --transfers 32 \
+                  --checkers 64 --transfers 64 \
                   --retries 5 --retries-sleep 1m --low-level-retries 20 \
                   --verbose; then
                   printf 'Verification failed for bucket %s\n' "$bucket" >&2
