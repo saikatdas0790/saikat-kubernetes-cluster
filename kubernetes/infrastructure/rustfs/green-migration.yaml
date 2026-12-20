@@ -1,7 +1,7 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: rustfs-v110-migrate-full-v2
+  name: rustfs-v110-migrate-full-v3
   namespace: rustfs
 spec:
   backoffLimit: 2
@@ -73,6 +73,9 @@ spec:
               value: us-east-1
             - name: RCLONE_CONFIG_SOURCE_NO_CHECK_BUCKET
               value: 'true'
+            # ! SSE-S3 ETags are not plaintext MD5s; suppress Content-MD5 and ETag-as-MD5 handling.
+            - name: RCLONE_CONFIG_SOURCE_DIRECTORY_BUCKET
+              value: 'true'
             - name: RCLONE_CONFIG_SOURCE_ACCESS_KEY_ID
               valueFrom:
                 secretKeyRef:
@@ -92,6 +95,8 @@ spec:
             - name: RCLONE_CONFIG_DEST_REGION
               value: us-east-1
             - name: RCLONE_CONFIG_DEST_NO_CHECK_BUCKET
+              value: 'true'
+            - name: RCLONE_CONFIG_DEST_DIRECTORY_BUCKET
               value: 'true'
             - name: RCLONE_CONFIG_DEST_ACCESS_KEY_ID
               valueFrom:
