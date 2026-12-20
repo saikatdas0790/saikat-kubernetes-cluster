@@ -3,6 +3,9 @@ kind: Kustomization
 resources:
   - namespace.yaml
   - storage.yaml
+  - green-storage.yaml
+  - green-helmrelease.yaml
+  - green-provisioning.yaml
   - helmrelease.yaml
   - pool2-helmrelease.yaml
   - credentials.sops.yaml
@@ -28,3 +31,7 @@ configMapGenerator:
     namespace: rustfs
     files:
       - policy.json=agent-please-durable-object-policy.json
+  - name: rustfs-v110-photoprism-policy
+    namespace: rustfs
+    files:
+      - policy.json=green-photoprism-policy.json

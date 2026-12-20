@@ -1,0 +1,157 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: rustfs-v110-provision
+  namespace: rustfs
+spec:
+  backoffLimit: 6
+  activeDeadlineSeconds: 1200
+  template:
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: OnFailure
+      containers:
+        - name: provision-green
+          image: rustfs/rustfs:1.1.0
+          command: [/bin/sh, -ec]
+          args:
+            - |
+              service_url='http://rustfs-v110-svc:9000'
+              admin_url="$service_url/rustfs/admin/v3"
+              encryption_configuration='<ServerSideEncryptionConfiguration xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Rule><ApplyServerSideEncryptionByDefault><SSEAlgorithm>AES256</SSEAlgorithm></ApplyServerSideEncryptionByDefault></Rule></ServerSideEncryptionConfiguration>'
+
+              s3_request() {
+                curl --fail-with-body --show-error --connect-timeout 10 --max-time 60 \
+                  --retry 12 --retry-delay 10 --retry-all-errors --retry-max-time 180 \
+                  --aws-sigv4 aws:amz:us-east-1:s3 \
+                  --variable '%RUSTFS_ACCESS_KEY' --variable '%RUSTFS_SECRET_KEY' \
+                  --expand-user '{{RUSTFS_ACCESS_KEY}}:{{RUSTFS_SECRET_KEY}}' "$@"
+              }
+
+              admin_request() {
+                s3_request "$@"
+              }
+
+              add_policy() {
+                policy_name=$1
+                policy_file=$2
+                printf 'Installing policy %s\n' "$policy_name"
+                admin_request --request PUT --data-binary "@$policy_file" \
+                  "$admin_url/add-canned-policy?name=$policy_name"
+              }
+
+              add_user() {
+                access_key=$1
+                secret_key=$2
+                printf 'Reconciling user %s\n' "$access_key"
+                printf '{"secretKey":"%s","status":"enabled"}' "$secret_key" |
+                  admin_request --request PUT --data-binary @- \
+                    "$admin_url/add-user?accessKey=$access_key"
+              }
+
+              bind_policy() {
+                access_key=$1
+                policy_name=$2
+                printf 'Binding policy %s to %s\n' "$policy_name" "$access_key"
+                admin_request --request PUT \
+                  "$admin_url/set-user-or-group-policy?policyName=$policy_name&userOrGroup=$access_key&isGroup=false"
+              }
+
+              for bucket in \
+                saikat-kubernetes-cluster-longhorn-volume-snapshot-backups \
+                saikat-kubernetes-cluster-postgresql-base-backups-and-wal \
+                saikat-kubernetes-loki-log-chunks-index-and-rules \
+                saikat-personal-disk \
+                workerd-v2
+              do
+                printf 'Reconciling bucket %s\n' "$bucket"
+                bucket_status=$(s3_request --no-fail-with-body --head --output /dev/null --write-out '%{http_code}' "$service_url/$bucket")
+                case "$bucket_status" in
+                  200) ;;
+                  404) s3_request --request PUT "$service_url/$bucket" ;;
+                  *) printf 'Bucket check failed with HTTP %s\n' "$bucket_status" >&2; exit 1 ;;
+                esac
+                s3_request --request PUT --header 'Content-Type: application/xml' \
+                  --data-binary "$encryption_configuration" "$service_url/$bucket?encryption"
+                encryption=$(s3_request "$service_url/$bucket?encryption")
+                case "$encryption" in
+                  *'<SSEAlgorithm>AES256</SSEAlgorithm>'*) ;;
+                  *) printf 'Unexpected encryption for %s: %s\n' "$bucket" "$encryption" >&2; exit 1 ;;
+                esac
+                probe_path="$bucket/.green-provision-$POD_NAME"
+                applied_encryption=$(s3_request --request PUT --output /dev/null \
+                  --write-out '%header{x-amz-server-side-encryption}' \
+                  --data-binary "$POD_NAME" "$service_url/$probe_path")
+                if [ "$applied_encryption" != AES256 ]; then
+                  printf 'Expected AES256 on %s; got %s\n' "$bucket" "$applied_encryption" >&2
+                  exit 1
+                fi
+                test "$(s3_request "$service_url/$probe_path")" = "$POD_NAME"
+                s3_request --request DELETE "$service_url/$probe_path"
+              done
+
+              add_policy rustfs-azure-backup /policies/azure-backup/policy.json
+              add_user rustfs-azure-backup "$AZURE_BACKUP_SECRET_KEY"
+              bind_policy rustfs-azure-backup rustfs-azure-backup
+
+              add_policy workerd-agent-please /policies/workerd/policy.json
+              add_user workerd-agent-please "$WORKERD_SECRET_KEY"
+              bind_policy workerd-agent-please workerd-agent-please
+
+              add_policy photoprism-pilot /policies/photoprism/policy.json
+              add_user photoprism-pilot "$PHOTOPRISM_PILOT_SECRET_KEY"
+              bind_policy photoprism-pilot photoprism-pilot
+
+              add_policy google-saikat-administrator /policies/google/policy.json
+              admin_request "$admin_url/info-canned-policy?name=google-saikat-administrator"
+
+              printf 'Green provisioning completed\n'
+          envFrom:
+            - secretRef:
+                name: rustfs-credentials
+          env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: AZURE_BACKUP_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: rustfs-azure-backup
+                  key: rustfs-reader-secret-key
+            - name: WORKERD_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: agent-please-durable-object-provisioning
+                  key: secret-key
+            - name: PHOTOPRISM_PILOT_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: photoprism-pilot-provisioning
+                  key: secret-key
+          volumeMounts:
+            - name: azure-backup-policy
+              mountPath: /policies/azure-backup
+              readOnly: true
+            - name: workerd-policy
+              mountPath: /policies/workerd
+              readOnly: true
+            - name: photoprism-policy
+              mountPath: /policies/photoprism
+              readOnly: true
+            - name: google-policy
+              mountPath: /policies/google
+              readOnly: true
+      volumes:
+        - name: azure-backup-policy
+          configMap:
+            name: rustfs-azure-backup-reader-policy
+        - name: workerd-policy
+          configMap:
+            name: agent-please-durable-object-bucket-policy
+        - name: photoprism-policy
+          configMap:
+            name: rustfs-v110-photoprism-policy
+        - name: google-policy
+          configMap:
+            name: rustfs-google-policy

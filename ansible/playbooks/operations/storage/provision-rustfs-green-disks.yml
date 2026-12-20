@@ -1,0 +1,17 @@
+---
+- name: Provision the green RustFS disks through Azure
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    ansible_python_interpreter: "{{ playbook_dir }}/../../../../.venv-azure/bin/python"
+  roles:
+    - rustfs_azure_disks
+
+- name: Prepare the green RustFS disks on the Azure nodes
+  hosts: "{{ target_host | default('nodes') }}"
+  gather_facts: true
+  become: true
+  serial: 1
+  roles:
+    - role: storage-rustfs

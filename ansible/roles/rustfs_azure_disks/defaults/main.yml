@@ -1,0 +1,25 @@
+---
+# ! Green migration disks only. Never repoint these declarations at the old pools.
+rustfs_azure_disks_items:
+  - virtual_machine: saikat-azure-central-india-1
+    disk_name: saikat-azure-central-india-1-data-disk-4
+    lun: 3
+    size_gibibytes: 3000
+  - virtual_machine: saikat-azure-central-india-2
+    disk_name: saikat-azure-central-india-2-data-disk-4
+    lun: 3
+    size_gibibytes: 3000
+  - virtual_machine: saikat-azure-central-india-3
+    disk_name: saikat-azure-central-india-3-data-disk-4
+    lun: 3
+    size_gibibytes: 3000
+  - virtual_machine: saikat-azure-central-india-4
+    disk_name: saikat-azure-central-india-4-data-disk-3
+    lun: 3
+    size_gibibytes: 3000
+  - virtual_machine: saikat-azure-central-india-5
+    disk_name: saikat-azure-central-india-5-data-disk-3
+    lun: 3
+    size_gibibytes: 3000
+rustfs_azure_disks_iops: 6000
+rustfs_azure_disks_throughput_mbps: 750

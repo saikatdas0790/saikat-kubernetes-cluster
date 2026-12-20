@@ -1,0 +1,23 @@
+---
+- name: Load the Azure network declaration
+  ansible.builtin.include_vars:
+    file: "{{ role_path }}/../azure_control_plane/defaults/main.yml"
+    name: rustfs_azure_disk_network
+
+- name: Provision and attach the green migration disks
+  azure.azcollection.azure_rm_manageddisk:
+    auth_source: cli
+    subscription_id: "{{ rustfs_azure_disk_network.azure_control_plane_subscription_identifier }}"
+    resource_group: "{{ rustfs_azure_disk_network.azure_control_plane_resource_group }}"
+    location: "{{ rustfs_azure_disk_network.azure_control_plane_location }}"
+    name: "{{ rustfs_azure_disk.disk_name }}"
+    storage_account_type: PremiumV2_LRS
+    disk_size_gb: "{{ rustfs_azure_disk.size_gibibytes }}"
+    disk_iops_read_write: "{{ rustfs_azure_disks_iops }}"
+    disk_m_bps_read_write: "{{ rustfs_azure_disks_throughput_mbps }}"
+    managed_by: "{{ rustfs_azure_disk.virtual_machine }}"
+    lun: "{{ rustfs_azure_disk.lun }}"
+  loop: "{{ rustfs_azure_disks_items }}"
+  loop_control:
+    loop_var: rustfs_azure_disk
+    label: "{{ rustfs_azure_disk.disk_name }} -> {{ rustfs_azure_disk.virtual_machine }} LUN {{ rustfs_azure_disk.lun }}"
