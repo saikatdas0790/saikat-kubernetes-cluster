@@ -84,7 +84,7 @@ LIVE_AWS_NOVA_MODEL_ID = "amazon.nova-2-5-sonic"
 LIVE_AWS_ROLE_ARN = "arn:aws:iam::966499104994:role/agent-please-live-bedrock"
 LIVE_AWS_ROLE_SESSION_NAME = "agent-please-live"
 LIVE_AZURE_ENDPOINT = "https://saikat-0646-resource.cognitiveservices.azure.com"
-LIVE_AZURE_DEPLOYMENT = "gpt-live-1.1"
+LIVE_AZURE_DEPLOYMENT = "gpt-live-1.2"
 THINKING_PROVIDER_ORDER = "amazon-ergo,google-gemini-neon,azure-gpt-sol"
 THINKING_AWS_REGION = "us-east-1"
 THINKING_AWS_MODEL_ID = "us.amazon.ergo-1.0"
@@ -170,6 +170,7 @@ includes = [
   "mise/tasks/agent-please-ios.toml",
   "mise/tasks/agent-please-linux.toml",
   "mise/tasks/agent-please-macos.toml",
+  "mise/tasks/agent-please-release.toml",
   "mise/tasks/agent-please-web.toml",
   "mise/tasks/agent-please-windows.toml",
   "mise/tasks/ansible.toml",

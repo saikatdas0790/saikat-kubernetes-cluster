@@ -1,0 +1,14 @@
+[agent-please-release-notes]
+description = "Generate Agent Please store release notes"
+dir = "apps/agent-please"
+run = "mise run --skip-tools agent-please-release-notes"
+
+[agent-please-android-production-draft]
+description = "Create an Agent Please Android production draft"
+dir = "apps/agent-please"
+run = "mise run --skip-tools agent-please-android-production-draft"
+
+[agent-please-ios-production-draft]
+description = "Create an Agent Please App Store submission draft"
+dir = "apps/agent-please"
+run = "mise run --skip-tools agent-please-ios-production-draft"
