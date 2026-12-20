@@ -49,6 +49,7 @@ spec:
               metadata:
                 name: photoprism
               spec:
+                replicas: 0
                 template:
                   spec:
                     automountServiceAccountToken: false
