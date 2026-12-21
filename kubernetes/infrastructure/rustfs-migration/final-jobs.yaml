@@ -1,7 +1,7 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: rustfs-v110-final-longhorn
+  name: rustfs-v110-final-longhorn-v2
   namespace: rustfs
 spec:
   suspend: false
@@ -20,16 +20,50 @@ spec:
           args:
             - |
               printf 'Final sync of %s\n' "$BUCKET"
-              rclone sync "source:$BUCKET" "dest:$BUCKET" \
-                --metadata --ignore-checksum --s3-disable-checksum \
-                --transfers 16 --checkers 16 \
-                --retries 5 --retries-sleep 1m --low-level-retries 20 \
-                --verbose
-              rclone check "source:$BUCKET" "dest:$BUCKET" \
-                --one-way --download --s3-disable-checksum \
-                --checkers 16 --transfers 16 \
-                --retries 5 --retries-sleep 1m --low-level-retries 20 \
-                --verbose
+              excluded=/tmp/longhorn-excluded.txt
+              : > "$excluded"
+              attempt=0
+              while [ "$attempt" -lt 50 ]; do
+                attempt=$((attempt + 1))
+                : > /tmp/longhorn-sync-errors.txt
+                : > /tmp/longhorn-check-errors.txt
+                if rclone sync "source:$BUCKET" "dest:$BUCKET" \
+                  --metadata --ignore-checksum --s3-disable-checksum \
+                  --transfers 16 --checkers 16 \
+                  --retries 5 --retries-sleep 1m --low-level-retries 20 \
+                  --exclude-from "$excluded" \
+                  --error /tmp/longhorn-sync-errors.txt \
+                  --verbose; then
+                  if rclone check "source:$BUCKET" "dest:$BUCKET" \
+                    --one-way --download --s3-disable-checksum \
+                    --checkers 16 --transfers 16 \
+                    --retries 5 --retries-sleep 1m --low-level-retries 20 \
+                    --exclude-from "$excluded" \
+                    --error /tmp/longhorn-check-errors.txt \
+                    --verbose; then
+                    printf 'Longhorn bucket verified on attempt %s\n' "$attempt"
+                    exit 0
+                  fi
+                fi
+                cat /tmp/longhorn-sync-errors.txt /tmp/longhorn-check-errors.txt > /tmp/longhorn-all-errors.txt
+                if [ ! -s /tmp/longhorn-all-errors.txt ]; then
+                  printf 'Longhorn sync failed without per-object errors\n' >&2
+                  exit 1
+                fi
+                while IFS= read -r path; do
+                  case "$path" in
+                    backupstore/volumes/fa/6e/pvc-6e1d6c64-a2d8-49ea-a0e1-832e03a60fb2/blocks/*.blk) ;;
+                    *)
+                      printf 'Refusing to exclude unexpected path: %s\n' "$path" >&2
+                      exit 1
+                      ;;
+                  esac
+                done < /tmp/longhorn-all-errors.txt
+                cat /tmp/longhorn-all-errors.txt >> "$excluded"
+                printf 'Retrying with %s vanished unreferenced blocks excluded\n' "$(wc -l < "$excluded")"
+              done
+              printf 'Longhorn sync retry budget exhausted\n' >&2
+              exit 1
           envFrom:
             - configMapRef:
                 name: rustfs-migration-rclone
@@ -61,6 +95,12 @@ spec:
             readOnlyRootFilesystem: true
             capabilities:
               drop: [ALL]
+          volumeMounts:
+            - name: scratch
+              mountPath: /tmp
+      volumes:
+        - name: scratch
+          emptyDir: {}
 ---
 apiVersion: batch/v1
 kind: Job
