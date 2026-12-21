@@ -1,0 +1,94 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: rustfs-azure-backup-verify-20261221-1125
+  namespace: rustfs
+spec:
+  backoffLimit: 1
+  activeDeadlineSeconds: 21600
+  template:
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        topology.kubernetes.io/region: centralindia
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: verify-backup
+          image: rclone/rclone:1.76.0
+          command: [/bin/sh, -ec]
+          args:
+            - |
+              buckets=$(rclone lsf source: --dirs-only --format p)
+              if [ -z "$buckets" ]; then
+                printf 'RustFS returned no buckets; refusing to report a successful backup\n' >&2
+                exit 1
+              fi
+              while IFS= read -r bucket_path; do
+                bucket=${bucket_path%/}
+                printf 'Verifying Azure inventory and object sizes for %s\n' "$bucket"
+                rclone check "source:$bucket" "backup:rustfs-backups/$bucket" \
+                  --one-way --size-only --min-age 15m \
+                  --retries 5 --retries-sleep 1m --low-level-retries 20 \
+                  --s3-disable-checksum --azureblob-disable-checksum --verbose
+
+                sample=$(rclone lsf "source:$bucket" --recursive --files-only \
+                  --max-size 1Mi --min-age 15m | sort | head -n 1)
+                if [ -n "$sample" ]; then
+                  printf 'Verifying downloaded bytes for sample object %s/%s\n' "$bucket" "$sample"
+                  printf '%s\n' "$sample" > /tmp/backup-sample.txt
+                  rclone check "source:$bucket" "backup:rustfs-backups/$bucket" \
+                    --one-way --download --files-from /tmp/backup-sample.txt --min-age 15m \
+                    --retries 5 --retries-sleep 1m --low-level-retries 20 \
+                    --s3-disable-checksum --azureblob-disable-checksum --verbose
+                else
+                  printf 'No stable object smaller than 1 MiB found in %s for byte verification\n' "$bucket"
+                fi
+              done <<EOF
+              $buckets
+              EOF
+
+              printf 'Downloading and comparing every stable object in workerd-v2\n'
+              rclone check source:workerd-v2 backup:rustfs-backups/workerd-v2 \
+                --one-way --download --min-age 15m \
+                --retries 5 --retries-sleep 1m --low-level-retries 20 \
+                --s3-disable-checksum --azureblob-disable-checksum --verbose
+              printf 'Azure backup verification completed successfully\n'
+          env:
+            - name: RCLONE_CONFIG
+              value: /dev/null
+            - name: RCLONE_CONFIG_SOURCE_TYPE
+              value: s3
+            - name: RCLONE_CONFIG_SOURCE_PROVIDER
+              value: Other
+            - name: RCLONE_CONFIG_SOURCE_ENDPOINT
+              value: http://rustfs-v110-svc:9000
+            - name: RCLONE_CONFIG_SOURCE_REGION
+              value: us-east-1
+            - name: RCLONE_CONFIG_SOURCE_NO_CHECK_BUCKET
+              value: 'true'
+            - name: RCLONE_CONFIG_SOURCE_ACCESS_KEY_ID
+              value: rustfs-azure-backup
+            - name: RCLONE_CONFIG_SOURCE_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: rustfs-azure-backup
+                  key: rustfs-reader-secret-key
+            - name: RCLONE_CONFIG_BACKUP_TYPE
+              value: azureblob
+            - name: RCLONE_CONFIG_BACKUP_NO_CHECK_CONTAINER
+              value: 'true'
+            - name: RCLONE_CONFIG_BACKUP_SAS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: rustfs-azure-backup
+                  key: azure-container-sas-url
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]

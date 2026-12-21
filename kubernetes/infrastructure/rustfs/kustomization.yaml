@@ -22,6 +22,7 @@ resources:
   - azure-backup-access.yaml
   - azure-backup-cronjob.yaml
   - azure-backup-manual.yaml
+  - azure-backup-validation.yaml
   - azure-backup.sops.yaml
   - bucket-encryption.yaml
   - agent-please-durable-object-access.yaml
