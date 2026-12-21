@@ -1,13 +1,66 @@
-FROM alpine:3.23 AS release-binary
+FROM rust:1.99.1-trixie AS builder
 
-RUN apk add --no-cache unzip
+ARG RUSTFS_VERSION=1.1.0
 
-# ! The 1.1.0 image binary predates the OIDC state-cookie fix; use the release artifact built from the 1.1.0 source.
-ADD --checksum=sha256:13774255d281bd54e0b8d44c63dc9e6923b64fe347eedfd23a2177733a108018 \
-  https://github.com/rustfs/rustfs/releases/download/1.1.0/rustfs-linux-x86_64-musl-v1.1.0.zip \
-  /tmp/rustfs.zip
-RUN unzip -q /tmp/rustfs.zip -d /tmp/rustfs
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    ca-certificates \
+    curl \
+    flatbuffers-compiler \
+    git \
+    libprotobuf-dev \
+    libssl-dev \
+    lld \
+    pkg-config \
+    protobuf-compiler \
+    unzip \
+  && rm -rf /var/lib/apt/lists/*
 
-FROM rustfs/rustfs:1.1.0
+WORKDIR /usr/src/rustfs
 
-COPY --from=release-binary /tmp/rustfs/rustfs /usr/bin/rustfs
+RUN git clone --depth 1 --branch "${RUSTFS_VERSION}" https://github.com/rustfs/rustfs.git .
+
+COPY oidc-state-cookie.patch /tmp/oidc-state-cookie.patch
+
+# ! The 1.1.0 binary drops Set-Cookie in the gateway. Backport rustfs/rustfs#10670.
+RUN git apply --check /tmp/oidc-state-cookie.patch && git apply /tmp/oidc-state-cookie.patch
+
+RUN ./scripts/static.sh
+
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/usr/local/cargo/git \
+    cargo run -p rustfs-protos --features codegen --bin gproto
+
+ENV CARGO_NET_GIT_FETCH_WITH_CLI=true \
+    CARGO_REGISTRIES_CRATES_IO_PROTOCOL=sparse \
+    CARGO_INCREMENTAL=0 \
+    CARGO_PROFILE_RELEASE_DEBUG=false \
+    CARGO_PROFILE_RELEASE_SPLIT_DEBUGINFO=off \
+    CARGO_PROFILE_RELEASE_STRIP=symbols
+
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/usr/local/cargo/git \
+    cargo build --release --locked --bin rustfs -j 16
+
+FROM ubuntu:26.04
+
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    coreutils \
+    curl \
+    jq \
+    tzdata \
+  && rm -rf /var/lib/apt/lists/* \
+  && groupadd -g 10001 rustfs \
+  && useradd -u 10001 -g 10001 -M -s /usr/sbin/nologin rustfs \
+  && mkdir -p /data /logs \
+  && chown -R rustfs:rustfs /data /logs \
+  && chmod 0750 /data /logs
+
+COPY --from=builder /usr/src/rustfs/target/release/rustfs /usr/bin/rustfs
+
+RUN chmod 0755 /usr/bin/rustfs
+
+EXPOSE 9000 9001
+
+CMD ["/usr/bin/rustfs"]

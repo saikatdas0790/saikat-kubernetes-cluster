@@ -18,7 +18,7 @@ spec:
     - name: cache
       value: disabled
   output:
-    image: harbor.saikat.dev/rustfs/rustfs:1.1.0-oidc-cookie
+    image: harbor.saikat.dev/rustfs/rustfs:1.1.0-oidc-cookie-v2
     pushSecret: harbor-pull-secret
   retention:
     succeededLimit: 3

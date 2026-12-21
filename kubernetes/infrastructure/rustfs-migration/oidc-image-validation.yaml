@@ -1,7 +1,7 @@
 apiVersion: v1
 kind: Pod
 metadata:
-  name: rustfs-oidc-cookie-image-validation
+  name: rustfs-oidc-cookie-image-validation-v2
   namespace: rustfs
 spec:
   automountServiceAccountToken: false
@@ -17,7 +17,7 @@ spec:
     - name: harbor-pull-secret
   containers:
     - name: validate-oidc
-      image: harbor.saikat.dev/rustfs/rustfs:1.1.0-oidc-cookie
+      image: harbor.saikat.dev/rustfs/rustfs:1.1.0-oidc-cookie-v2
       command: [/bin/sh, -ec]
       args:
         - |
