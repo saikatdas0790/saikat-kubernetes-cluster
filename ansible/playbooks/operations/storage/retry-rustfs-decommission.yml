@@ -1,7 +1,0 @@
----
-- name: Retry the failed original RustFS pool evacuation
-  hosts: localhost
-  connection: local
-  gather_facts: false
-  roles:
-    - rustfs_decommission_retry

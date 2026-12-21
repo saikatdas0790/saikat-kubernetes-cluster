@@ -4,7 +4,7 @@
     that:
       - target_host is defined and ansible_play_hosts_all == [target_host]
       - provider | default('') == 'azure'
-      - rustfs_retired_mount_path is match('^/var/lib/rustfs/pool[1-9][0-9]*/disk-[0-9]+$')
+      - rustfs_retired_mount_path is match('^/var/lib/rustfs/(data|pool[1-9][0-9]*)/disk-[0-9]+$')
       - rustfs_retired_device is match('^/dev/disk/azure/data/by-lun/[0-9]+$')
       - rustfs_retired_mount_path not in (rustfs_data_disks | map(attribute='mount_path') | list)
       - rustfs_retired_device not in (rustfs_data_disks | map(attribute='device') | list)

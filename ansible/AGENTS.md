@@ -225,7 +225,9 @@ After Flux prunes a retired pool's workload and volumes, remove its disks from
 `rustfs_data_disks` and run `retire-rustfs-disk.yml` for one host at a time with
 `target_host`, `rustfs_retired_device`, and `rustfs_retired_mount_path`. It
 unmounts the filesystem and removes its `fstab` entry without erasing or
-detaching the disk. Verify this before cloud detachment.
+detaching the disk. Verify this before cloud detachment. Then add
+`rustfs_azure_disk_retire_enabled=true` and `rustfs_retired_azure_disk_name=<disk>` to
+detach and delete the explicitly declared retired Azure disk.
 On Azure, use a guest reboot, not Stop (deallocate) or Redeploy, to keep the VM
 allocated. See [Azure VM power states](https://learn.microsoft.com/en-us/azure/virtual-machines/states-billing)
 and [Update Manager reboot settings](https://learn.microsoft.com/en-us/azure/update-manager/manage-vms-programmatically).

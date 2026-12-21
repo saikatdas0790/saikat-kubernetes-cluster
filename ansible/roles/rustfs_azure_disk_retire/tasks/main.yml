@@ -1,0 +1,78 @@
+---
+- name: Skip Azure disk retirement unless explicitly requested
+  ansible.builtin.meta: end_play
+  when: not (rustfs_azure_disk_retire_enabled | default(false) | bool)
+
+- name: Load the Azure network declaration
+  ansible.builtin.include_vars:
+    file: "{{ role_path }}/../azure_control_plane/defaults/main.yml"
+    name: rustfs_azure_disk_network
+
+- name: Require an explicitly declared retired disk
+  ansible.builtin.assert:
+    that:
+      - target_host is defined
+      - rustfs_retired_azure_disk_name is defined
+      - rustfs_azure_disk_retire_disks
+        | selectattr('virtual_machine', 'equalto', target_host)
+        | selectattr('disk_name', 'equalto', rustfs_retired_azure_disk_name)
+        | list | length == 1
+
+- name: Select the retired disk declaration
+  ansible.builtin.set_fact:
+    rustfs_azure_disk_retire_disk: "{{ rustfs_azure_disk_retire_disks
+      | selectattr('virtual_machine', 'equalto', target_host)
+      | selectattr('disk_name', 'equalto', rustfs_retired_azure_disk_name)
+      | first }}"
+
+- name: Read the target VM's attached data disks
+  azure.azcollection.azure_rm_virtualmachine_info:
+    auth_source: cli
+    subscription_id: "{{ rustfs_azure_disk_network.azure_control_plane_subscription_identifier }}"
+    resource_group: "{{ rustfs_azure_disk_network.azure_control_plane_resource_group }}"
+    name: "{{ target_host }}"
+  register: rustfs_azure_disk_retire_vm
+
+- name: Require the declared disk to be attached at its declared LUN
+  ansible.builtin.assert:
+    that:
+      - rustfs_azure_disk_retire_vm.vms | length == 1
+      - rustfs_azure_disk_retire_vm.vms[0].data_disks
+        | selectattr('lun', 'equalto', rustfs_azure_disk_retire_disk.lun)
+        | selectattr('managed_disk_id', 'search', '/' ~ rustfs_azure_disk_retire_disk.disk_name ~ '$')
+        | selectattr('disk_size_gb', 'equalto', rustfs_azure_disk_retire_disk.size_gibibytes)
+        | list | length == 1
+
+- name: Detach the retired disk from its VM
+  azure.azcollection.azure_rm_manageddisk:
+    auth_source: cli
+    subscription_id: "{{ rustfs_azure_disk_network.azure_control_plane_subscription_identifier }}"
+    resource_group: "{{ rustfs_azure_disk_network.azure_control_plane_resource_group }}"
+    location: "{{ rustfs_azure_disk_network.azure_control_plane_location }}"
+    name: "{{ rustfs_azure_disk_retire_disk.disk_name }}"
+    managed_by: ""
+    state: present
+
+- name: Read the target VM after detachment
+  azure.azcollection.azure_rm_virtualmachine_info:
+    auth_source: cli
+    subscription_id: "{{ rustfs_azure_disk_network.azure_control_plane_subscription_identifier }}"
+    resource_group: "{{ rustfs_azure_disk_network.azure_control_plane_resource_group }}"
+    name: "{{ target_host }}"
+  register: rustfs_azure_disk_retire_vm_after_detach
+
+- name: Verify the retired disk is no longer attached
+  ansible.builtin.assert:
+    that:
+      - rustfs_azure_disk_retire_vm_after_detach.vms[0].data_disks
+        | selectattr('managed_disk_id', 'search', '/' ~ rustfs_azure_disk_retire_disk.disk_name ~ '$')
+        | list | length == 0
+
+- name: Delete the retired Azure disk
+  azure.azcollection.azure_rm_manageddisk:
+    auth_source: cli
+    subscription_id: "{{ rustfs_azure_disk_network.azure_control_plane_subscription_identifier }}"
+    resource_group: "{{ rustfs_azure_disk_network.azure_control_plane_resource_group }}"
+    location: "{{ rustfs_azure_disk_network.azure_control_plane_location }}"
+    name: "{{ rustfs_azure_disk_retire_disk.disk_name }}"
+    state: absent

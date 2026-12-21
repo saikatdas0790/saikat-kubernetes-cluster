@@ -1,7 +1,7 @@
 # RustFS Declarations
 
 Console and S3 exposure are independent. A Console hostname change updates the
-browser origin and named-provider callback in [helmrelease.yaml](helmrelease.yaml)
+browser origin and named-provider callback in [green-helmrelease.yaml](green-helmrelease.yaml)
 and the Google client's exact authorized callback before rollout. Preserve the
 S3 route and storage declarations until their own migration is approved.
 
@@ -33,18 +33,15 @@ on-disk format. It also persists a cluster erasure-policy lock at
 are immutable afterwards. Do not bypass the checks by setting
 `RUSTFS_ERASURE_SET_DRIVE_COUNT` or editing `format.json`.
 
-Blue (1.0.7) retains the mixed-width pool 0 (three drives per set) and pool 2
-(five) as the rollback source. Green (`rustfs-v110`) is a separate one-pool,
-five-drive 1.1.0 cluster with STANDARD EC:1. All consumers were migrated to
-green and verified; blue stays intact until its retirement is explicitly
-approved. Do not attempt in-place pool-width changes, pool shuffles, or a
-normal downgrade after green writes its erasure-policy lock.
+The retired blue cluster mixed three-wide pool 0 and five-wide pool 2, which
+1.1.0 rejects. The current `rustfs-v110` cluster is one five-drive pool with
+STANDARD EC:1 and a persisted erasure-policy lock. Do not attempt in-place
+pool-width changes, pool shuffles, or a normal downgrade after the lock is
+written.
 
 Before any future layout change, verify the width from `xl.sets` in every pool's
 `format.json`, read the target release notes, and rehearse the restore path.
-Roll back a consumer by pointing its declared endpoint at blue, not by
-downgrading green in place. Stop and use an isolated restore if any 1.1.0-only
-feature gate listed in the
+Stop and use an isolated restore if any 1.1.0-only feature gate listed in the
 [rolling-restart version floors](https://github.com/rustfs/rustfs/blob/1.1.0/docs/operations/rolling-restart.md#version-floors-that-break-mixed-version-fleets)
 was activated; a normal downgrade cannot read that data.
 
@@ -62,8 +59,8 @@ administrator reads after every image change.
 ## Object encryption
 
 Create all new RustFS buckets through Flux-managed GitOps, never manually through
-the console or S3 CLI. In the same change, include the bucket in the
-[bucket encryption Job](bucket-encryption.yaml) so it sets SSE-S3 (`AES256`) via
+the console or S3 CLI. In the same change, add the bucket to
+[green-provisioning.yaml](green-provisioning.yaml) so it sets SSE-S3 (`AES256`) via
 `PutBucketEncryption` after the bucket exists. RustFS has no cluster-wide upload
 encryption default; configuring the shared master key does not enable encryption
 for new buckets. Before granting writers access or enabling consumers, confirm
@@ -134,49 +131,28 @@ for a final pass, validate the non-Loki inventory and bytes with
 and test restores into isolated storage. Recover from a trusted runner on the
 allowed subnet even if RustFS or Kubernetes is offline.
 
-## Pool expansion and retirement
+## Storage layout and disk retirement
 
-The chart's `pools.list` is append-only: removing pool 0 would reindex pool 1 and
-rename its StatefulSet/PVCs. Keep each additional pool in its own HelmRelease
-so its StatefulSet and PVC names remain stable even when runtime pool IDs change.
-All releases share credentials and the SSE master key. Set `nameOverride` to the pool's own name
-so the chart's required pod anti-affinity is scoped to that pool; leaving it at
-`rustfs` blocks the new pool from nodes that already run the old pool. Do not
-disable anti-affinity: the PV node affinities already pin each pod, and the
-scoped rule keeps a pool's own replicas on distinct nodes.
+The current cluster has one five-drive pool: 3000 GiB PremiumV2_LRS disks, one
+per Azure VM, attached at LUN 3 and mounted at `/var/lib/rustfs/v110/disk-0`,
+provisioned at 6000 IOPS / 750 MB/s. `RUSTFS_STORAGE_CLASS_STANDARD=EC:1` keeps
+one parity shard; a second failure during rebuild is outside the failure budget.
+The setting affects new writes only; existing objects retain their original
+parity until rewritten.
 
-Pool 2 is five 3000 GiB PremiumV2_LRS disks, one per Azure VM, mounted at
-`/var/lib/rustfs/pool2/disk-0` and provisioned at 6000 IOPS / 750 MB/s. Nodes
-1-3 use LUN 2 and nodes 4-5 use LUN 1. Every release sets
-`RUSTFS_STORAGE_CLASS_STANDARD=EC:1`: 4-5-drive pools otherwise default to EC:2.
-This is a single-node-failure budget per pool and does not protect against a
-second failure during rebuild. The setting affects new writes only; existing
-objects retain their original parity until they are rewritten.
+The mixed-width blue cluster and its pool 0/pool 2 disks were retired after the
+1.1.0 migration. Do not use native decommission to retire a whole cluster;
+[decommission](https://docs.rustfs.com/en/operations/scaling/storage-pool-decommission)
+is for removing one pool while other pools continue serving.
 
-All pools must carry the same `RUSTFS_VOLUMES`. When adding a pool, first
-declare its PVs and suspended HelmRelease with the complete topology, then roll
-the existing releases onto that topology, and only then unsuspend the new pool.
-This mirrors the supported expansion order without leaving a separate one-pool
-cluster that would later need a topology change.
+To retire a disk:
 
-Before retiring a pool, run its
-[native decommission](https://docs.rustfs.com/en/operations/scaling/storage-pool-decommission)
-until it reports `complete: true` with zero failed objects and bytes. Only then
-remove the retired pool from every remaining release's launch arguments. Verify
-write readiness on every survivor before pruning the retired release and its
-volumes. Unmount the retired filesystems before detaching their drives.
-
-A retiring pool rejects new writes with `SlowDown`; S3 clients must retry onto a
-remaining pool. Start only after all pools, workloads, and workerd are healthy,
-with no rollout in progress. Workerd's 4-second lease-renewal budget can expire
-when data movement makes retries slow, causing its pods to leave the cluster.
-The default scanner speed is `default`; `slow` reduces metadata pressure but
-did not eliminate workerd lease failures. Decommission defaults to 4 bucket and
-8 entry workers; this migration uses 8 bucket and 4 entry workers. On the same
-workload, 64 workers logged 144 entry deferrals in 8 minutes and averaged
-1.34 MiB/s over 90 seconds; 4 workers logged 11 deferrals and averaged
-15.43 MiB/s. Re-test after changing concurrency or the storage layout.
-Watch workerd restarts and RustFS latency throughout, and avoid rolling either
-RustFS release until the operation finishes. Canceling preserves completed moves
-but requires `rc admin decommission clear` before a retry can write to the source
-again.
+1. Remove its workload and PV declarations from Git and let Flux prune them.
+2. Remove the disk from `rustfs_data_disks` in `ansible/inventory/00-hosts.yml`.
+3. Run `mise run ansible-playbook -- ansible/playbooks/operations/storage/retire-rustfs-disk.yml
+   -e target_host=<node> -e rustfs_retired_device=/dev/disk/azure/data/by-lun/<lun>
+   -e rustfs_retired_mount_path=<mount>` to unmount it and remove its `fstab` entry.
+4. Verify green health and that the disk has no mounts. Only then add
+   `-e rustfs_azure_disk_retire_enabled=true -e rustfs_retired_azure_disk_name=<disk>` to
+   detach it from the VM and delete it from Azure. The role verifies the VM,
+   LUN, and size before deletion; green disks are not in its declaration.

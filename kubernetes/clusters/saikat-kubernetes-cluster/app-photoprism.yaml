@@ -8,10 +8,6 @@ spec:
   path: ./kubernetes/apps/photoprism
   prune: true
   healthChecks:
-    - apiVersion: batch/v1
-      kind: Job
-      name: photoprism-pilot-access-v2
-      namespace: rustfs
     - apiVersion: helm.toolkit.fluxcd.io/v2
       kind: HelmRelease
       name: photoprism

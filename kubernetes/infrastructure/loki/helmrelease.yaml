@@ -74,7 +74,7 @@ spec:
       replicas: 1
       initContainers:
         - name: wait-for-rustfs-bucket
-          image: rustfs/rustfs:1.0.7
+          image: rustfs/rustfs:1.1.0
           command: [curl]
           args:
             - --fail-with-body

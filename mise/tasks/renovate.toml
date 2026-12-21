@@ -48,9 +48,9 @@ for scenario in ("verified", "original-tag-only", "missing-issuer", "stale-versi
         assert scenario == "verified", "unsafe Flux lock accepted: " + scenario
         print("PASS: Flux signer and all seven provenance-bearing lock entries agree")
 
-release = next(resource for resource in yaml.safe_load_all(Path("kubernetes/infrastructure/rustfs/helmrelease.yaml").read_text()) if resource["kind"] == "HelmRelease")
+release = next(resource for resource in yaml.safe_load_all(Path("kubernetes/infrastructure/rustfs/green-helmrelease.yaml").read_text()) if resource["kind"] == "HelmRelease")
 image = release["spec"]["values"]["image"]["rustfs"]
-assert image["repository"] == "rustfs/rustfs"
+assert image["repository"] == "harbor.saikat.dev/rustfs/rustfs"
 assert isinstance(image["tag"], str) and image["tag"]
 print("PASS: RustFS declares its image repository and tag together")
 
@@ -65,7 +65,7 @@ assert.equal(manager.datasourceTemplate, 'docker');
 assert.equal(manager.versioningTemplate, 'docker');
 for (const owner of [configuration.flux, configuration.kubernetes, manager]) {
     const patterns = owner.managerFilePatterns.map(pattern => new RegExp(pattern.slice(1, -1)));
-    for (const path of ['kubernetes/infrastructure/rustfs/helmrelease.yaml', 'new-service/arbitrary.yml', 'another/previously-unknown.yaml']) {
+    for (const path of ['kubernetes/infrastructure/rustfs/green-helmrelease.yaml', 'new-service/arbitrary.yml', 'another/previously-unknown.yaml']) {
         assert(patterns.some(pattern => pattern.test(path)));
     }
     assert(!patterns.some(pattern => pattern.test('new-service/notes.md')));

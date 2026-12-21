@@ -8,9 +8,3 @@ resources:
   - pilot-secrets.sops.yaml
   - cache-pvc.yaml
   - route.yaml
-  - rustfs-pilot-access.yaml
-configMapGenerator:
-  - name: photoprism-pilot-policy
-    namespace: rustfs
-    files:
-      - policy.json=rustfs-pilot-policy.json
