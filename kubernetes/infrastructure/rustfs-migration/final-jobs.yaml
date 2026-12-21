@@ -5,7 +5,7 @@ metadata:
   namespace: rustfs
 spec:
   suspend: false
-  backoffLimit: 1
+  backoffLimit: 5
   activeDeadlineSeconds: 86400
   template:
     spec:
