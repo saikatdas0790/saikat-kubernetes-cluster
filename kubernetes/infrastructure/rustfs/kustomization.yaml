@@ -12,6 +12,7 @@ resources:
   - credentials.sops.yaml
   - harbor-pull-secret.sops.yaml
   - image-build.yaml
+  - image-buildrun.yaml
   - local-rclone-credentials.sops.yaml
   - local-rclone-access.yaml
   - sse-s3-master-key.sops.yaml

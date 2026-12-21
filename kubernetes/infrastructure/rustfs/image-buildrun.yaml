@@ -1,0 +1,8 @@
+apiVersion: shipwright.io/v1beta1
+kind: BuildRun
+metadata:
+  name: rustfs-oidc-cookie-v1
+  namespace: rustfs
+spec:
+  build:
+    name: rustfs-oidc-cookie
