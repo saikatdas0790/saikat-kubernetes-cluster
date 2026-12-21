@@ -17,11 +17,14 @@ data:
             checksum = block["BlockChecksum"]
             referenced_blocks.add(f"{volume_path}/blocks/{checksum[:2]}/{checksum[2:4]}/{checksum}.blk")
 
-    with open("/tmp/source-blocks.txt") as source_file:
-        source_blocks = {f"{volume_path}/blocks/{line.strip()}" for line in source_file if line.strip()}
-
-    unreferenced_blocks = sorted(source_blocks - referenced_blocks)
-    with open("/tmp/exclusions.txt", "w") as exclusion_file:
-        for path in unreferenced_blocks:
-            exclusion_file.write(f"{path}\n")
-    print(f"Excluding {len(unreferenced_blocks)} unreferenced blocks for {volume_path}")
+    excluded_count = 0
+    with open("/tmp/all-source-objects.txt") as source_file, open("/tmp/files-to-sync.txt", "w") as output_file:
+        for line in source_file:
+            path = line.strip()
+            if not path or "/locks/" in path:
+                continue
+            if path.startswith(f"{volume_path}/blocks/") and path not in referenced_blocks:
+                excluded_count += 1
+                continue
+            output_file.write(f"{path}\n")
+    print(f"Excluded {excluded_count} unreferenced blocks for {volume_path}")
