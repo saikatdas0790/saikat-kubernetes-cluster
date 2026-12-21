@@ -19,10 +19,12 @@ spec:
     fullnameOverride: rustfs-v110
     replicaCount: 5
     drivesPerNode: 1
+    imagePullSecrets:
+      - name: harbor-pull-secret
     image:
       rustfs:
-        repository: rustfs/rustfs
-        tag: "1.1.0"
+        repository: harbor.saikat.dev/rustfs/rustfs
+        tag: "1.1.0-oidc-cookie-v2"
     ingress:
       enabled: false
     secret:
