@@ -23,6 +23,18 @@ spec:
   storageClassName: longhorn
   csi:
     driver: driver.longhorn.io
+    fsType: ext4
+    nodeExpandSecretRef:
+      name: longhorn-crypto
+      namespace: longhorn-system
+    nodePublishSecretRef:
+      name: longhorn-crypto
+      namespace: longhorn-system
+    nodeStageSecretRef:
+      name: longhorn-crypto
+      namespace: longhorn-system
+    volumeAttributes:
+      encrypted: "true"
     volumeHandle: rustfs-migration-restore-v3
 ---
 apiVersion: v1
