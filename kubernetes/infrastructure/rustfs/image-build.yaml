@@ -1,0 +1,27 @@
+apiVersion: shipwright.io/v1beta1
+kind: Build
+metadata:
+  name: rustfs-oidc-cookie
+  namespace: rustfs
+spec:
+  source:
+    type: Git
+    git:
+      url: https://github.com/saikatdas0790/saikat-kubernetes-cluster.git
+      revision: main
+  strategy:
+    name: buildkit
+    kind: ClusterBuildStrategy
+  paramValues:
+    - name: dockerfile
+      value: kubernetes/infrastructure/rustfs/image/Dockerfile.buildkit
+    - name: cache
+      value: disabled
+  output:
+    image: harbor.saikat.dev/rustfs/rustfs:1.1.0-oidc-cookie
+    pushSecret: harbor-pull-secret
+  retention:
+    succeededLimit: 3
+    failedLimit: 3
+    ttlAfterSucceeded: 1h
+    ttlAfterFailed: 24h

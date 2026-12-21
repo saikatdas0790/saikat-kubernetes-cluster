@@ -1,0 +1,13 @@
+FROM alpine:3.23 AS release-binary
+
+RUN apk add --no-cache unzip
+
+# ! The 1.1.0 image binary predates the OIDC state-cookie fix; use the release artifact built from the 1.1.0 source.
+ADD --checksum=sha256:13774255d281bd54e0b8d44c63dc9e6923b64fe347eedfd23a2177733a108018 \
+  https://github.com/rustfs/rustfs/releases/download/1.1.0/rustfs-linux-x86_64-musl-v1.1.0.zip \
+  /tmp/rustfs.zip
+RUN unzip -q /tmp/rustfs.zip -d /tmp/rustfs
+
+FROM rustfs/rustfs:1.1.0
+
+COPY --from=release-binary /tmp/rustfs/rustfs /usr/bin/rustfs
