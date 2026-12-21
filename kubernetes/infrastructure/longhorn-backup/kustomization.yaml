@@ -28,7 +28,7 @@ patches:
         path: /stringData/AWS_SECRET_ACCESS_KEY
       - op: add
         path: /stringData/AWS_ENDPOINTS
-        value: http://rustfs-svc.rustfs.svc.cluster.local:9000
+        value: http://rustfs-v110-svc.rustfs.svc.cluster.local:9000
       - op: add
         path: /stringData/VIRTUAL_HOSTED_STYLE
         value: "false"
