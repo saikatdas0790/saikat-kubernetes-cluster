@@ -1,7 +1,7 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: rustfs-v110-verify-postgresql-wal
+  name: rustfs-v110-verify-postgresql-wal-v2
   namespace: rustfs
 spec:
   backoffLimit: 1
@@ -25,10 +25,10 @@ spec:
             - |
               printf 'Recent PowerDNS WAL objects on green:\n'
               rclone lsl dest:saikat-kubernetes-cluster-postgresql-base-backups-and-wal/powerdns/pdns-db/wals \
-                --recursive --max-age 30m --s3-disable-checksum
+                --max-age 30m --s3-disable-checksum
               printf 'Recent Harbor WAL objects on green:\n'
               rclone lsl dest:saikat-kubernetes-cluster-postgresql-base-backups-and-wal/harbor/harbor-db/wals \
-                --recursive --max-age 30m --s3-disable-checksum
+                --max-age 30m --s3-disable-checksum
           envFrom:
             - configMapRef:
                 name: rustfs-migration-rclone
