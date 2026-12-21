@@ -7,8 +7,7 @@ metadata:
 spec:
   cron: "0 2 * * *"
   task: backup
-  groups:
-    - default
+  groups: []
   retain: 7
   concurrency: 2
   labels: {}
