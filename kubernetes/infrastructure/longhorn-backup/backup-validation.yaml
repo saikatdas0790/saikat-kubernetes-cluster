@@ -15,3 +15,66 @@ metadata:
 spec:
   backupMode: full
   snapshotName: rustfs-migration-validate
+---
+apiVersion: longhorn.io/v1beta2
+kind: Volume
+metadata:
+  name: rustfs-migration-restore
+  namespace: longhorn-system
+spec:
+  size: "1073741824"
+  fromBackup: "s3://saikat-kubernetes-cluster-longhorn-volume-snapshot-backups@us-east-1/?backup=rustfs-migration-validate&volume=pvc-2916907f-feb9-48eb-b6cc-e978d4e90813"
+  numberOfReplicas: 2
+  frontend: blockdev
+  dataEngine: v1
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: rustfs-migration-restore-pv
+spec:
+  capacity:
+    storage: 1Gi
+  volumeMode: Filesystem
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn
+  csi:
+    driver: driver.longhorn.io
+    volumeHandle: rustfs-migration-restore
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: rustfs-migration-restore-pvc
+  namespace: default
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+  volumeName: rustfs-migration-restore-pv
+  storageClassName: longhorn
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: rustfs-migration-restore-check
+  namespace: default
+spec:
+  restartPolicy: Never
+  containers:
+    - name: check
+      image: busybox:1.37
+      command: [/bin/sh, -ec]
+      args:
+        - |
+          find /data -type f | sort
+          du -sh /data
+          printf 'Restore validation completed\n'
+      volumeMounts:
+        - name: restored-data
+          mountPath: /data
+  volumes:
+    - name: restored-data
+      persistentVolumeClaim:
+        claimName: rustfs-migration-restore-pvc
