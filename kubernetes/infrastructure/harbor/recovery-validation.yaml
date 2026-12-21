@@ -1,0 +1,71 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: harbor-db-recovery
+  namespace: harbor
+spec:
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.4
+  bootstrap:
+    recovery:
+      source: source
+  externalClusters:
+    - name: source
+      plugin:
+        name: barman-cloud.cloudnative-pg.io
+        parameters:
+          barmanObjectName: postgresql-rustfs-backup-store
+          serverName: harbor-db
+  storage:
+    storageClass: longhorn-1replica
+    size: 10Gi
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: harbor-db-recovery-verify
+  namespace: harbor
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 900
+  template:
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: verify-recovery
+          image: ghcr.io/cloudnative-pg/postgresql:18.4
+          command: [/bin/sh, -ec]
+          args:
+            - |
+              until pg_isready --host="${PGHOST}" --port="${PGPORT}" --username="${PGUSER}"; do
+                sleep 2
+              done
+              psql --set=ON_ERROR_STOP=1 --command="SELECT current_database(), current_user, pg_last_xact_replay_timestamp(), pg_last_wal_replay_lsn(), pg_is_in_recovery();"
+              psql --set=ON_ERROR_STOP=1 --command="SELECT count(*) AS harbor_user_count FROM harbor_user;"
+              printf 'Harbor recovery verification completed\n'
+          env:
+            - name: PGHOST
+              value: harbor-db-recovery-rw.harbor.svc.cluster.local
+            - name: PGPORT
+              value: "5432"
+            - name: PGDATABASE
+              value: registry
+            - name: PGUSER
+              value: harbor
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: harbor-db-app
+                  key: password
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]

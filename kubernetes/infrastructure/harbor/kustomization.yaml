@@ -24,6 +24,7 @@ resources:
   - harbor-db-grants.yaml
   - cnpg-cluster.yaml
   - postgresql-backups.yaml
+  - recovery-validation.yaml
   - ../loki/loki-rustfs-credentials.sops.yaml
 patches:
   - target:
