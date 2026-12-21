@@ -1,0 +1,31 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: rustfs-oidc-inspect-v1
+  namespace: rustfs
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 300
+  template:
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        topology.kubernetes.io/region: centralindia
+      restartPolicy: Never
+      containers:
+        - name: inspect-oidc
+          image: rustfs/rustfs:1.1.0
+          command: [/bin/sh, -ec]
+          args:
+            - |
+              printf '=== green console service ===\n'
+              curl --silent --show-error --dump-header - --output /dev/null \
+                'http://rustfs-console:9001/rustfs/admin/v3/oidc/authorize/google'
+              printf '=== green API service console port ===\n'
+              curl --silent --show-error --dump-header - --output /dev/null \
+                'http://rustfs-v110-svc:9001/rustfs/admin/v3/oidc/authorize/google'
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
