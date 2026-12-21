@@ -7,3 +7,4 @@ resources:
   - rclone-config.yaml
   - final-jobs.yaml
   - azure-workerd-recovery.yaml
+  - verify-postgresql-wal.yaml
