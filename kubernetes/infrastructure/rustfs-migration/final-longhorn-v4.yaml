@@ -1,10 +1,10 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: rustfs-v110-final-longhorn-v4
+  name: rustfs-v110-final-longhorn-v5
   namespace: rustfs
 spec:
-  suspend: true
+  suspend: false
   backoffLimit: 5
   activeDeadlineSeconds: 86400
   template:
