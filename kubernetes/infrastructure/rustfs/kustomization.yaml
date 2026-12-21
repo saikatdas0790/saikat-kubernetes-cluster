@@ -12,7 +12,6 @@ resources:
   - credentials.sops.yaml
   - harbor-pull-secret.sops.yaml
   - image-build.yaml
-  - image-buildrun.yaml
   - local-rclone-credentials.sops.yaml
   - local-rclone-access.yaml
   - sse-s3-master-key.sops.yaml
@@ -22,6 +21,7 @@ resources:
   - backup-buckets.yaml
   - azure-backup-access.yaml
   - azure-backup-cronjob.yaml
+  - azure-backup-manual.yaml
   - azure-backup.sops.yaml
   - bucket-encryption.yaml
   - agent-please-durable-object-access.yaml
