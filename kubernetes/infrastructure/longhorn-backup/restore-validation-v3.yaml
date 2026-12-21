@@ -14,7 +14,7 @@ spec:
 apiVersion: v1
 kind: PersistentVolume
 metadata:
-  name: rustfs-migration-restore-v3-pv
+  name: rustfs-migration-restore-v3-pv2
 spec:
   capacity:
     storage: "1090519040"
@@ -40,20 +40,20 @@ spec:
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: rustfs-migration-restore-v3-pvc
+  name: rustfs-migration-restore-v3-pvc2
   namespace: default
 spec:
   accessModes: [ReadWriteOnce]
   resources:
     requests:
       storage: "1090519040"
-  volumeName: rustfs-migration-restore-v3-pv
+  volumeName: rustfs-migration-restore-v3-pv2
   storageClassName: longhorn
 ---
 apiVersion: v1
 kind: Pod
 metadata:
-  name: rustfs-migration-restore-v3-check
+  name: rustfs-migration-restore-v3-check2
   namespace: default
 spec:
   restartPolicy: Never
@@ -72,4 +72,4 @@ spec:
   volumes:
     - name: restored-data
       persistentVolumeClaim:
-        claimName: rustfs-migration-restore-v3-pvc
+        claimName: rustfs-migration-restore-v3-pvc2
