@@ -80,7 +80,6 @@ resources:
   # ! Bump the seed Job name in Git when adding a zone or rebuilding the DNS database.
   - cnpg-cluster.yaml
   - postgresql-backups.yaml
-  - recovery-validation.yaml
   - ../loki/loki-rustfs-credentials.sops.yaml
   - pdns-db-schema.yaml
   - pdns-db-grants.yaml
