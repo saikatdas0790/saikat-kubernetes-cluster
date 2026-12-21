@@ -20,7 +20,7 @@ WORKDIR /usr/src/rustfs
 
 RUN git clone --depth 1 --branch "${RUSTFS_VERSION}" https://github.com/rustfs/rustfs.git .
 
-COPY oidc-state-cookie.patch /tmp/oidc-state-cookie.patch
+COPY kubernetes/infrastructure/rustfs/image/oidc-state-cookie.patch /tmp/oidc-state-cookie.patch
 
 # ! The 1.1.0 binary drops Set-Cookie in the gateway. Backport rustfs/rustfs#10670.
 RUN git apply --check /tmp/oidc-state-cookie.patch && git apply /tmp/oidc-state-cookie.patch
