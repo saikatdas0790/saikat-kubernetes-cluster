@@ -10,3 +10,4 @@ resources:
   - verify-postgresql-wal.yaml
   - longhorn-exclusion-builder.yaml
   - final-longhorn-v4.yaml
+  - iam-inspect.yaml
