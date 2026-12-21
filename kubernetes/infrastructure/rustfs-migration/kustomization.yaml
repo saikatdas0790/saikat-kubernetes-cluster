@@ -11,3 +11,4 @@ resources:
   - longhorn-exclusion-builder.yaml
   - final-longhorn-v4.yaml
   - iam-inspect.yaml
+  - local-iam-test.yaml

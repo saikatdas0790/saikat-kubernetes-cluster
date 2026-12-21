@@ -1,0 +1,45 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: rustfs-local-iam-test
+  namespace: rustfs
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 300
+  template:
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        topology.kubernetes.io/region: centralindia
+      restartPolicy: Never
+      containers:
+        - name: test-iam
+          image: rustfs/rustfs:1.1.0
+          command: [/bin/sh, -ec]
+          args:
+            - |
+              for service in rustfs-svc rustfs-v110-svc; do
+                printf '=== %s ===\n' "$service"
+                curl --fail-with-body --show-error --connect-timeout 10 --max-time 60 \
+                  --aws-sigv4 aws:amz:us-east-1:s3 \
+                  --variable '%LOCAL_ACCESS_KEY' --variable '%LOCAL_SECRET_KEY' \
+                  --expand-user '{{LOCAL_ACCESS_KEY}}:{{LOCAL_SECRET_KEY}}' \
+                  "http://$service:9000/saikat-personal-disk?list-type=2&max-keys=1"
+                printf '\n'
+              done
+          env:
+            - name: LOCAL_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: local-rclone-credentials
+                  key: access-key
+            - name: LOCAL_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: local-rclone-credentials
+                  key: secret-key
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]

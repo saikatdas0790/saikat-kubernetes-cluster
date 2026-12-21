@@ -10,6 +10,7 @@ resources:
   - helmrelease.yaml
   - pool2-helmrelease.yaml
   - credentials.sops.yaml
+  - local-rclone-credentials.sops.yaml
   - sse-s3-master-key.sops.yaml
   - atmz-internal-apps-google-oauth.sops.yaml
   - google-authorization.yaml
