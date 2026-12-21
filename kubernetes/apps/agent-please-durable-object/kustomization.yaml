@@ -7,7 +7,6 @@ resources:
   - credentials.sops.yaml
   - secrets.sops.yaml
   - reference-grant.yaml
-  - workerd-deploy-job.yaml
 configMapGenerator:
   - name: agent-please-durable-object-project
     files:
