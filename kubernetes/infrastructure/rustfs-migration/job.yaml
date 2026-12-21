@@ -4,6 +4,7 @@ metadata:
   name: rustfs-v110-migrate-full-v12
   namespace: rustfs
 spec:
+  suspend: true
   backoffLimit: 2
   activeDeadlineSeconds: 172800
   template:
