@@ -173,3 +173,19 @@ spec:
       enabled: false
     resultsCache:
       enabled: false
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              group: apps
+              version: v1
+              kind: StatefulSet
+              name: loki
+            # ! The chart defaults a zero replica value back to one.
+            patch: |
+              apiVersion: apps/v1
+              kind: StatefulSet
+              metadata:
+                name: loki
+              spec:
+                replicas: 0
