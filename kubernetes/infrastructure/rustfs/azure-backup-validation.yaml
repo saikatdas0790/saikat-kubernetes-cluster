@@ -1,7 +1,7 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: rustfs-azure-backup-verify-20261221-1125
+  name: rustfs-azure-backup-verify-20261221-1140
   namespace: rustfs
 spec:
   backoffLimit: 1
@@ -36,13 +36,12 @@ spec:
                   --retries 5 --retries-sleep 1m --low-level-retries 20 \
                   --s3-disable-checksum --azureblob-disable-checksum --verbose
 
-                sample=$(rclone lsf "source:$bucket" --recursive --files-only \
-                  --max-size 1Mi --min-age 15m | sort | head -n 1)
+                sample=$(rclone lsf "source:$bucket" --recursive --files-only --fast-list \
+                  --max-size 1Mi --min-age 15m | head -n 1)
                 if [ -n "$sample" ]; then
                   printf 'Verifying downloaded bytes for sample object %s/%s\n' "$bucket" "$sample"
-                  printf '%s\n' "$sample" > /tmp/backup-sample.txt
-                  rclone check "source:$bucket" "backup:rustfs-backups/$bucket" \
-                    --one-way --download --files-from /tmp/backup-sample.txt --min-age 15m \
+                  printf '%s\n' "$sample" | rclone check "source:$bucket" "backup:rustfs-backups/$bucket" \
+                    --one-way --download --files-from - --min-age 15m \
                     --retries 5 --retries-sleep 1m --low-level-retries 20 \
                     --s3-disable-checksum --azureblob-disable-checksum --verbose
                 else
