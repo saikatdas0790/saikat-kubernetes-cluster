@@ -54,7 +54,7 @@ spec:
           chunks: saikat-kubernetes-loki-log-chunks-index-and-rules
           ruler: saikat-kubernetes-loki-log-chunks-index-and-rules
         s3:
-          endpoint: http://rustfs-svc.rustfs.svc.cluster.local:9000
+          endpoint: http://rustfs-v110-svc.rustfs.svc.cluster.local:9000
           region: us-east-1
           s3ForcePathStyle: true
           insecure: true
@@ -71,7 +71,7 @@ spec:
               period: 24h
 
     singleBinary:
-      replicas: 0
+      replicas: 1
       initContainers:
         - name: wait-for-rustfs-bucket
           image: rustfs/rustfs:1.0.7
@@ -99,7 +99,7 @@ spec:
             - --expand-user
             - "{{RUSTFS_ACCESS_KEY}}:{{RUSTFS_SECRET_KEY}}"
             - --head
-            - http://rustfs-svc.rustfs.svc.cluster.local:9000/saikat-kubernetes-loki-log-chunks-index-and-rules
+            - http://rustfs-v110-svc.rustfs.svc.cluster.local:9000/saikat-kubernetes-loki-log-chunks-index-and-rules
           envFrom:
             - secretRef:
                 name: loki-rustfs-credentials
@@ -181,11 +181,10 @@ spec:
               version: v1
               kind: StatefulSet
               name: loki
-            # ! The chart defaults a zero replica value back to one.
             patch: |
               apiVersion: apps/v1
               kind: StatefulSet
               metadata:
                 name: loki
               spec:
-                replicas: 0
+                replicas: 1
