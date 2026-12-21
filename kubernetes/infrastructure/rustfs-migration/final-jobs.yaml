@@ -196,7 +196,7 @@ metadata:
   name: rustfs-v110-final-personal
   namespace: rustfs
 spec:
-  suspend: true
+  suspend: false
   backoffLimit: 1
   activeDeadlineSeconds: 86400
   template:
@@ -260,7 +260,7 @@ metadata:
   name: rustfs-v110-final-workerd
   namespace: rustfs
 spec:
-  suspend: true
+  suspend: false
   backoffLimit: 1
   activeDeadlineSeconds: 86400
   template:
