@@ -32,7 +32,6 @@ resources:
   - infrastructure-oauth2-proxy.yaml
   - infrastructure-reloader.yaml
   - infrastructure-rustfs.yaml
-  - infrastructure-rustfs-migration.yaml
   - infrastructure-shipwright.yaml
   - infrastructure-tekton-pipelines.yaml
   - infrastructure-tekton-triggers-config.yaml
