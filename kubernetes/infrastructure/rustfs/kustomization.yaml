@@ -11,6 +11,7 @@ resources:
   - pool2-helmrelease.yaml
   - credentials.sops.yaml
   - local-rclone-credentials.sops.yaml
+  - local-rclone-access.yaml
   - sse-s3-master-key.sops.yaml
   - atmz-internal-apps-google-oauth.sops.yaml
   - google-authorization.yaml
@@ -37,3 +38,7 @@ configMapGenerator:
     namespace: rustfs
     files:
       - policy.json=green-photoprism-policy.json
+  - name: local-rclone-policy
+    namespace: rustfs
+    files:
+      - policy.json=local-rclone-policy.json

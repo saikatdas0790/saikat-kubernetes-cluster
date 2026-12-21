@@ -1,0 +1,70 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: rustfs-v110-local-rclone-access-v1
+  namespace: rustfs
+spec:
+  backoffLimit: 6
+  activeDeadlineSeconds: 600
+  template:
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: OnFailure
+      containers:
+        - name: provision-local-rclone-access
+          image: rustfs/rustfs:1.1.0
+          command: [/bin/sh, -ec]
+          args:
+            - |
+              s3_admin_request() {
+                curl --fail-with-body --show-error --connect-timeout 10 --max-time 60 \
+                  --aws-sigv4 aws:amz:us-east-1:s3 \
+                  --variable '%RUSTFS_ACCESS_KEY' --variable '%RUSTFS_SECRET_KEY' \
+                  --expand-user '{{RUSTFS_ACCESS_KEY}}:{{RUSTFS_SECRET_KEY}}' "$@"
+              }
+              service_url='http://rustfs-v110-svc:9000'
+              admin_url="$service_url/rustfs/admin/v3"
+              printf 'Installing local rclone policy\n'
+              s3_admin_request --request PUT --header 'Content-Type: application/json' \
+                --data-binary @/policy/policy.json \
+                "$admin_url/add-canned-policy?name=local-rclone"
+              printf 'Reconciling local rclone identity\n'
+              printf '{"secretKey":"%s","status":"enabled"}' "$LOCAL_RCLONE_SECRET_KEY" \
+                | s3_admin_request --request PUT --data-binary @- \
+                  "$admin_url/add-user?accessKey=$LOCAL_RCLONE_ACCESS_KEY"
+              printf 'Binding local rclone policy\n'
+              s3_admin_request --request PUT \
+                "$admin_url/set-user-or-group-policy?policyName=local-rclone&userOrGroup=$LOCAL_RCLONE_ACCESS_KEY&isGroup=false"
+              printf 'Verifying local rclone identity can list the personal bucket\n'
+              curl --fail-with-body --show-error --connect-timeout 10 --max-time 60 \
+                --aws-sigv4 aws:amz:us-east-1:s3 \
+                --variable '%LOCAL_RCLONE_ACCESS_KEY' --variable '%LOCAL_RCLONE_SECRET_KEY' \
+                --expand-user '{{LOCAL_RCLONE_ACCESS_KEY}}:{{LOCAL_RCLONE_SECRET_KEY}}' \
+                "$service_url/saikat-personal-disk?list-type=2&max-keys=1"
+          envFrom:
+            - secretRef:
+                name: rustfs-credentials
+          env:
+            - name: LOCAL_RCLONE_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: local-rclone-credentials
+                  key: access-key
+            - name: LOCAL_RCLONE_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: local-rclone-credentials
+                  key: secret-key
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: local-rclone-policy
+              mountPath: /policy
+              readOnly: true
+      volumes:
+        - name: local-rclone-policy
+          configMap:
+            name: local-rclone-policy
