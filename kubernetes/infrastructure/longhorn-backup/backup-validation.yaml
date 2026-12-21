@@ -1,0 +1,8 @@
+apiVersion: longhorn.io/v1beta2
+kind: Snapshot
+metadata:
+  name: rustfs-migration-validate
+  namespace: longhorn-system
+spec:
+  volume: pvc-2916907f-feb9-48eb-b6cc-e978d4e90813
+  createSnapshot: true
