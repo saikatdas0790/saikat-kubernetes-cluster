@@ -49,7 +49,7 @@ spec:
               metadata:
                 name: photoprism
               spec:
-                replicas: 0
+                replicas: 1
                 template:
                   spec:
                     automountServiceAccountToken: false
@@ -114,7 +114,7 @@ spec:
                           - name: RCLONE_CONFIG_RUSTFS_PROVIDER
                             value: Other
                           - name: RCLONE_CONFIG_RUSTFS_ENDPOINT
-                            value: http://rustfs-svc.rustfs.svc.cluster.local:9000
+                            value: http://rustfs-v110-svc.rustfs.svc.cluster.local:9000
                           - name: RCLONE_CONFIG_RUSTFS_ACCESS_KEY_ID
                             value: photoprism-pilot
                           - name: RCLONE_CONFIG_RUSTFS_NO_CHECK_BUCKET
