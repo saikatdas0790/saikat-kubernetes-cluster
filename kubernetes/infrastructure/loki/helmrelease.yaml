@@ -71,7 +71,7 @@ spec:
               period: 24h
 
     singleBinary:
-      replicas: 1
+      replicas: 0
       initContainers:
         - name: wait-for-rustfs-bucket
           image: rustfs/rustfs:1.0.7
