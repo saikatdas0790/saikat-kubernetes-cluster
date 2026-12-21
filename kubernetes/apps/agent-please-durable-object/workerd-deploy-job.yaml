@@ -1,7 +1,7 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: agent-please-durable-object-deploy-v2
+  name: agent-please-durable-object-deploy-v3
   namespace: agent-please-durable-object
 spec:
   backoffLimit: 1
