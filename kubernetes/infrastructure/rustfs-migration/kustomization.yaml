@@ -6,3 +6,4 @@ resources:
   - validation-job.yaml
   - rclone-config.yaml
   - final-jobs.yaml
+  - azure-workerd-recovery.yaml
