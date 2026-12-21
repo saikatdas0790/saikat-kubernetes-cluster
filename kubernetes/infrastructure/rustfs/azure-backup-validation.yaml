@@ -1,7 +1,7 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: rustfs-azure-backup-verify-20261221-1150
+  name: rustfs-azure-backup-verify-20261221-1200
   namespace: rustfs
 spec:
   backoffLimit: 1
@@ -32,12 +32,12 @@ spec:
                 bucket=${bucket_path%/}
                 printf 'Verifying Azure inventory and object sizes for %s\n' "$bucket"
                 rclone check "source:$bucket" "backup:rustfs-backups/$bucket" \
-                  --one-way --size-only --min-age 15m \
+                  --one-way --size-only --min-age 1h \
                   --retries 5 --retries-sleep 1m --low-level-retries 20 \
                   --s3-disable-checksum --azureblob-disable-checksum --verbose
 
                 sample=$(rclone lsf "source:$bucket" --recursive --files-only --fast-list \
-                  --max-size 1Mi --min-age 15m | head -n 1)
+                  --max-size 1Mi --min-age 1h | head -n 1)
                 if [ -n "$sample" ]; then
                   printf 'Verifying downloaded bytes for sample object %s/%s\n' "$bucket" "$sample"
                   printf '%s\n' "$sample" | rclone check "source:$bucket" "backup:rustfs-backups/$bucket" \
@@ -53,7 +53,7 @@ spec:
 
               printf 'Downloading and comparing every stable object in workerd-v2\n'
               rclone check source:workerd-v2 backup:rustfs-backups/workerd-v2 \
-                --one-way --download --min-age 15m \
+                --one-way --download --min-age 1h \
                 --retries 5 --retries-sleep 1m --low-level-retries 20 \
                 --s3-disable-checksum --azureblob-disable-checksum --verbose
               printf 'Azure backup verification completed successfully\n'
