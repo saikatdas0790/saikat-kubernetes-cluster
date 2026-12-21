@@ -13,3 +13,4 @@ resources:
   - iam-inspect.yaml
   - local-iam-test.yaml
   - oidc-inspect.yaml
+  - oidc-image-validation.yaml
