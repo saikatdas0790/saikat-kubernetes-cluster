@@ -33,20 +33,31 @@ on-disk format. It also persists a cluster erasure-policy lock at
 are immutable afterwards. Do not bypass the checks by setting
 `RUSTFS_ERASURE_SET_DRIVE_COUNT` or editing `format.json`.
 
-This cluster's pool 0 has three drives per set and pool 2 has five, both with
-STANDARD EC:1. It must stay on 1.0.7 until upstream explicitly supports this
-mixed-width layout or a separately reviewed data migration makes every pool
-uniform. Before retrying, verify the width from `xl.sets` in every pool's
-`format.json`, read the target release notes, and rehearse the restore path.
+Blue (1.0.7) retains the mixed-width pool 0 (three drives per set) and pool 2
+(five) as the rollback source. Green (`rustfs-v110`) is a separate one-pool,
+five-drive 1.1.0 cluster with STANDARD EC:1. All consumers were migrated to
+green and verified; blue stays intact until its retirement is explicitly
+approved. Do not attempt in-place pool-width changes, pool shuffles, or a
+normal downgrade after green writes its erasure-policy lock.
 
-To back out an attempted 1.1.0 rollout, restore the 1.0.7 chart and image tags
-in Git and let Flux roll both releases back sequentially. Preserve the PVs,
-PVCs, and all on-disk metadata; never force an image downgrade by deleting
-StatefulSets or jobs. Verify readiness, signed object reads/writes, bucket
-configuration, and a complete Azure backup. Stop and use an isolated restore if
-any 1.1.0-only feature gate listed in the
+Before any future layout change, verify the width from `xl.sets` in every pool's
+`format.json`, read the target release notes, and rehearse the restore path.
+Roll back a consumer by pointing its declared endpoint at blue, not by
+downgrading green in place. Stop and use an isolated restore if any 1.1.0-only
+feature gate listed in the
 [rolling-restart version floors](https://github.com/rustfs/rustfs/blob/1.1.0/docs/operations/rolling-restart.md#version-floors-that-break-mixed-version-fleets)
 was activated; a normal downgrade cannot read that data.
+
+## OIDC gateway cookie backport
+
+The published `rustfs/rustfs:1.1.0` binary drops `Set-Cookie` on admin redirects
+(rustfs/rustfs#10666). Green runs
+`harbor.saikat.dev/rustfs/rustfs:1.1.0-oidc-cookie-v2`, built from the 1.1.0
+source with upstream [PR #10670](https://github.com/rustfs/rustfs/pull/10670)
+backported. The [build declaration](image-build.yaml), [Dockerfile](image/Dockerfile.buildkit),
+and [patch](image/oidc-state-cookie.patch) own the workaround. Keep it until an
+official image contains the gateway fix, and verify a real Google login plus
+administrator reads after every image change.
 
 ## Object encryption
 
