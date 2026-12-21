@@ -1,36 +1,4 @@
 ---
-# ! Only the retired blue disks. Green disks must never be listed here.
+# ! Populate this list only for the disk being retired in the current operation.
 rustfs_azure_disk_retire_enabled: false
-rustfs_azure_disk_retire_disks:
-  - virtual_machine: saikat-azure-central-india-1
-    disk_name: saikat-azure-central-india-1-data-disk-1
-    lun: 0
-    size_gibibytes: 32767
-  - virtual_machine: saikat-azure-central-india-1
-    disk_name: saikat-azure-central-india-1-data-disk-3
-    lun: 2
-    size_gibibytes: 3000
-  - virtual_machine: saikat-azure-central-india-2
-    disk_name: saikat-azure-central-india-2-data-disk-1
-    lun: 0
-    size_gibibytes: 32767
-  - virtual_machine: saikat-azure-central-india-2
-    disk_name: saikat-azure-central-india-2-data-disk-3
-    lun: 2
-    size_gibibytes: 3000
-  - virtual_machine: saikat-azure-central-india-3
-    disk_name: saikat-azure-central-india-3-data-disk-1
-    lun: 0
-    size_gibibytes: 32767
-  - virtual_machine: saikat-azure-central-india-3
-    disk_name: saikat-azure-central-india-3-data-disk-3
-    lun: 2
-    size_gibibytes: 3000
-  - virtual_machine: saikat-azure-central-india-4
-    disk_name: saikat-azure-central-india-4-data-disk-2
-    lun: 1
-    size_gibibytes: 3000
-  - virtual_machine: saikat-azure-central-india-5
-    disk_name: saikat-azure-central-india-5-data-disk-2
-    lun: 1
-    size_gibibytes: 3000
+rustfs_azure_disk_retire_disks: []
