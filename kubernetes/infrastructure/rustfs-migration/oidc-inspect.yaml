@@ -1,7 +1,7 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: rustfs-oidc-inspect-v1
+  name: rustfs-oidc-inspect-v2
   namespace: rustfs
 spec:
   backoffLimit: 0
@@ -24,6 +24,9 @@ spec:
               printf '=== green API service console port ===\n'
               curl --silent --show-error --dump-header - --output /dev/null \
                 'http://rustfs-v110-svc:9001/rustfs/admin/v3/oidc/authorize/google'
+              printf '=== green API service S3 port ===\n'
+              curl --silent --show-error --dump-header - --output /dev/null \
+                'http://rustfs-v110-svc:9000/rustfs/admin/v3/oidc/authorize/google'
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
