@@ -1,7 +1,7 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: rustfs-local-iam-test
+  name: rustfs-local-iam-test-v2
   namespace: rustfs
 spec:
   backoffLimit: 0
@@ -19,12 +19,18 @@ spec:
           args:
             - |
               for service in rustfs-svc rustfs-v110-svc; do
-                printf '=== %s ===\n' "$service"
+                printf '=== %s bucket ===\n' "$service"
                 curl --fail-with-body --show-error --connect-timeout 10 --max-time 60 \
                   --aws-sigv4 aws:amz:us-east-1:s3 \
                   --variable '%LOCAL_ACCESS_KEY' --variable '%LOCAL_SECRET_KEY' \
                   --expand-user '{{LOCAL_ACCESS_KEY}}:{{LOCAL_SECRET_KEY}}' \
                   "http://$service:9000/saikat-personal-disk?list-type=2&max-keys=1"
+                printf '\n=== %s admin ===\n' "$service"
+                curl --fail-with-body --show-error --connect-timeout 10 --max-time 60 \
+                  --aws-sigv4 aws:amz:us-east-1:s3 \
+                  --variable '%LOCAL_ACCESS_KEY' --variable '%LOCAL_SECRET_KEY' \
+                  --expand-user '{{LOCAL_ACCESS_KEY}}:{{LOCAL_SECRET_KEY}}' \
+                  "http://$service:9000/rustfs/admin/v3/list-users"
                 printf '\n'
               done
           env:
