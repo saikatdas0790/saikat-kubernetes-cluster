@@ -65,7 +65,7 @@ spec:
                 - name: RCLONE_CONFIG_SOURCE_PROVIDER
                   value: Other
                 - name: RCLONE_CONFIG_SOURCE_ENDPOINT
-                  value: http://rustfs-svc:9000
+                  value: http://rustfs-v110-svc:9000
                 - name: RCLONE_CONFIG_SOURCE_REGION
                   value: us-east-1
                 - name: RCLONE_CONFIG_SOURCE_NO_CHECK_BUCKET

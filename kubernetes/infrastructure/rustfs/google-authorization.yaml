@@ -4,9 +4,9 @@ metadata:
   name: rustfs-console
   namespace: rustfs
 spec:
-  # ! OAuth state is process-local; console availability follows rustfs-0.
+  # ! OAuth state is process-local; console availability follows rustfs-v110-0.
   selector:
-    statefulset.kubernetes.io/pod-name: rustfs-0
+    statefulset.kubernetes.io/pod-name: rustfs-v110-0
   ports:
     - name: console
       port: 9001
