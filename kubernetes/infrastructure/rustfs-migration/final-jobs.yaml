@@ -4,7 +4,7 @@ metadata:
   name: rustfs-v110-final-longhorn-v2
   namespace: rustfs
 spec:
-  suspend: false
+  suspend: true
   backoffLimit: 5
   activeDeadlineSeconds: 86400
   template:

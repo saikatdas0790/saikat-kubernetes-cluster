@@ -1,0 +1,27 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: longhorn-exclusion-builder
+  namespace: rustfs
+data:
+  build.py: |
+    import glob
+    import json
+
+    volume_path = "backupstore/volumes/fa/6e/pvc-6e1d6c64-a2d8-49ea-a0e1-832e03a60fb2"
+    referenced_blocks = set()
+    for path in glob.glob("/tmp/cfg/*.cfg"):
+        with open(path) as backup_file:
+            backup = json.load(backup_file)
+        for block in backup.get("Blocks") or []:
+            checksum = block["BlockChecksum"]
+            referenced_blocks.add(f"blocks/{checksum[:2]}/{checksum[2:4]}/{checksum}.blk")
+
+    with open("/tmp/source-blocks.txt") as source_file:
+        source_blocks = {f"{volume_path}/blocks/{line.strip()}" for line in source_file if line.strip()}
+
+    unreferenced_blocks = sorted(source_blocks - referenced_blocks)
+    with open("/tmp/exclusions.txt", "w") as exclusion_file:
+        for path in unreferenced_blocks:
+            exclusion_file.write(f"{path}\n")
+    print(f"Excluding {len(unreferenced_blocks)} unreferenced blocks for {volume_path}")
