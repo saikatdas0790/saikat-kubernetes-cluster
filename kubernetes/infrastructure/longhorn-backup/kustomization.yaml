@@ -5,7 +5,7 @@ resources:
   - backuptarget.yaml
   - recurringjobs.yaml
   - backup-validation.yaml
-  - restore-validation-v2.yaml
+  - restore-validation-v3.yaml
 patches:
   # ! Decrypt the patch source before renaming its authenticated secret keys.
   - path: ../loki/loki-rustfs-credentials.sops.yaml
