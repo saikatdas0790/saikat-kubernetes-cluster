@@ -52,8 +52,6 @@ kind: Cluster
 metadata:
   name: pdns-db
   namespace: external-dns
-  annotations:
-    cnpg.io/hibernation: "on"
 spec:
   instances: 3
   imageName: ghcr.io/cloudnative-pg/postgresql:18.4
