@@ -1,7 +1,7 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: agent-please-durable-object-deploy
+  name: agent-please-durable-object-deploy-v2
   namespace: agent-please-durable-object
 spec:
   backoffLimit: 1
@@ -19,7 +19,7 @@ spec:
       containers:
         - name: deploy
           image: docker.io/cloudflare/workerd:1.20261217.1
-          command: [/usr/bin/workerd]
+          command: [workerd]
           args:
             - deploy
             - --experimental
