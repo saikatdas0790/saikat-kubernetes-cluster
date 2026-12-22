@@ -1,0 +1,124 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: failed-job-cleanup
+  namespace: monitoring
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: failed-job-cleanup
+  namespace: monitoring
+spec:
+  schedule: "*/15 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      ttlSecondsAfterFinished: 86400
+      template:
+        spec:
+          serviceAccountName: failed-job-cleanup
+          automountServiceAccountToken: true
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            fsGroup: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: cleanup
+              image: python:3.15.2-slim
+              command: ["python", "-c"]
+              args:
+                - |
+                  import json
+                  import os
+                  import ssl
+                  import urllib.error
+                  import urllib.request
+                  from datetime import datetime, timedelta, timezone
+
+                  service_account_path = "/var/run/secrets/kubernetes.io/serviceaccount"
+                  with open(f"{service_account_path}/token", encoding="utf-8") as token_file:
+                      token = token_file.read().strip()
+
+                  tls_context = ssl.create_default_context(
+                      cafile=f"{service_account_path}/ca.crt"
+                  )
+                  opener = urllib.request.build_opener(
+                      urllib.request.HTTPSHandler(context=tls_context),
+                      urllib.request.ProxyHandler({}),
+                  )
+                  api_server = "https://%s:%s" % (
+                      os.environ["KUBERNETES_SERVICE_HOST"],
+                      os.environ["KUBERNETES_SERVICE_PORT"],
+                  )
+                  retention = timedelta(
+                      seconds=int(os.environ["FAILED_JOB_RETENTION_SECONDS"])
+                  )
+                  now = datetime.now(timezone.utc)
+
+                  for namespace in os.environ["FAILED_JOB_NAMESPACES"].split(","):
+                      list_request = urllib.request.Request(
+                          f"{api_server}/apis/batch/v1/namespaces/{namespace}/jobs",
+                          headers={"Authorization": f"Bearer {token}"},
+                      )
+                      with opener.open(list_request, timeout=30) as response:
+                          jobs = json.load(response)["items"]
+
+                      for job in jobs:
+                          conditions = job.get("status", {}).get("conditions", [])
+                          for condition in conditions:
+                              if (
+                                  condition.get("type") != "Failed"
+                                  or condition.get("status") != "True"
+                              ):
+                                  continue
+
+                              failed_at = datetime.fromisoformat(
+                                  condition["lastTransitionTime"].replace("Z", "+00:00")
+                              )
+                              age = now - failed_at
+                              if age < retention:
+                                  continue
+
+                              job_name = job["metadata"]["name"]
+                              delete_request = urllib.request.Request(
+                                  f"{api_server}/apis/batch/v1/namespaces/{namespace}/jobs/{job_name}",
+                                  method="DELETE",
+                                  headers={"Authorization": f"Bearer {token}"},
+                              )
+                              try:
+                                  with opener.open(delete_request, timeout=30) as response:
+                                      response.read()
+                                  print(
+                                      f"Deleted failed Job {namespace}/{job_name} "
+                                      f"after {int(age.total_seconds())}s"
+                                  )
+                              except urllib.error.HTTPError as error:
+                                  if error.code != 404:
+                                      raise
+                              break
+              env:
+                - name: FAILED_JOB_NAMESPACES
+                  value: rustfs,longhorn-system
+                - name: FAILED_JOB_RETENTION_SECONDS
+                  value: "3600"
+                - name: PYTHONDONTWRITEBYTECODE
+                  value: "1"
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - name: temporary
+                  mountPath: /tmp
+          volumes:
+            - name: temporary
+              emptyDir: {}

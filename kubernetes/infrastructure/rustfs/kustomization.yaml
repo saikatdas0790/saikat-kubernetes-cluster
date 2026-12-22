@@ -17,6 +17,7 @@ resources:
   - google-authorization.yaml
   - azure-backup-cronjob.yaml
   - azure-backup.sops.yaml
+  - failed-job-cleanup-rbac.yaml
   - agent-please-durable-object-provisioning.sops.yaml
   - route.yaml
 configMapGenerator:

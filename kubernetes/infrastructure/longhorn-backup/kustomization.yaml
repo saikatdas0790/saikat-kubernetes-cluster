@@ -4,6 +4,7 @@ resources:
   - ../loki/loki-rustfs-credentials.sops.yaml
   - backuptarget.yaml
   - recurringjobs.yaml
+  - failed-job-cleanup-rbac.yaml
 patches:
   # ! Decrypt the patch source before renaming its authenticated secret keys.
   - path: ../loki/loki-rustfs-credentials.sops.yaml
