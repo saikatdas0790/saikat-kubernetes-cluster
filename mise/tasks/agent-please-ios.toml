@@ -116,7 +116,7 @@ xcodebuild test -project agent-please-ios.xcodeproj -scheme agent-please-ios -co
 [agent-please-apple-transport-test]
 description = "Run the shared Apple WebRTC transport tests"
 extends = "agent-please-native-build"
-dir = "apps/agent-please/apple-transport"
+dir = "apps/agent-please/swift-shared-packages/apple-transport"
 run = "swift test"
 
 [agent-please-ios-signing-restore]
