@@ -7,9 +7,10 @@
 # these records from its DNSEndpoint CRDs, but only after its next reconcile,
 # during which the zone would answer NODATA (cached for the SOA minimum).
 #
-# The TXT records here are external-dns's own ownership markers. Preserving them
-# verbatim matters: without them external-dns would see the loaded A/NS records as
-# unmanaged and, under --policy=sync, delete them.
+# The TXT records here are external-dns's own ownership markers. Their owner ID is
+# kept in step with --txt-owner-id in external-dns-deployment.yaml. Without matching
+# markers external-dns would see the loaded A/NS records as unmanaged and, under
+# --policy=sync, delete them.
 #
 # The SOA is the one record normalised on import. As exported it carried PowerDNS's
 # placeholder MNAME "a.misconfigured.dns.server.invalid." — an artifact of
@@ -96,18 +97,18 @@ data:
     *.saikat.dev.	300	IN	A	95.217.57.130
     *.saikat.dev.	300	IN	A	95.217.58.83
     *.saikat.dev.	300	IN	A	95.217.74.238
-    a-*.saikat.dev.	0	IN	TXT	"heritage=external-dns,external-dns/owner=yral-k8s,external-dns/resource=crd/external-dns/saikat-dev-app-a"
-    a-ns1.saikat.dev.	0	IN	TXT	"heritage=external-dns,external-dns/owner=yral-k8s,external-dns/resource=crd/external-dns/saikat-dev-nameserver-a"
-    a-ns10.saikat.dev.	0	IN	TXT	"heritage=external-dns,external-dns/owner=yral-k8s,external-dns/resource=crd/external-dns/saikat-dev-nameserver-a"
-    a-ns11.saikat.dev.	0	IN	TXT	"heritage=external-dns,external-dns/owner=yral-k8s,external-dns/resource=crd/external-dns/saikat-dev-nameserver-a"
-    a-ns2.saikat.dev.	0	IN	TXT	"heritage=external-dns,external-dns/owner=yral-k8s,external-dns/resource=crd/external-dns/saikat-dev-nameserver-a"
-    a-ns3.saikat.dev.	0	IN	TXT	"heritage=external-dns,external-dns/owner=yral-k8s,external-dns/resource=crd/external-dns/saikat-dev-nameserver-a"
-    a-ns4.saikat.dev.	0	IN	TXT	"heritage=external-dns,external-dns/owner=yral-k8s,external-dns/resource=crd/external-dns/saikat-dev-nameserver-a"
-    a-ns5.saikat.dev.	0	IN	TXT	"heritage=external-dns,external-dns/owner=yral-k8s,external-dns/resource=crd/external-dns/saikat-dev-nameserver-a"
-    a-ns6.saikat.dev.	0	IN	TXT	"heritage=external-dns,external-dns/owner=yral-k8s,external-dns/resource=crd/external-dns/saikat-dev-nameserver-a"
-    a-ns7.saikat.dev.	0	IN	TXT	"heritage=external-dns,external-dns/owner=yral-k8s,external-dns/resource=crd/external-dns/saikat-dev-nameserver-a"
-    a-ns8.saikat.dev.	0	IN	TXT	"heritage=external-dns,external-dns/owner=yral-k8s,external-dns/resource=crd/external-dns/saikat-dev-nameserver-a"
-    a-ns9.saikat.dev.	0	IN	TXT	"heritage=external-dns,external-dns/owner=yral-k8s,external-dns/resource=crd/external-dns/saikat-dev-nameserver-a"
+    a-*.saikat.dev.	0	IN	TXT	"heritage=external-dns,external-dns/owner=saikat-k8s,external-dns/resource=crd/external-dns/saikat-dev-app-a"
+    a-ns1.saikat.dev.	0	IN	TXT	"heritage=external-dns,external-dns/owner=saikat-k8s,external-dns/resource=crd/external-dns/saikat-dev-nameserver-a"
+    a-ns10.saikat.dev.	0	IN	TXT	"heritage=external-dns,external-dns/owner=saikat-k8s,external-dns/resource=crd/external-dns/saikat-dev-nameserver-a"
+    a-ns11.saikat.dev.	0	IN	TXT	"heritage=external-dns,external-dns/owner=saikat-k8s,external-dns/resource=crd/external-dns/saikat-dev-nameserver-a"
+    a-ns2.saikat.dev.	0	IN	TXT	"heritage=external-dns,external-dns/owner=saikat-k8s,external-dns/resource=crd/external-dns/saikat-dev-nameserver-a"
+    a-ns3.saikat.dev.	0	IN	TXT	"heritage=external-dns,external-dns/owner=saikat-k8s,external-dns/resource=crd/external-dns/saikat-dev-nameserver-a"
+    a-ns4.saikat.dev.	0	IN	TXT	"heritage=external-dns,external-dns/owner=saikat-k8s,external-dns/resource=crd/external-dns/saikat-dev-nameserver-a"
+    a-ns5.saikat.dev.	0	IN	TXT	"heritage=external-dns,external-dns/owner=saikat-k8s,external-dns/resource=crd/external-dns/saikat-dev-nameserver-a"
+    a-ns6.saikat.dev.	0	IN	TXT	"heritage=external-dns,external-dns/owner=saikat-k8s,external-dns/resource=crd/external-dns/saikat-dev-nameserver-a"
+    a-ns7.saikat.dev.	0	IN	TXT	"heritage=external-dns,external-dns/owner=saikat-k8s,external-dns/resource=crd/external-dns/saikat-dev-nameserver-a"
+    a-ns8.saikat.dev.	0	IN	TXT	"heritage=external-dns,external-dns/owner=saikat-k8s,external-dns/resource=crd/external-dns/saikat-dev-nameserver-a"
+    a-ns9.saikat.dev.	0	IN	TXT	"heritage=external-dns,external-dns/owner=saikat-k8s,external-dns/resource=crd/external-dns/saikat-dev-nameserver-a"
     ns1.saikat.dev.	300	IN	A	138.201.85.40
     ns10.saikat.dev.	300	IN	A	95.217.57.130
     ns11.saikat.dev.	300	IN	A	136.243.145.173

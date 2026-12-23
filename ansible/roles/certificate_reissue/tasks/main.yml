@@ -6,7 +6,7 @@
       - api_server_cert_sans | length > 0
       - >-
         certificate_reissue_retired_subject_alternative_names
-        | difference(['kubernetes-api.yral.com']) | length == 0
+        | difference(certificate_reissue_allowed_retired_subject_alternative_names) | length == 0
       - certificate_reissue_retired_subject_alternative_names | intersect(api_server_cert_sans) | length == 0
 
 - name: Require existing API certificate, key, CA identity and static manifest

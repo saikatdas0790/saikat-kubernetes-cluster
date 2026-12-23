@@ -18,7 +18,7 @@ class KubeconfigMetadataTests(unittest.TestCase):
             "current-context": "administrator",
             "contexts": [{"name": "administrator", "context": {"cluster": "cluster", "user": "administrator"}}],
             "clusters": [
-                {"name": "cluster", "cluster": {"server": "https://kubernetes-api.yral.com:6443",
+                {"name": "cluster", "cluster": {"server": "https://legacy.example.invalid:6443",
                                                  "certificate-authority-data": base64.b64encode(b"public-ca\n").decode()}},
                 {"name": "unrelated", "cluster": {"server": "https://unrelated.example.invalid"}},
             ],

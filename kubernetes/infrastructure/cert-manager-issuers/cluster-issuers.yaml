@@ -4,33 +4,17 @@
 #   letsencrypt-staging  — use while testing; no rate limits, certs are untrusted
 #   letsencrypt-prod     — use for real services; browser-trusted, strict rate limits
 #
-# DNS-01 challenge flow (two solvers):
+# DNS-01 challenge flow:
 #
-#   1. RFC2136 (self-hosted DNS): cert-manager sends TSIG-signed dynamic updates
-#      to PowerDNS to create _acme-challenge TXT records. Only usable for zones
-#      PowerDNS actually hosts (see `pdns_zones` in
-#      ansible/inventory/group_vars/all/vars.yml). Supports wildcards.
-#      TSIG key: rfc2136-tsig-secret in cert-manager namespace.
+#   RFC2136 (self-hosted DNS): cert-manager sends TSIG-signed dynamic updates
+#   to PowerDNS to create _acme-challenge TXT records. Only usable for zones
+#   PowerDNS actually hosts (see `pdns_zones` in
+#   ansible/inventory/group_vars/all/vars.yml). Supports wildcards.
+#   TSIG key: rfc2136-tsig-secret in cert-manager namespace.
 #
-#   2. Cloudflare: cert-manager calls the Cloudflare API to create
-#      _acme-challenge TXT records. Used for yral.com until its NS moves to
-#      self-hosted DNS (Phase 2). Will be removed after migration.
-#      Cloudflare API token: cloudflare-api-token in cert-manager namespace.
-#
-# EVERY solver needs an explicit `selector.dnsZones`, and cert-manager uses the
-# FIRST solver whose selector matches the requested domain. A solver with no
-# selector matches EVERY domain — it is not limited by `nameserver` or by which
-# provider is configured. An earlier version of this file had no selectors at all
-# on the (incorrect) belief that RFC2136 self-limited to PowerDNS's zones, so
-# every yral.com challenge was sent to PowerDNS, which is not authoritative for
-# yral.com and refused it:
-#
-#   DNS update failed: dns: bad authentication
-#
-# Because the RFC2136 list came first, the Cloudflare solver was never reached and
-# yral.com renewals failed silently for ~32 days, expiring kube-system/
-# wildcard-yral-com-tls. Keep the selectors disjoint
-# so each domain has exactly one home.
+# The solver needs an explicit `selector.dnsZones`. A solver with no selector
+# matches every domain, so an unscoped RFC2136 solver would receive challenges
+# for domains PowerDNS does not host. Keep the selector in step with pdns_zones.
 #
 # Switching from staging to prod:
 #   1. Change cert-manager.io/cluster-issuer annotation on Gateway to letsencrypt-prod
@@ -44,7 +28,7 @@ metadata:
 spec:
   acme:
     server: https://acme-staging-v02.api.letsencrypt.org/directory
-    email: infra@yral.com
+    email: saikat@atmz.ai
     privateKeySecretRef:
       name: letsencrypt-staging-account-key
     solvers:
@@ -62,15 +46,6 @@ spec:
             tsigSecretSecretRef:
               name: rfc2136-tsig-secret
               key: tsig-key
-      # Cloudflare — everything PowerDNS does not host (yral.com until NS switch)
-      - selector:
-          dnsZones:
-            - yral.com
-        dns01:
-          cloudflare:
-            apiTokenSecretRef:
-              name: cloudflare-api-token
-              key: api-token
 ---
 apiVersion: cert-manager.io/v1
 kind: ClusterIssuer
@@ -79,7 +54,7 @@ metadata:
 spec:
   acme:
     server: https://acme-v02.api.letsencrypt.org/directory
-    email: infra@yral.com
+    email: saikat@atmz.ai
     privateKeySecretRef:
       name: letsencrypt-prod-account-key
     solvers:
@@ -97,12 +72,3 @@ spec:
             tsigSecretSecretRef:
               name: rfc2136-tsig-secret
               key: tsig-key
-      # Cloudflare — everything PowerDNS does not host (yral.com until NS switch)
-      - selector:
-          dnsZones:
-            - yral.com
-        dns01:
-          cloudflare:
-            apiTokenSecretRef:
-              name: cloudflare-api-token
-              key: api-token

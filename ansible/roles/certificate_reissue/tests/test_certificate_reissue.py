@@ -65,25 +65,27 @@ class CertificateReissueTests(unittest.TestCase):
         configuration_task = next(task for task in self.transaction["block"]
                                   if "certificate_reissue_candidate_configuration" in task.get("ansible.builtin.set_fact", {}))
         expression = configuration_task["ansible.builtin.set_fact"]["certificate_reissue_candidate_configuration"]
-        original_names = ["20.219.32.205", "10.96.0.1", "old.example.invalid", "kubernetes-api.yral.com"]
+        original_names = ["20.219.32.205", "10.96.0.1", "old.example.invalid", "legacy.example.invalid"]
         rendered = self.environment.from_string(expression).render(
             certificate_reissue_cluster_configuration={"apiServer": {"certSANs": ["kubernetes-api.saikat.dev"]}},
             certificate_reissue_candidate_directory={"path": "/staged/certificate"},
             certificate_reissue_api_version={"stdout": json.dumps({"gitVersion": "v1.36.4"})},
             certificate_reissue_original_subject_alternative_names=original_names,
-            certificate_reissue_retired_subject_alternative_names=["kubernetes-api.yral.com"],
+            certificate_reissue_retired_subject_alternative_names=["legacy.example.invalid"],
         )
         names = yaml.safe_load(rendered)["apiServer"]["certSANs"]
         self.assertEqual(set(names), {"20.219.32.205", "10.96.0.1", "old.example.invalid", "kubernetes-api.saikat.dev"})
         guard = self.tasks[0]["ansible.builtin.assert"]["that"][2]
         predicate = self.environment.compile_expression(guard)
-        self.assertFalse(predicate(certificate_reissue_retired_subject_alternative_names=["20.219.32.205"]))
-        self.assertFalse(predicate(certificate_reissue_retired_subject_alternative_names=["kubernetes.default.svc"]))
+        allowed = {"certificate_reissue_allowed_retired_subject_alternative_names": ["legacy.example.invalid"]}
+        self.assertTrue(predicate(certificate_reissue_retired_subject_alternative_names=["legacy.example.invalid"], **allowed))
+        self.assertFalse(predicate(certificate_reissue_retired_subject_alternative_names=["20.219.32.205"], **allowed))
+        self.assertFalse(predicate(certificate_reissue_retired_subject_alternative_names=["kubernetes.default.svc"], **allowed))
 
     def test_metadata_sync_detects_san_removals_not_only_additions(self):
         metadata_tasks = yaml.safe_load((ROLE_DIRECTORY.parent / "kubeadm_metadata/tasks/cluster-configuration.yml").read_text())
         expression = next(task for task in metadata_tasks if "kubeadm_metadata_required" in task.get("ansible.builtin.set_fact", {}))["ansible.builtin.set_fact"]["kubeadm_metadata_required"]
-        existing = {"controlPlaneEndpoint": "kubernetes-api.saikat.dev:6443", "apiServer": {"certSANs": ["kubernetes-api.saikat.dev", "kubernetes-api.yral.com"]}}
+        existing = {"controlPlaneEndpoint": "kubernetes-api.saikat.dev:6443", "apiServer": {"certSANs": ["kubernetes-api.saikat.dev", "legacy.example.invalid"]}}
         desired = {"controlPlaneEndpoint": "kubernetes-api.saikat.dev:6443", "apiServer": {"certSANs": ["kubernetes-api.saikat.dev"]}}
         self.assertTrue(yaml.safe_load(self.environment.from_string(expression).render(kubeadm_metadata_existing=existing, kubeadm_metadata_desired=desired)))
         self.assertFalse(yaml.safe_load(self.environment.from_string(expression).render(kubeadm_metadata_existing=desired, kubeadm_metadata_desired=desired)))

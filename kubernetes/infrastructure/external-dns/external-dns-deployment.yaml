@@ -5,7 +5,7 @@
 # This avoids the EndpointSlice listing timeout on large clusters.
 #
 # Creates/updates records in PowerDNS via RFC2136 dynamic updates (TSIG-signed).
-# Uses TXT registry for ownership tracking (--txt-owner-id=yral-k8s).
+# Uses TXT registry for ownership tracking (--txt-owner-id=saikat-k8s).
 #
 # Sources:
 #   - service: creates records from Service annotations + LoadBalancer/ClusterIP
@@ -16,7 +16,7 @@
 #   - --rfc2136-tsig-key-name: TSIG key name (must match PowerDNS config)
 #   - --rfc2136-tsig-secret: from Secret (must match cert-manager's TSIG key)
 #
-# Domain filter: saikat.dev (Phase 1). Phase 2: add yral.com.
+# Domain filter: the zones generated from pdns_zones into the patch.
 #
 # Policy: sync (create + delete records to match desired state).
 # ExternalDNS does NOT support leader election — single replica only.
@@ -77,7 +77,10 @@ spec:
             # Same repeatable-flag rule as --rfc2136-zone, and also generated — see
             # the note above. Add a zone to pdns_zones, not to this list.
             - --registry=txt
-            - --txt-owner-id=yral-k8s
+            - --txt-owner-id=saikat-k8s
+            # Temporary owner-ID migration. Remove after every ownership TXT record
+            # has been rewritten from the legacy owner to saikat-k8s.
+            - --migrate-from-txt-owner=yral-k8s
             - --policy=sync
             - --managed-record-types=A
             - --managed-record-types=AAAA

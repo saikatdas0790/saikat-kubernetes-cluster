@@ -54,7 +54,7 @@
 - name: Apply disk type label to node
   ansible.builtin.command: >
     kubectl label node {{ ansible_facts['hostname'] }}
-    node.yral.com/disk-type={{ disk_type }}
+    node.saikat.dev/disk-type={{ disk_type }}
     --overwrite
   environment:
     KUBECONFIG: /etc/kubernetes/admin.conf
@@ -66,7 +66,7 @@
 - name: Apply workload preference label for NVMe nodes
   ansible.builtin.command: >
     kubectl label node {{ ansible_facts['hostname'] }}
-    node.yral.com/workload-preference=stateful
+    node.saikat.dev/workload-preference=stateful
     --overwrite
   environment:
     KUBECONFIG: /etc/kubernetes/admin.conf
@@ -341,7 +341,7 @@
 - name: Get nodes by topology
   ansible.builtin.command: >
     kubectl get nodes
-    -L topology.kubernetes.io/zone,topology.kubernetes.io/region,node.yral.com/disk-type,node.yral.com/workload-preference
+    -L topology.kubernetes.io/zone,topology.kubernetes.io/region,node.saikat.dev/disk-type,node.saikat.dev/workload-preference
   environment:
     KUBECONFIG: /etc/kubernetes/admin.conf
   delegate_to: "{{ groups['control_plane'][0] }}"

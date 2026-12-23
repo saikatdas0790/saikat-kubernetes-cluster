@@ -74,7 +74,7 @@ namecheap_api_key: "{{ vault_namecheap_api_key }}" # Indirection to vault — se
 # as custom nameservers (glue records) at Namecheap via the namecheap-dns role.
 # The worker's ansible_host IP is used as the glue record IP.
 # The nameserver prefix is generic ("ns1") — the FQDN is constructed per-domain
-# by the role (e.g. "ns1.saikat.dev", "ns1.yral.com"). This way the same workers
+# by the role (e.g. "ns1.saikat.dev", "ns1.example.com"). This way the same workers
 # serve as nameservers for all domains without changing hosts.yml.
 # 11 nameservers = Namecheap API max (ICANN allows 13, but Namecheap's setCustom API limits to 11).
 # These IPs must match the externalIPs in the powerdns-dns Service

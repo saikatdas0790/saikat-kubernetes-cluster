@@ -39,7 +39,7 @@ subjects:
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: hubble-serving-certificate-rotation-3
+  name: hubble-serving-certificate-rotation-4
   namespace: kube-system
 spec:
   activeDeadlineSeconds: 300
@@ -74,6 +74,5 @@ spec:
                     commonName: "*.saikat-kubernetes-cluster.hubble-grpc.cilium.io"
                     hosts:
                       - "*.saikat-kubernetes-cluster.hubble-grpc.cilium.io"
-                      - "*.yral-k8s-cluster.hubble-grpc.cilium.io"
                     usage: [signing, key encipherment, server auth, client auth]
                     validity: 8760h

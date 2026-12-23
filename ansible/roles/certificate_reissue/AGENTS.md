@@ -21,6 +21,6 @@ health before proceeding. Do not publish API DNS or change clients until all
 serving nodes pass. Keep the original-pair backups until cutover is confirmed.
 
 After explicit client-retirement confirmation, the bounded retirement parameter
-may remove only explicitly approved legacy API DNS SANs. Every IP, service and current
-DNS SAN remains protected. The default retirement list is empty; normal reissuance stays
-additive.
+may remove only names present in `certificate_reissue_allowed_retired_subject_alternative_names`.
+That allowlist and the retirement list both default to empty, so normal reissuance stays
+additive and no legacy SAN can be removed without an explicit per-run allowlist.
