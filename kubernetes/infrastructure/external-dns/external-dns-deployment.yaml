@@ -78,9 +78,6 @@ spec:
             # the note above. Add a zone to pdns_zones, not to this list.
             - --registry=txt
             - --txt-owner-id=saikat-k8s
-            # Temporary owner-ID migration. Remove after every ownership TXT record
-            # has been rewritten from the legacy owner to saikat-k8s.
-            - --migrate-from-txt-owner=yral-k8s
             - --policy=sync
             - --managed-record-types=A
             - --managed-record-types=AAAA
