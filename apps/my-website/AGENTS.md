@@ -42,6 +42,7 @@ Presentation components use same-file typed fixture fallback props, so rendering
 
 - [Official scaffold](https://svelte.dev/docs/cli/sv-create): `sv create --template minimal --types ts`.
 - [SvelteKit Vite configuration](https://svelte.dev/docs/kit/@sveltejs-kit-vite): SvelteKit 3 config belongs in `vite.config.ts`, not the retired `svelte.config.js`.
+- [svelte-check with TypeScript 7](https://github.com/sveltejs/language-tools/tree/master/packages/svelte-check#typescript-7-experimental): TypeScript 7.1+ needs `@sveltejs/ts-content-mapper` registered in the `contentMappers` entry of `tsconfig.json`; scope its `include` to our own sources.
 - [Node adapter](https://svelte.dev/docs/kit/adapter-node): `sveltekit({ adapter: adapter() })`, then `node build`.
 - [Page options](https://svelte.dev/docs/kit/page-options): explicit `entries` and `prerender = 'auto'` retain SSR fallback.
 - [Svelte props and fixture defaults](https://svelte.dev/docs/svelte/$props).
