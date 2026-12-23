@@ -104,7 +104,6 @@ resources:
   - pdns-static-records.yaml
   - pdns-static-records-job.yaml
   - pdns-apex-records.yaml
-  - pdns-zone-retirement-oleole-ai.yaml
 
 # Generated. Appends the per-zone RFC2136 flags to the external-dns Deployment.
 #
