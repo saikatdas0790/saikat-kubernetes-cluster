@@ -40,7 +40,7 @@ Accounts use platform passkeys instead of reusable passwords. A new device can b
 
 ### Web, iOS, and Android
 
-The web app is also an installable PWA. Native iOS and Android clients use platform audio, credential storage, navigation, and billing capabilities while sharing the same session contracts and understandable agent states.
+The web app is also an installable PWA. Native iOS and Android clients use platform audio, credential storage, navigation, and billing capabilities while sharing the same session contracts and understandable agent states. The iOS app is available on the App Store, and the Android app is available on Google Play.
 
 Other shipped details include native update nudges, app-private conversation history, and voice feedback. Feedback is prepared by the agent, reviewed by the user, and submitted as a GitHub issue without exposing the server-side credential to the client.
 
@@ -80,6 +80,8 @@ The result is a product that can be capable without being cold, and playful with
 ## Links
 
 - [Agent Please](https://agentp.lease)
+- [Download on the App Store](https://apps.apple.com/us/app/agent-please/id6846977567)
+- [Get it on Google Play](https://play.google.com/store/apps/details?id=com.atmzaiinformationtechnologyltd.agentplease)
 - [Platform capabilities](https://agentp.lease/capabilities)
 - [Source on GitHub](https://github.com/agent-please/agent-please)
 - [Privacy policy](https://agentp.lease/privacy)
