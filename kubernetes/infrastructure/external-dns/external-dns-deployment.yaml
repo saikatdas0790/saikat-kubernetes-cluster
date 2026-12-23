@@ -99,7 +99,7 @@ spec:
             - --managed-record-types=MX
             - --managed-record-types=NS
             - --managed-record-types=TXT
-            - --log-level=info
+            - --log-level=debug
             - --kube-api-qps=20
             - --kube-api-burst=40
           env:
