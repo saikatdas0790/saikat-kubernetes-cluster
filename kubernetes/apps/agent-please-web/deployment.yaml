@@ -33,7 +33,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: agent-please-web
-          image: harbor.saikat.dev/agent-please-web/agent-please-web:20261223054344-cbf3e9c8 # {"$imagepolicy": "flux-system:agent-please-web"}
+          image: harbor.saikat.dev/agent-please-web/agent-please-web:20261223122629-4ae5daca # {"$imagepolicy": "flux-system:agent-please-web"}
           imagePullPolicy: Always
           ports:
             - name: http
