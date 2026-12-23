@@ -65,13 +65,13 @@ class CertificateReissueTests(unittest.TestCase):
         configuration_task = next(task for task in self.transaction["block"]
                                   if "certificate_reissue_candidate_configuration" in task.get("ansible.builtin.set_fact", {}))
         expression = configuration_task["ansible.builtin.set_fact"]["certificate_reissue_candidate_configuration"]
-        original_names = ["20.219.32.205", "10.96.0.1", "old.example.invalid", "kubernetes-api.yral.com", "kubernetes-api.oleole.ai"]
+        original_names = ["20.219.32.205", "10.96.0.1", "old.example.invalid", "kubernetes-api.yral.com"]
         rendered = self.environment.from_string(expression).render(
             certificate_reissue_cluster_configuration={"apiServer": {"certSANs": ["kubernetes-api.saikat.dev"]}},
             certificate_reissue_candidate_directory={"path": "/staged/certificate"},
             certificate_reissue_api_version={"stdout": json.dumps({"gitVersion": "v1.36.4"})},
             certificate_reissue_original_subject_alternative_names=original_names,
-            certificate_reissue_retired_subject_alternative_names=["kubernetes-api.yral.com", "kubernetes-api.oleole.ai"],
+            certificate_reissue_retired_subject_alternative_names=["kubernetes-api.yral.com"],
         )
         names = yaml.safe_load(rendered)["apiServer"]["certSANs"]
         self.assertEqual(set(names), {"20.219.32.205", "10.96.0.1", "old.example.invalid", "kubernetes-api.saikat.dev"})

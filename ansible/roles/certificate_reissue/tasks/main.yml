@@ -6,7 +6,7 @@
       - api_server_cert_sans | length > 0
       - >-
         certificate_reissue_retired_subject_alternative_names
-        | difference(['kubernetes-api.oleole.ai', 'kubernetes-api.yral.com']) | length == 0
+        | difference(['kubernetes-api.yral.com']) | length == 0
       - certificate_reissue_retired_subject_alternative_names | intersect(api_server_cert_sans) | length == 0
 
 - name: Require existing API certificate, key, CA identity and static manifest
@@ -162,7 +162,8 @@
 
 - name: Render the canonical cluster declaration and retain every current SAN
   ansible.builtin.set_fact:
-    certificate_reissue_cluster_configuration: "{{ lookup('template', playbook_dir + '/../../../manifests/kubeadm-cluster-configuration.yaml.j2') | from_yaml }}"
+    certificate_reissue_cluster_configuration: >-
+      {{ lookup('template', playbook_dir + '/../../../manifests/kubeadm-cluster-configuration.yaml.j2') | from_yaml }}
     certificate_reissue_original_subject_alternative_names: >-
       {{ certificate_reissue_original_information.subject_alt_name
         | map('regex_replace', '^(DNS|IP):', '') | list }}

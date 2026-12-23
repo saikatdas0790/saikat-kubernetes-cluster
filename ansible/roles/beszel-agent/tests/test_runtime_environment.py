@@ -112,7 +112,7 @@ class RuntimeEnvironmentTests(unittest.TestCase):
 
     def test_rejects_old_hub_and_token_substring(self):
         for contents in (
-            b"TOKEN=fixture\x00HUB_URL=https://beszel.saikat.oleole.ai\x00",
+            b"TOKEN=fixture\x00HUB_URL=https://beszel.old.example.invalid\x00",
             b"TOKEN=HUB_URL=https://beszel.saikat.dev\x00",
         ):
             with self.subTest(contents=contents):

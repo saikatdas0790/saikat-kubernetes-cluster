@@ -23,6 +23,5 @@ metadata:
 data:
   zones: |
     saikat.dev true
-    oleole.ai false
     do-it-p.lease false
     agentp.lease false

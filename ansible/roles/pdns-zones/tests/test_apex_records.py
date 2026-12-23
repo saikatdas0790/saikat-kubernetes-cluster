@@ -40,7 +40,7 @@ class ApexRecordsTests(unittest.TestCase):
                                         if container["name"] == "powerdns")
 
     def test_external_apex_excludes_cluster_addresses_and_changes_job_identity(self):
-        previous_zone = {"name": "oleole.ai", "snapshot": False}
+        previous_zone = {"name": "example.invalid", "snapshot": False}
         external_zone = dict(previous_zone, apex_ipv4_addresses=self.external_addresses)
         rendered_manifests = []
         checksums = []
@@ -84,7 +84,7 @@ class ApexRecordsTests(unittest.TestCase):
         self.assertIn("|A|300|" + " ".join(self.external_addresses), rendered_manifests[1])
         for address in self.node_addresses:
             self.assertNotIn(address, rendered_manifests[1])
-        self.assertIn("oleole.ai|oleole.ai|NS|300|ns1.oleole.ai", rendered_manifests[1])
+        self.assertIn("example.invalid|example.invalid|NS|300|ns1.example.invalid", rendered_manifests[1])
 
     def test_authoritative_image_keeps_digest_and_changes_job_identity(self):
         image = self.environment.from_string(self.expressions["pdns_zones_authoritative_image"]).render(
@@ -97,15 +97,6 @@ class ApexRecordsTests(unittest.TestCase):
                 pdns_apex_record_lines=["example.invalid|example.invalid|A|300|192.0.2.1"],
                 pdns_zones=[{"name": "example.invalid"}], pdns_zones_authoritative_image=reference))
         self.assertNotEqual(checksums[0], checksums[1], "An image change must create a new immutable Job")
-
-    def test_inventory_retains_requested_external_apex(self):
-        repository_directory = ROLE_DIRECTORY.parents[2]
-        inventory = yaml.safe_load(
-            (repository_directory / "ansible/inventory/group_vars/all/vars.yml").read_text()
-        )
-        zone = next(zone for zone in inventory["pdns_zones"] if zone["name"] == "oleole.ai")
-        self.assertEqual(zone["apex_ipv4_addresses"], self.external_addresses)
-        self.assertFalse(set(zone["apex_ipv4_addresses"]) & set(self.node_addresses))
 
     def test_seed_loads_snapshots_only_for_missing_zones(self):
         job = yaml.safe_load((self.dns_directory / "pdns-db-seed.yaml").read_text())

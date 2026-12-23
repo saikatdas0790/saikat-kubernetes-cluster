@@ -61,8 +61,8 @@ last-write-wins user data that has not been explicitly designed for it.
 
 ## External Ownership
 
-Rishi independently maintains the Ole-Ole-AI repositories. Do not include his
-code as a submodule or consume his APIs. New application APIs belong in this
-repository; do not replace retired integrations with another Rishi endpoint.
+Rishi independently maintains his own repositories. Do not include his code as
+a submodule or consume his APIs. New application APIs belong in this repository;
+do not replace retired integrations with externally hosted endpoints.
 
 Deployment retirement guidance belongs to `kubernetes/AGENTS.md`; historical one-time recovery and validation waivers do not establish new application-wide rules.

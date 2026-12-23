@@ -8,7 +8,6 @@
   roles:
     - role: certificate_reissue
       certificate_reissue_retired_subject_alternative_names:
-        - kubernetes-api.oleole.ai
         - kubernetes-api.yral.com
 
 - name: Publish the final kubeadm SAN declaration

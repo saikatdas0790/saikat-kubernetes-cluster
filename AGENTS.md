@@ -659,8 +659,6 @@ DNS is self-hosted, not Cloudflare. PowerDNS Authoritative runs from `kubernetes
   after approval of the text. The user performs that action.
 - This applies to email, Google Chat, SMS and ticketing; it does not authorize
   other changes to the outbound system or bypass production mutation restrictions.
-- Rishi issue drafts belong in the matching `Ole-Ole-AI` repository:
-  `oleole-api` for service/API work and `swarm-infra` for shared infrastructure.
 
 ### Local Environment & Parity
 The root `mise.toml` is the single source of truth for tool versions, plaintext environment values, age-encrypted local secrets, and daemon definitions. Task definitions live in owner-scoped `mise/tasks/<owner>.toml` files, selected explicitly by root `[task_config].includes`. Do not add per-application tooling or secret configuration files. Keep application-specific values beside their existing root declarations.

@@ -55,7 +55,7 @@ spec:
             #
             # They were previously hardcoded in this file as a comma-joined value,
             # which silently disabled record management entirely: both flags are
-            # repeatable, so "saikat.dev,oleole.ai" named a single zone that matched
+            # repeatable, so "saikat.dev,agentp.lease" named a single zone that matched
             # nothing and external-dns logged "All records are already up to date"
             # every cycle while managing zero records. Generating them removes the
             # chance to reintroduce that, and keeps them in step with the seed Job.

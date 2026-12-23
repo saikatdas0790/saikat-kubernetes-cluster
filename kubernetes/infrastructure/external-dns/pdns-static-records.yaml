@@ -8,8 +8,7 @@
 #
 #   1. Apex records get no ownership marker. external-dns writes "a-<name>"/"cname-<name>"
 #      TXT markers so it can recognise its own records, but not for apex/root records.
-#      Confirmed in both zones: oleole.ai and saikat.dev each hold 40 apex A records with
-#      no marker, and external-dns created oleole.ai's itself ("Adding RR: oleole.ai 300 A")
+#      Confirmed live: external-dns created apex A records ("Adding RR: ... 300 A")
 #      without ever writing one. Tracked upstream as #6125.
 #
 #      Consequence: plan.go refuses to create ANY new record type at a name that holds an
@@ -23,14 +22,14 @@
 #      DELETE ever logged. No upstream issue filed for this one.)
 #
 # So these records are applied by pdnsutil instead. `rrset replace` sets an rrset to the
-# declared contents, which makes the Job idempotent: re-running converges rather than
-# duplicating, and removing a line removes the record.
+# declared contents, which makes the Job idempotent for declared records: re-running
+# converges rather than duplicating. Removing a line stops managing that rrset; it does
+# not delete it.
 #
 # TRADE-OFF, accepted deliberately: this is a second mechanism alongside external-dns.
 # The alternative is waiting on upstream. Keep the records here minimal and prefer
 # DNSEndpoints for anything external-dns CAN manage (A, AAAA, CNAME, NS) — including
-# subdomain CNAMEs, which work fine (2rbnnd3xklw7.oleole.ai verifies Google Workspace
-# through external-dns today).
+# subdomain CNAMEs, which work fine for Google Workspace domain verification.
 #
 # DO NOT try to fix gap 1 by deleting and recreating the apex records. external-dns
 # recreates them unowned — proved, since it created them that way originally — so a
@@ -61,32 +60,9 @@ metadata:
   namespace: external-dns
 data:
   records: |
-    # oleole.ai — Google Workspace. Supplied by the admin console's Gmail activation
-    # screen: priority 1, SMTP.GOOGLE.COM, TTL as low as possible.
-    oleole.ai|oleole.ai|MX|300|1 smtp.google.com
-
-    # SPF for the same apex. Authorises Google to send mail as @oleole.ai; without it,
-    # receivers have no statement to evaluate and treat mail as unauthenticated.
-    #
-    # Apex TEXT, therefore here rather than in a DNSEndpoint — same block as the MX
-    # above (a-oleole.ai ownership marker ABSENT, so external-dns refuses to create a
-    # new type at this name).
-    #
-    # MUST REMAIN A SINGLE RECORD. Additional senders (a transactional provider, etc.)
-    # are appended INSIDE this one value:
-    #   v=spf1 include:_spf.google.com include:other.example ~all
-    # Multiple SPF TXT records are invalid — RFC 7208 §3.2 makes a second one a
-    # permanent error (PermError), which is worse than having no SPF at all, because
-    # receivers then have a malformed policy rather than a missing one. So never add a
-    # second line here; extend the value.
-    #
-    # The enclosing double quotes are literal, not YAML decoration: they are what makes
-    # this a valid TXT string, and they are preserved into PowerDNS.
-    oleole.ai|oleole.ai|TXT|300|"v=spf1 include:_spf.google.com ~all"
-
     # agentp.lease — Google Search Console domain verification, for the
-    # saikat@atmz.ai property. Apex TXT, so it lives here for the same reason as the
-    # oleole.ai records above: external-dns cannot own an apex record.
+    # saikat@atmz.ai property. Apex TXT, so it lives here because external-dns
+    # cannot own an apex record.
     #
     # One Google verification token per TXT value. The enclosing quotes are literal —
     # they make this a single valid TXT string and are preserved into PowerDNS.

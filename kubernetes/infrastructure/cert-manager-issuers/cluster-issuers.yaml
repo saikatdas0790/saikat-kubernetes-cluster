@@ -52,7 +52,6 @@ spec:
       - selector:
           dnsZones:
             - saikat.dev
-            - oleole.ai
             - do-it-p.lease
             - agentp.lease
         dns01:
@@ -88,7 +87,6 @@ spec:
       - selector:
           dnsZones:
             - saikat.dev
-            - oleole.ai
             - do-it-p.lease
             - agentp.lease
         dns01:

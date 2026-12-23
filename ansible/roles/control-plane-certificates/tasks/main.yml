@@ -92,7 +92,7 @@
 - name: Extract the DNS and IP Subject Alternative Names from the live certificate
   # All whitespace is removed before matching, not merely collapsed. `openssl x509
   # -ext subjectAltName` wraps its output at a fixed width, so a long DNS name can be
-  # split mid-token ("DNS:kubernetes-api.oleole.\n    ai") — replacing the newline
+  # split mid-token ("DNS:kubernetes-api.example.\n    invalid") — replacing the newline
   # with a space leaves that token broken and the name reads as missing, which would
   # trigger a needless regeneration. DNS names and IP addresses never contain
   # whitespace, so removing it entirely is lossless. "IP Address:" also becomes

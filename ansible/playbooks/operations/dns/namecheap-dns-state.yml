@@ -17,7 +17,7 @@
 #
 # Usage:
 #   mise run ansible-playbook -- ansible/playbooks/operations/dns/namecheap-dns-state.yml \
-#     -e namecheap_domain_sld=oleole -e namecheap_domain_tld=ai
+#     -e namecheap_domain_sld=example -e namecheap_domain_tld=com
 
 - name: Report Namecheap DNS state (read-only)
   hosts: nodes

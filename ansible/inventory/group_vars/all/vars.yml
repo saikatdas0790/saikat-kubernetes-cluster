@@ -116,16 +116,6 @@ namecheap_api_key: "{{ vault_namecheap_api_key }}" # Indirection to vault — se
 pdns_zones:
   - name: saikat.dev
     snapshot: true
-  # Newly registered — no prior records, so nothing to preserve and the zone starts
-  # empty for external-dns to populate from its DNSEndpoint CRDs.
-  - name: oleole.ai
-    snapshot: false
-    soa_primary_nameserver: ns1.oleole.ai.
-    soa_negative_cache_ttl_seconds: 300
-    apex_ipv4_addresses:
-      - 20.219.36.211
-      - 20.219.222.27
-      - 20.235.107.58
   - name: do-it-p.lease
     snapshot: false
     soa_primary_nameserver: ns1.do-it-p.lease.

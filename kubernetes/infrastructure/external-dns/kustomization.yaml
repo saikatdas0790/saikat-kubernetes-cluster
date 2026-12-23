@@ -62,12 +62,10 @@ resources:
   # unsupported type produces no error and no log line. Add the type to
   # --managed-record-types in external-dns-deployment.yaml first if one is missing.
   - dnsendpoint-saikat-dev.yaml
-  - dnsendpoint-oleole-ai.yaml
   - dnsendpoint-do-it-p-lease.yaml
   - dnsendpoint-agentp-lease.yaml
   - dnsendpoint-agentp-lease-api.yaml
   - dnsendpoint-agentp-lease-agent-please-web-build.yaml
-  - dnsendpoint-oleole-ai-external.yaml
   - pdns-secrets.sops.yaml
   # PowerDNS's PostgreSQL backend (CNPG) and its one-time seed.
   #
@@ -88,7 +86,7 @@ resources:
   - pdns-db-seed.yaml
   # Records external-dns cannot manage, applied with pdnsutil:
   #
-  #   pdns-static-records.yaml      the oleole.ai MX + SPF, WRITTEN BY HAND. Blocked by
+  #   pdns-static-records.yaml      apex MX + SPF records, WRITTEN BY HAND. Blocked by
   #                                 two independent external-dns gaps — see its own header
   #                                 for both, with evidence. Changing it needs a manual
   #                                 `kubectl delete job pdns-static-records` (fixed name).

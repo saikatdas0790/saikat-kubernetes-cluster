@@ -5,9 +5,9 @@
 # rfc2136 provider unable to read MX back) mean an apex MX can be neither created nor
 # kept in step through the normal DNSEndpoint path.
 #
-# Idempotent by construction: it uses `rrset replace`, which sets each rrset to exactly
-# the declared contents. Re-running converges instead of duplicating, and removing a line
-# from the ConfigMap removes the record on the next run. Safe to re-run at any time.
+# Idempotent for declared records: it uses `rrset replace`, which sets each rrset to
+# exactly the declared contents. Re-running converges instead of duplicating. Removing a
+# line stops managing that rrset; it does not delete it.
 #
 # RE-RUNNING: a Completed Job never re-runs itself, and — unlike pdns-db-seed — changing
 # this Job's ConfigMap does NOT change the Job's own spec, so there is no immutable-template
@@ -67,8 +67,7 @@ spec:
 
               # Each line is: <zone>|<name>|<TYPE>|<ttl>|<content>
               # `rrset replace` is what makes this idempotent — it declares the rrset's
-              # full contents rather than appending, so a re-run is a no-op and a removed
-              # line removes the record.
+              # full contents rather than appending, so a re-run is a no-op.
               #
               # IFS is set to "|" only for the read, so content may contain spaces
               # (everything after the 4th field). TXT content keeps its own quoting as
