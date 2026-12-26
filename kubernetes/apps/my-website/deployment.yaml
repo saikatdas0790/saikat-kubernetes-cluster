@@ -22,7 +22,7 @@ spec:
         - name: harbor-pull-secret
       containers:
         - name: my-website
-          image: harbor.saikat.dev/my-website/my-website:20261224091531-8162a69a # {"$imagepolicy": "flux-system:my-website"}
+          image: harbor.saikat.dev/my-website/my-website:20261226084742-443a7222 # {"$imagepolicy": "flux-system:my-website"}
           imagePullPolicy: Always
           ports:
             - containerPort: 8080
