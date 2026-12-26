@@ -51,36 +51,36 @@ version = "594.0.1"
 backend = "asdf:mise-plugins/mise-gcloud"
 
 [[tools.aws-cli]]
-version = "2.43.3"
+version = "2.44.6"
 backend = "aqua:aws/aws-cli"
 
 [tools.aws-cli."platforms.linux-arm64"]
-checksum = "sha256:e73c277e4e1f3e374092915ab9eaff6622578fae64ea4bb27dbdf073acf20ca7"
-url = "https://awscli.amazonaws.com/awscli-exe-linux-aarch64-2.43.3.zip"
+checksum = "sha256:3bcfe314760883f68a7791f9bdb1db6adc6f389f7f3c7fb5c2f0320e383983e6"
+url = "https://awscli.amazonaws.com/awscli-exe-linux-aarch64-2.44.6.zip"
 
 [tools.aws-cli."platforms.linux-arm64-musl"]
-checksum = "sha256:e73c277e4e1f3e374092915ab9eaff6622578fae64ea4bb27dbdf073acf20ca7"
-url = "https://awscli.amazonaws.com/awscli-exe-linux-aarch64-2.43.3.zip"
+checksum = "sha256:3bcfe314760883f68a7791f9bdb1db6adc6f389f7f3c7fb5c2f0320e383983e6"
+url = "https://awscli.amazonaws.com/awscli-exe-linux-aarch64-2.44.6.zip"
 
 [tools.aws-cli."platforms.linux-x64"]
-checksum = "blake3:d46a2f02192a3bdb9d034ba6fcc103c32daa01d9f2bbbc048fa18cd8c2b9a550"
-url = "https://awscli.amazonaws.com/awscli-exe-linux-x86_64-2.43.3.zip"
+checksum = "sha256:b708499fae77c88d3ba061ca06ac1b0391f2a743b5f23f1f727a78dff33b5b42"
+url = "https://awscli.amazonaws.com/awscli-exe-linux-x86_64-2.44.6.zip"
 
 [tools.aws-cli."platforms.linux-x64-musl"]
-checksum = "sha256:9308a3d27aa5f34985ed59ff79bfd29b5378d407eee9d507f86e8f8da5a17919"
-url = "https://awscli.amazonaws.com/awscli-exe-linux-x86_64-2.43.3.zip"
+checksum = "sha256:b708499fae77c88d3ba061ca06ac1b0391f2a743b5f23f1f727a78dff33b5b42"
+url = "https://awscli.amazonaws.com/awscli-exe-linux-x86_64-2.44.6.zip"
 
 [tools.aws-cli."platforms.macos-arm64"]
-checksum = "sha256:b71cb83e77382ae06700840a2ee647550637d437e0b42a72ddb2c4769000d20a"
-url = "https://awscli.amazonaws.com/AWSCLIV2-2.43.3.pkg"
+checksum = "sha256:5d46bfdb99fa7f467d43c1d7e3d11daff3bb6cf012d28e5c452df42edf08372a"
+url = "https://awscli.amazonaws.com/AWSCLIV2-2.44.6.pkg"
 
 [tools.aws-cli."platforms.macos-x64"]
-checksum = "sha256:b71cb83e77382ae06700840a2ee647550637d437e0b42a72ddb2c4769000d20a"
-url = "https://awscli.amazonaws.com/AWSCLIV2-2.43.3.pkg"
+checksum = "sha256:5d46bfdb99fa7f467d43c1d7e3d11daff3bb6cf012d28e5c452df42edf08372a"
+url = "https://awscli.amazonaws.com/AWSCLIV2-2.44.6.pkg"
 
 [tools.aws-cli."platforms.windows-x64"]
-checksum = "sha256:86fd2324fd709084ea5796f5dc9b08de88a5a6b6c5ece0dd04ea37496501ab4a"
-url = "https://awscli.amazonaws.com/AWSCLIV2-2.43.3.msi"
+checksum = "sha256:cb57bea805495a00952d6380d54d6751f87a3efa743bd35ebd80f5172d128d6c"
+url = "https://awscli.amazonaws.com/AWSCLIV2-2.44.6.msi"
 
 [[tools.azure-cli]]
 version = "2.94.1"
