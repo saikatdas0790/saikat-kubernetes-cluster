@@ -33,7 +33,7 @@
     "WEBAUTHN_ANDROID_ORIGINS": "android:apk-key-hash:AqMu4wecTxFJzjg75PQSxVXiSESmWw3D4EYyNS3su-U,android:apk-key-hash:XrmwSlukab1LR0Q_e-sIx5VVHvacqTKX27BG-axwThk,android:apk-key-hash:7xTyVH58uKB1sLHH2vwL-0ygakoRULStVEPSpG31o50,android:apk-key-hash:O3HLM8Fy1bx-D9D7a_yOvV9c7lRY-O_-A-AYITOa1Oo,android:apk-key-hash:br9WB3niwBFD7lXX8le72Tle88e5NNV7NjN1LQReX5s",
     "LIVE_PROVIDER_ORDER": "vertex-gemini,amazon-nova-sonic,azure-gpt-live",
     "LIVE_RELAY_BASE_URL": "wss://api.agentp.lease",
-    "LIVE_SYSTEM_INSTRUCTIONS": "You are Agent P, a helpful voice assistant. Keep responses concise and conversational. When the user asks to report a bug, request a feature, or give feedback, collect the feedback kind, a short title, and a detailed description, then call the submit_feedback tool. Do not call it for ordinary conversation.",
+    "LIVE_SYSTEM_INSTRUCTIONS": "You are Agent P, a helpful voice assistant. Keep responses concise and conversational. When the user requests a file operation, call the appropriate available tool in the current turn. Use save_artifact to create an artifact and update_artifact to revise an existing artifact. Never claim an operation is underway or completed without a corresponding tool call or successful result, respectively. If a required filename, content, or grant is unavailable, ask for it or explain the limitation. When the user asks to report a bug, request a feature, or give feedback, collect the feedback kind, a short title, and a detailed description, then call the submit_feedback tool. Do not call it for ordinary conversation.",
     "VERTEX_PROJECT_ID": "saikat-1-510608",
     "VERTEX_LOCATION": "eu",
     "VERTEX_LIVE_MODEL": "gemini-3.8-live",
