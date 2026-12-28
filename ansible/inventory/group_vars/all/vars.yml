@@ -126,6 +126,17 @@ pdns_zones:
     soa_primary_nameserver: ns1.agentp.lease.
     soa_negative_cache_ttl_seconds: 300
 
+  # * Temporary: apex_ipv4_addresses keeps the current atmz.ai site on its
+  # * existing Azure origin while DNS moves here. Remove them when the new
+  # * app-studio site is deployed so the apex points at cluster nodes.
+  - name: atmz.ai
+    snapshot: false
+    soa_primary_nameserver: ns1.atmz.ai.
+    soa_negative_cache_ttl_seconds: 300
+    apex_ipv4_addresses:
+      - 20.219.222.27
+      - 20.219.36.211
+
 namecheap_delegate_host: saikat-azure-central-india-1
 
 # ── Nameserver cutover window — CLOSED, list emptied 2026-10-02 20:20 (+04) ───

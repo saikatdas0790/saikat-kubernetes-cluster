@@ -1,0 +1,32 @@
+# Records for atmz.ai that point OUT of the cluster: the current website's
+# www alias and Google Workspace email authentication.
+#
+# The apex records are NOT here. external-dns cannot own an apex record
+# (upstream #6125), so the apex A lives in the generated pdns-apex-records.yaml
+# and the apex MX + TXT live in pdns-static-records.yaml.
+#
+# Values are copied verbatim from the pre-migration Cloudflare zone, verified
+# with `dig @millie.ns.cloudflare.com` before the nameserver cutover.
+---
+apiVersion: externaldns.k8s.io/v1alpha1
+kind: DNSEndpoint
+metadata:
+  name: atmz-ai-external
+  namespace: external-dns
+spec:
+  endpoints:
+    - dnsName: www.atmz.ai
+      recordTTL: 300
+      recordType: CNAME
+      targets:
+        - atmz.ai
+    - dnsName: _dmarc.atmz.ai
+      recordTTL: 300
+      recordType: TXT
+      targets:
+        - '"v=DMARC1; p=none; rua=mailto:rishi@atmz.ai"'
+    - dnsName: google._domainkey.atmz.ai
+      recordTTL: 300
+      recordType: TXT
+      targets:
+        - '"v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAm5AVRxiIiE55hYcyNnFkvRfIXl1L7P+Vzmpl9eG8nIvtgsz1/g5Wufgp3xC+y5F1g9w7/46PGVOfkw0DuatTwqbb6jkgJ81OJkegzaFxOamqrtTOhHsBeDFO8wMqaBez75AbMNGm6aDkyq0KE9ufqgluENjYfGu0J5oBx+QIAqTU2TmX741o6qMNda/QQrc4p" "YuOr0o/fgh6ODYRolCiFtIK0dgW6snVgpZvbXjCc6bUIyV4Luu/Ff5Hm7z614B3ANdWl1dWdRCnp44/Z86VuzFfukeUsZDgpyihlKUnIc/GbQvhuE2YRM1Sw7mO/M2w7nsTbAvblKDpLfkc8fyOnQIDAQAB"'

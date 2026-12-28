@@ -66,6 +66,8 @@ resources:
   - dnsendpoint-agentp-lease.yaml
   - dnsendpoint-agentp-lease-api.yaml
   - dnsendpoint-agentp-lease-agent-please-web-build.yaml
+  - dnsendpoint-atmz-ai.yaml
+  - dnsendpoint-atmz-ai-external.yaml
   - pdns-secrets.sops.yaml
   # PowerDNS's PostgreSQL backend (CNPG) and its one-time seed.
   #

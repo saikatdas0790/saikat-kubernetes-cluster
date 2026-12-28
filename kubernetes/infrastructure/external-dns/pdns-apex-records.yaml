@@ -24,7 +24,7 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: pdns-apex-records-146993db17ae
+  name: pdns-apex-records-f004253c4bc4
   namespace: external-dns
   labels:
     app.kubernetes.io/name: pdns-apex-records
@@ -36,11 +36,13 @@ data:
     do-it-p.lease|do-it-p.lease|NS|300|ns1.do-it-p.lease ns4.do-it-p.lease ns5.do-it-p.lease
     agentp.lease|agentp.lease|A|300|20.198.74.224 20.198.86.213 20.204.46.96 20.219.32.205 20.235.109.17
     agentp.lease|agentp.lease|NS|300|ns1.agentp.lease ns4.agentp.lease ns5.agentp.lease
+    atmz.ai|atmz.ai|A|300|20.219.222.27 20.219.36.211
+    atmz.ai|atmz.ai|NS|300|ns1.atmz.ai ns4.atmz.ai ns5.atmz.ai
 ---
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: pdns-apex-records-146993db17ae
+  name: pdns-apex-records-f004253c4bc4
   namespace: external-dns
   labels:
     app.kubernetes.io/name: pdns-apex-records
@@ -131,6 +133,18 @@ spec:
               echo "Normalizing agentp.lease SOA, preserving serial $3"
               pdnsutil --config-dir=/tmp/pdns-apex rrset replace 'agentp.lease' 'agentp.lease' SOA '300' \
                 "ns1.agentp.lease. $2 $3 $4 $5 $6 300"
+
+              # ! Read the live serial; a fixed serial would roll back ongoing DNS updates.
+              zone_records="$(pdnsutil --config-dir=/tmp/pdns-apex zone list 'atmz.ai')"
+              soa_content="$(printf '%s\n' "$zone_records" | awk '$4 == "SOA" { for (field = 5; field <= NF; field++) printf "%s%s", $field, (field == NF ? "\n" : " ") }')"
+              set -- $soa_content
+              if [ "$#" -ne 7 ]; then
+                echo "ERROR: expected one seven-field SOA for atmz.ai, got: $soa_content" >&2
+                exit 1
+              fi
+              echo "Normalizing atmz.ai SOA, preserving serial $3"
+              pdnsutil --config-dir=/tmp/pdns-apex rrset replace 'atmz.ai' 'atmz.ai' SOA '300' \
+                "ns1.atmz.ai. $2 $3 $4 $5 $6 300"
           env:
             - name: PDNS_DB_HOST
               value: pdns-db-rw.external-dns.svc.cluster.local
@@ -158,4 +172,4 @@ spec:
       volumes:
         - name: apex-records
           configMap:
-            name: pdns-apex-records-146993db17ae
+            name: pdns-apex-records-f004253c4bc4

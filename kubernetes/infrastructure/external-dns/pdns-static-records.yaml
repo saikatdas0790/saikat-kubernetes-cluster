@@ -53,6 +53,10 @@
 #   <zone>|<name>|<TYPE>|<ttl>|<content>
 # Blank lines and lines starting with # are ignored. Content is passed to pdnsutil
 # verbatim, so TXT values keep their own quoting.
+#
+# * Repeat a line's zone/name/type/ttl to declare multiple values in one rrset
+# * (two apex TXT values, say). The Job combines them into a single
+# * `rrset replace`; separate calls would leave only the last value.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -67,3 +71,10 @@ data:
     # One Google verification token per TXT value. The enclosing quotes are literal —
     # they make this a single valid TXT string and are preserved into PowerDNS.
     agentp.lease|agentp.lease|TXT|300|"google-site-verification=CgUf94Hi48kg35MaOFInQmg2C8y3PNfisCvo1CsvOEA"
+
+    # atmz.ai — Google Workspace mail and Search Console verification, copied
+    # verbatim from the pre-migration Cloudflare zone. Apex records, so they
+    # live here rather than in a DNSEndpoint.
+    atmz.ai|atmz.ai|MX|300|1 smtp.google.com
+    atmz.ai|atmz.ai|TXT|300|"google-site-verification=3uNt-EfAS_mdsHVkVLXQgQReC2xJ86eh4z-DUIG38qc"
+    atmz.ai|atmz.ai|TXT|300|"v=spf1 include:_spf.google.com ~all"

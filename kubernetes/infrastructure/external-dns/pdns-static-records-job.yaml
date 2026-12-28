@@ -72,7 +72,15 @@ spec:
               # IFS is set to "|" only for the read, so content may contain spaces
               # (everything after the 4th field). TXT content keeps its own quoting as
               # written in the ConfigMap.
-              applied=0
+              #
+              # * Repeated lines for the SAME rrset are accumulated and applied in one
+              # * replace. `rrset replace` sets the whole rrset, so a second line for
+              # * the same name/type would otherwise replace the first — which silently
+              # * dropped one of two apex TXT values. Each line becomes one CONTENT
+              # * argument, so a TXT value's spaces stay inside its own quotes.
+              rm -rf /tmp/pdns-static/rrsets
+              mkdir -p /tmp/pdns-static/rrsets
+              : > /tmp/pdns-static/rrset-order
               while IFS='|' read -r zone name rtype ttl content; do
                 # Skip blanks and comments. Strip trailing whitespace from content so a
                 # stray space does not become part of an MX target.
@@ -86,12 +94,31 @@ spec:
                   exit 1
                 fi
 
-                echo "Setting $name IN $rtype (zone $zone, ttl $ttl)"
-                pdnsutil --config-dir=/tmp/pdns-static rrset replace "$zone" "$name" "$rtype" "$ttl" "$content"
-                applied=$((applied + 1))
+                # * The order file is the rrset's index: its line number names the
+                # * file holding that rrset's values, one per line. This avoids
+                # * associative arrays (bash 4+) and keeps each value verbatim.
+                key="$zone|$name|$rtype|$ttl"
+                if ! grep -Fxq "$key" /tmp/pdns-static/rrset-order; then
+                  printf '%s\n' "$key" >> /tmp/pdns-static/rrset-order
+                fi
+                index="$(grep -Fxn "$key" /tmp/pdns-static/rrset-order | cut -d: -f1)"
+                printf '%s\n' "$content" >> "/tmp/pdns-static/rrsets/$index"
               done < /records/records
 
-              echo "Applied $applied record(s)."
+              applied=0
+              while IFS= read -r key; do
+                IFS='|' read -r zone name rtype ttl <<< "$key"
+                index="$(grep -Fxn "$key" /tmp/pdns-static/rrset-order | cut -d: -f1)"
+                values=()
+                while IFS= read -r value; do
+                  values+=("$value")
+                done < "/tmp/pdns-static/rrsets/$index"
+                echo "Setting $name IN $rtype (zone $zone, ttl $ttl) with ${#values[@]} value(s)"
+                pdnsutil --config-dir=/tmp/pdns-static rrset replace "$zone" "$name" "$rtype" "$ttl" "${values[@]}"
+                applied=$((applied + 1))
+              done < /tmp/pdns-static/rrset-order
+
+              echo "Applied $applied rrset(s)."
           env:
             - name: PDNS_DB_HOST
               value: pdns-db-rw.external-dns.svc.cluster.local
