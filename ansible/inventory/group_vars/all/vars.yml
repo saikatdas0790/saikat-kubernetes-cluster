@@ -126,18 +126,10 @@ pdns_zones:
     soa_primary_nameserver: ns1.agentp.lease.
     soa_negative_cache_ttl_seconds: 300
 
-  # * Temporary: apex_ipv4_addresses keeps the current atmz.ai site on its
-  # * existing Cloudflare edge while DNS moves here. The origin's self-signed
-  # * Caddy certificate cannot serve visitors directly, so the proxied
-  # * addresses stay until the new app-studio site is deployed. Remove them
-  # * then so the apex points at cluster nodes.
   - name: atmz.ai
     snapshot: false
     soa_primary_nameserver: ns1.atmz.ai.
     soa_negative_cache_ttl_seconds: 300
-    apex_ipv4_addresses:
-      - 172.67.174.76
-      - 104.21.96.80
 
 namecheap_delegate_host: saikat-azure-central-india-1
 
