@@ -24,7 +24,7 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: pdns-apex-records-f004253c4bc4
+  name: pdns-apex-records-6fbbc7f1cd80
   namespace: external-dns
   labels:
     app.kubernetes.io/name: pdns-apex-records
@@ -36,13 +36,13 @@ data:
     do-it-p.lease|do-it-p.lease|NS|300|ns1.do-it-p.lease ns4.do-it-p.lease ns5.do-it-p.lease
     agentp.lease|agentp.lease|A|300|20.198.74.224 20.198.86.213 20.204.46.96 20.219.32.205 20.235.109.17
     agentp.lease|agentp.lease|NS|300|ns1.agentp.lease ns4.agentp.lease ns5.agentp.lease
-    atmz.ai|atmz.ai|A|300|20.219.222.27 20.219.36.211
+    atmz.ai|atmz.ai|A|300|172.67.174.76 104.21.96.80
     atmz.ai|atmz.ai|NS|300|ns1.atmz.ai ns4.atmz.ai ns5.atmz.ai
 ---
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: pdns-apex-records-f004253c4bc4
+  name: pdns-apex-records-6fbbc7f1cd80
   namespace: external-dns
   labels:
     app.kubernetes.io/name: pdns-apex-records
@@ -172,4 +172,4 @@ spec:
       volumes:
         - name: apex-records
           configMap:
-            name: pdns-apex-records-f004253c4bc4
+            name: pdns-apex-records-6fbbc7f1cd80
