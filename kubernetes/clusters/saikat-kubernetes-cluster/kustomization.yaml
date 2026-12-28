@@ -4,6 +4,7 @@ resources:
   - flux-system/
   - app-agent-please-durable-object.yaml
   - app-agent-please-web.yaml
+  - app-atmz-website.yaml
   - app-my-website.yaml
   - app-photoprism.yaml
   - infrastructure-alloy.yaml

@@ -38,6 +38,7 @@ spec:
             - saikat.dev
             - do-it-p.lease
             - agentp.lease
+            - atmz.ai
         dns01:
           rfc2136:
             nameserver: powerdns-dns.external-dns.svc.cluster.local:53
@@ -64,6 +65,7 @@ spec:
             - saikat.dev
             - do-it-p.lease
             - agentp.lease
+            - atmz.ai
         dns01:
           rfc2136:
             nameserver: powerdns-dns.external-dns.svc.cluster.local:53

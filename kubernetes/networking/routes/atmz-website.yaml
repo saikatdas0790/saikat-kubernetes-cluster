@@ -1,0 +1,60 @@
+# ATMZ website HTTPRoutes — apex atmz.ai and www.atmz.ai.
+#
+# Certificates are issued by cert-manager's Gateway integration from the
+# listeners in gateway.yaml (atmz-ai-tls, wildcard-atmz-ai-tls).
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: atmz-website-redirect
+  namespace: kube-system
+spec:
+  parentRefs:
+    - name: web-gateway
+      namespace: kube-system
+      sectionName: http
+  hostnames:
+    - atmz.ai
+    - www.atmz.ai
+  rules:
+    - filters:
+        - type: RequestRedirect
+          requestRedirect:
+            scheme: https
+            statusCode: 301
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: atmz-website
+  namespace: kube-system
+spec:
+  parentRefs:
+    - name: web-gateway
+      namespace: kube-system
+      sectionName: https-atmz-ai
+  hostnames:
+    - www.atmz.ai
+  rules:
+    - backendRefs:
+        - name: atmz-website
+          namespace: atmz-website
+          port: 8080
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: atmz-website-apex
+  namespace: kube-system
+spec:
+  parentRefs:
+    - name: web-gateway
+      namespace: kube-system
+      sectionName: https-atmz-ai-apex
+  hostnames:
+    - atmz.ai
+  rules:
+    - backendRefs:
+        - name: atmz-website
+          namespace: atmz-website
+          port: 8080

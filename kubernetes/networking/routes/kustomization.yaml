@@ -12,3 +12,5 @@ resources:
   - my-website-build.yaml
   - inference.yaml
   - agent-please-durable-object.yaml
+  - atmz-website.yaml
+  - atmz-website-build.yaml

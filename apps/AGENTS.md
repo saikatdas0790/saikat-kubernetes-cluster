@@ -15,8 +15,9 @@ Application code lives in `apps/<application>/` or a product umbrella such as `a
 | [`agent-please/linux`](agent-please/linux/) | Native Rust egui/eframe app |
 | [`agent-please/brand`](agent-please/brand/) | Shared brand and design assets |
 | `my-website` | `saikat.dev` |
+| [`atmz-website`](atmz-website/) | `atmz.ai` |
 
-The website and Agent Please web use SvelteKit, TypeScript, and XState. The Agent Please Durable Object backend uses workerd, Durable Objects, and XState. All stateful JS/TS logic uses XState with the official framework binding, not hand-rolled state machines. Agent Please Android uses Kotlin and Jetpack Compose with the same explicit state-machine model, composed at the call site. Dependency manifests and lockfiles live with each application. Tools, tasks, local configuration, secrets, and daemons remain centralized at the repository root; follow the root onboarding conventions rather than adding per-application tooling configuration.
+The website, ATMZ website, and Agent Please web use SvelteKit and TypeScript. The websites and Agent Please web use XState for stateful logic; the ATMZ site is prerendered and stateless. The Agent Please Durable Object backend uses workerd, Durable Objects, and XState. All stateful JS/TS logic uses XState with the official framework binding, not hand-rolled state machines. Agent Please Android uses Kotlin and Jetpack Compose with the same explicit state-machine model, composed at the call site. Dependency manifests and lockfiles live with each application. Tools, tasks, local configuration, secrets, and daemons remain centralized at the repository root; follow the root onboarding conventions rather than adding per-application tooling configuration.
 
 ## Offline-First Client Architecture
 

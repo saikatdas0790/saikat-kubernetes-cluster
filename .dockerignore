@@ -8,6 +8,10 @@ apps/agent-please/web/.svelte-kit/
 apps/agent-please/web/build/
 apps/agent-please/web/test-results/
 apps/agent-please/web/playwright-report/
+apps/atmz-website/node_modules/
+apps/atmz-website/.svelte-kit/
+apps/atmz-website/build/
+apps/atmz-website/test-results/
 apps/my-website/node_modules/
 apps/my-website/.svelte-kit/
 apps/my-website/build/

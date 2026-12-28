@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- One wedge, no eye: favicons render at 16 and 32 px, below the eye's minimum. -->
+  <g fill="#ff5a2b">
+    <path d="M0 50A50 50 0 0 1 100 50Z" transform="rotate(-33 50 50)"/>
+    <path d="M0 50A50 50 0 0 0 100 50Z" transform="rotate(33 50 50)"/>
+  </g>
+</svg>

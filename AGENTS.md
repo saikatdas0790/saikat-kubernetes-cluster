@@ -715,7 +715,7 @@ Do not create task catalogs to assert snapshots of deployment configuration. Kee
 
 **Prefer existing mise tasks for recurring workflows.** Use the corresponding `mise run` task when its environment, secrets, dependency chain, or safety checks are needed. One-off tooling commands may run directly with the necessary prerequisites; do not create a task just to run them once.
 
-Use `my-website-build`, `my-website-run`, and `my-website-stop` for the maintained application; inspect daemon status with `mise daemons ls`. Do not duplicate these with generic `dev-*` tasks. Retain indirect tool dependencies: `uv` installs mise's PyPI tools, including Azure CLI. See [mise PyPI requirements](https://mise.jdx.dev/dev-tools/backends/pypi.html#requirements).
+Use `my-website-build`, `my-website-run`, and `my-website-stop` for the maintained personal site, and `atmz-website-build`, `atmz-website-run`, and `atmz-website-stop` for the ATMZ marketing site; inspect daemon status with `mise daemons ls`. Do not duplicate these with generic `dev-*` tasks. Retain indirect tool dependencies: `uv` installs mise's PyPI tools, including Azure CLI. See [mise PyPI requirements](https://mise.jdx.dev/dev-tools/backends/pypi.html#requirements).
 
 Use `mise exec pypi:vastai -- vastai ...` for the [official Vast.ai CLI](https://docs.vast.ai/cli/hello-world), installed from PyPI through mise.
 

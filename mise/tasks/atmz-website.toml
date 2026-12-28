@@ -1,0 +1,74 @@
+[atmz-website-install]
+description = "Install locked ATMZ website dependencies"
+dir = "apps/atmz-website"
+run = "npm ci"
+
+[atmz-website-build]
+description = "Build the ATMZ website production server and prerendered pages"
+depends = ["runtime-config-check", "atmz-website-install"]
+dir = "apps/atmz-website"
+run = "npm run build"
+
+[atmz-website-checks]
+description = "Type-check and build the ATMZ website"
+depends = ["runtime-config-check", "atmz-website-install"]
+dir = "apps/atmz-website"
+run = "npm run check && npm run build"
+
+[atmz-website-run]
+description = "Run the ATMZ website production server locally on port 8086"
+depends = ["atmz-website-build"]
+# ! Task-level daemons start before dependency tasks finish building.
+run = "mise daemons restart atmz-website"
+
+[atmz-website-watch]
+description = "Run the ATMZ website with SvelteKit hot reload on port 8087"
+depends = ["atmz-website-install"]
+dir = "apps/atmz-website"
+run = "npm run dev -- --host 127.0.0.1 --port 8087"
+
+[atmz-website-browser-test]
+description = "Run ATMZ website browser regressions against a fresh production server"
+depends = ["atmz-website-build"]
+dir = "apps/atmz-website"
+run = "npm run test:browser"
+
+[atmz-website-image]
+description = "Build the ATMZ website container image locally (container on macOS, podman on Linux)"
+depends = ["container-system-start"]
+run = '''
+if [[ "$(uname)" == "Darwin" ]]; then
+  exec container build -f apps/atmz-website/Dockerfile.buildkit -t docker.io/test/atmz-website:latest --platform linux/amd64 --cpus 17 --memory 40gb .
+else
+  exec podman build -f apps/atmz-website/Dockerfile.buildkit -t docker.io/test/atmz-website:latest --platform linux/amd64 .
+fi
+'''
+
+[atmz-website-image-run]
+description = "Run the ATMZ website container locally on port 8088"
+depends = ["atmz-website-image"]
+run = "mise daemons restart atmz-website-container"
+
+[atmz-website-stop]
+description = "Stop ATMZ website dev server and container"
+run = "mise daemons stop atmz-website atmz-website-container"
+
+[atmz-website-validate]
+description = "Validate the ATMZ website on prod (read-only kubectl checks)"
+depends = ["atmz-website-install"]
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+echo "=== Pods ==="
+kubectl -n atmz-website get pods -l app=atmz-website -o wide
+echo ""
+echo "=== Health ==="
+kubectl -n atmz-website get pods -l app=atmz-website -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.status.containerStatuses[0].ready}{"\n"}{end}'
+echo ""
+echo "=== Logs from the first pod ==="
+FIRST_POD=$(kubectl -n atmz-website get pods -l app=atmz-website -o jsonpath='{.items[0].metadata.name}')
+kubectl -n atmz-website logs "$FIRST_POD"
+curl --fail --show-error --location https://atmz.ai/healthz
+curl --fail --show-error --location https://atmz.ai/
+PLAYWRIGHT_BASE_URL=https://atmz.ai npm --prefix apps/atmz-website run test:browser
+'''

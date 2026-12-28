@@ -174,6 +174,7 @@ includes = [
   "mise/tasks/agent-please-web.toml",
   "mise/tasks/agent-please-windows.toml",
   "mise/tasks/ansible.toml",
+  "mise/tasks/atmz-website.toml",
   "mise/tasks/infrastructure.toml",
   "mise/tasks/my-website.toml",
   "mise/tasks/renovate.toml",
@@ -197,6 +198,23 @@ else
 fi
 '''
 ready_http = "http://localhost:8083/"
+
+[daemons.atmz-website]
+run = "node build"
+dir = "apps/atmz-website"
+ready_http = "http://localhost:8086/"
+stop_signal = "SIGINT"
+env = { HOST = "127.0.0.1", PORT = "8086", ORIGIN = "http://localhost:8086" }
+
+[daemons.atmz-website-container]
+run = '''
+if [[ "$(uname)" == "Darwin" ]]; then
+  exec container run --rm --platform linux/amd64 -p 8088:8080 docker.io/test/atmz-website:latest
+else
+  exec podman run --rm --platform linux/amd64 -p 8088:8080 docker.io/test/atmz-website:latest
+fi
+'''
+ready_http = "http://localhost:8088/"
 
 [daemons.agent-please-durable-object]
 run = '''

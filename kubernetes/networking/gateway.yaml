@@ -60,6 +60,39 @@ spec:
       allowedRoutes:
         namespaces:
           from: Same
+    - name: https-atmz-ai-apex
+      port: 443
+      protocol: HTTPS
+      hostname: atmz.ai
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: atmz-ai-tls
+      allowedRoutes:
+        namespaces:
+          from: All
+    - name: https-atmz-ai
+      port: 443
+      protocol: HTTPS
+      hostname: "*.atmz.ai"
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: wildcard-atmz-ai-tls
+      allowedRoutes:
+        namespaces:
+          from: All
+    - name: https-atmz-ai-build
+      port: 443
+      protocol: HTTPS
+      hostname: atmz-website-build.atmz.ai
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: atmz-website-build-atmz-ai-tls
+      allowedRoutes:
+        namespaces:
+          from: Same
     - name: https-saikat-dev-apex
       port: 443
       protocol: HTTPS

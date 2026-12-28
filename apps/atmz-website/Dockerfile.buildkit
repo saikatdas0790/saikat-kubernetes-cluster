@@ -1,0 +1,22 @@
+FROM docker.io/node:26.14.0-bookworm-slim AS builder
+
+WORKDIR /app
+COPY apps/atmz-website/package.json apps/atmz-website/package-lock.json ./
+RUN npm ci
+COPY apps/atmz-website/ ./
+RUN npm run check && npm run build
+RUN npm prune --omit=dev
+
+FROM docker.io/node:26.14.0-bookworm-slim
+
+WORKDIR /app
+ENV NODE_ENV=production
+ENV HOST=0.0.0.0
+ENV PORT=8080
+ENV ORIGIN=https://atmz.ai
+COPY --from=builder --chown=node:node /app/package.json ./
+COPY --from=builder --chown=node:node /app/node_modules ./node_modules
+COPY --from=builder --chown=node:node /app/build ./build
+USER node
+EXPOSE 8080
+CMD ["node", "build"]
