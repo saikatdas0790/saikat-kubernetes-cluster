@@ -33,7 +33,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: atmz-website
-          image: harbor.saikat.dev/atmz-website/atmz-website:20261228000000-00000000 # {"$imagepolicy": "flux-system:atmz-website"}
+          image: harbor.saikat.dev/atmz-website/atmz-website:20261228202458-334874c1 # {"$imagepolicy": "flux-system:atmz-website"}
           imagePullPolicy: Always
           ports:
             - name: http
