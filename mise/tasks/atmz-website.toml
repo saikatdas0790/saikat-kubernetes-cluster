@@ -60,13 +60,13 @@ run = '''
 #!/usr/bin/env bash
 set -euo pipefail
 echo "=== Pods ==="
-kubectl -n atmz-website get pods -l app=atmz-website -o wide
+kubectl -n atmz-website get pods -l app.kubernetes.io/name=atmz-website -o wide
 echo ""
 echo "=== Health ==="
-kubectl -n atmz-website get pods -l app=atmz-website -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.status.containerStatuses[0].ready}{"\n"}{end}'
+kubectl -n atmz-website get pods -l app.kubernetes.io/name=atmz-website -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.status.containerStatuses[0].ready}{"\n"}{end}'
 echo ""
 echo "=== Logs from the first pod ==="
-FIRST_POD=$(kubectl -n atmz-website get pods -l app=atmz-website -o jsonpath='{.items[0].metadata.name}')
+FIRST_POD=$(kubectl -n atmz-website get pods -l app.kubernetes.io/name=atmz-website -o jsonpath='{.items[0].metadata.name}')
 kubectl -n atmz-website logs "$FIRST_POD"
 curl --fail --show-error --location https://atmz.ai/healthz
 curl --fail --show-error --location https://atmz.ai/
