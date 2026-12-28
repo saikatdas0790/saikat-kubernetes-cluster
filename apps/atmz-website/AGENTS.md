@@ -18,4 +18,4 @@ From this directory: `npm ci`, `npm run check`, `npm run build`, `npm run test:b
 
 ## Deployment
 
-Flux reconciles `kubernetes/apps/atmz-website`, the Gateway listeners in `kubernetes/networking/gateway.yaml`, and the routes in `kubernetes/networking/routes/atmz-website*.yaml`. The build trigger only fires for changes under `apps/atmz-website/` or `kubernetes/apps/atmz-website/`.
+Flux reconciles `kubernetes/apps/atmz-website`, the Gateway listeners in `kubernetes/networking/gateway.yaml`, and the routes in `kubernetes/networking/routes/atmz-website*.yaml`. The build webhook is `https://atmz-website-build.atmz.ai/`; it only fires for changes under `apps/atmz-website/`, `kubernetes/apps/atmz-website/`, or `kubernetes/networking/`.
