@@ -44,6 +44,12 @@ test('OleOle page links to the product site and web app', async ({ browser }) =>
   await context.close();
 });
 
+test('health endpoint responds for container probes', async ({ request }) => {
+  const response = await request.get('/healthz');
+  expect(response.ok()).toBe(true);
+  expect(await response.text()).toBe('ok');
+});
+
 test('sitemap and robots are served', async ({ request }) => {
   const sitemap = await request.get('/sitemap.xml');
   expect(sitemap.ok()).toBe(true);
