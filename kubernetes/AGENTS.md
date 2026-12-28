@@ -38,6 +38,11 @@ URL managers update all references to the same project together, including start
 configuration reconciled separately. New GitHub release assets, tagged raw GitHub
 manifests, and official Tekton mirror URLs need no per-image extractor.
 
+Validation downloads each upstream bundle with bounded retries and renders a
+temporary local copy. Keep the committed Kustomization URLs; validation must not
+make a second live fetch, because raw GitHub can return 503 and kustomize can
+misclassify an unreachable URL as a git repository.
+
 Run `mise run infrastructure-release-checks` and
 `mise run renovate-configuration-checks` before deploying bundle changes. The
 Infrastructure Releases workflow runs without credentials on both Linux and

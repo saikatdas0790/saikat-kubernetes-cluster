@@ -3,6 +3,8 @@ description = "Refresh the full version-matched NetBird API snapshot and generat
 run = '''
 #!/usr/bin/env -S ./.venv/bin/python -u
 import subprocess
+import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 import yaml
@@ -12,8 +14,23 @@ deployment = next(yaml.safe_load_all((directory / "deployment.yaml").read_text()
 version = deployment["spec"]["template"]["spec"]["containers"][0]["image"].rsplit(":", 1)[1]
 url = "https://raw.githubusercontent.com/netbirdio/netbird/v" + version + "/shared/management/http/api/openapi.yml"
 print("Fetching full NetBird contract:", url, flush=True)
-with urllib.request.urlopen(url, timeout=30) as response:
-    (directory / "openapi.yaml").write_bytes(response.read())
+for attempt in range(6):
+    try:
+        with urllib.request.urlopen(url, timeout=30) as response:
+            content = response.read()
+        break
+    except urllib.error.HTTPError as error:
+        if error.code not in {429, 500, 502, 503, 504} or attempt == 5:
+            raise
+        delay = 2 ** attempt
+        print(f"Retrying in {delay}s after HTTP {error.code}", flush=True)
+    except (urllib.error.URLError, TimeoutError) as error:
+        if attempt == 5:
+            raise
+        delay = 2 ** attempt
+        print(f"Retrying in {delay}s after {error}", flush=True)
+    time.sleep(delay)
+(directory / "openapi.yaml").write_bytes(content)
 subprocess.run([
     ".venv/bin/datamodel-codegen", "--input", str(directory / "openapi.yaml"),
     "--input-file-type", "openapi", "--output-model-type", "typing.TypedDict",
@@ -44,12 +61,34 @@ run = '''
 #!/usr/bin/env -S ./.venv/bin/python -u
 import json
 import re
+import shutil
 import subprocess
+import tempfile
+import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
 import jsonschema
 import yaml
+
+
+def read_url(url, timeout):
+    for attempt in range(6):
+        try:
+            with urllib.request.urlopen(url, timeout=timeout) as response:
+                return response.read()
+        except urllib.error.HTTPError as error:
+            if error.code not in {429, 500, 502, 503, 504} or attempt == 5:
+                raise
+            delay = 2 ** attempt
+            print(f"Retrying {url} in {delay}s after HTTP {error.code}", flush=True)
+        except (urllib.error.URLError, TimeoutError) as error:
+            if attempt == 5:
+                raise
+            delay = 2 ** attempt
+            print(f"Retrying {url} in {delay}s after {error}", flush=True)
+        time.sleep(delay)
 
 monitoring = yaml.safe_load(Path("kubernetes/infrastructure/monitoring/helmrelease.yaml").read_text())
 assert monitoring["spec"]["upgrade"].get("crds", "Create") == "CreateReplace", "Prometheus operator upgrades must reconcile their chart's CRDs"
@@ -59,71 +98,97 @@ tekton_template = "tektoncd/" + "{" * 2 + "project" + "}" * 2
 managers = [manager for manager in configuration["customManagers"] if manager.get("datasourceTemplate") == "github-releases" and ("depNameTemplate" not in manager or manager.get("depNameTemplate") == tekton_template)]
 versions = {}
 schemas = {}
-for path in sorted(Path("kubernetes/infrastructure").rglob("kustomization.yaml")):
-    declaration = yaml.safe_load(path.read_text())
-    addresses = [resource for resource in declaration.get("resources", []) if resource.startswith("https://")]
-    if not addresses:
-        continue
-    expected = {}
-    for address in addresses:
-        extracted = []
-        for manager in managers:
-            for pattern in manager["matchStrings"]:
-                match = re.search(pattern.replace("(?<", "(?P<"), address)
-                if match:
-                    groups = match.groupdict()
-                    repository = groups.get("depName", manager.get("depNameTemplate", ""))
-                    for key, value in groups.items():
-                        repository = repository.replace("{" * 2 + key + "}" * 2, value)
-                    extracted.append((repository, groups["currentValue"]))
-        assert len(extracted) == 1, "release URL is not unambiguously discoverable: " + address
-        repository, version = extracted[0]
-        versions.setdefault(repository, set()).add(version)
-        with urllib.request.urlopen(address, timeout=60) as response:
-            upstream = [resource for resource in yaml.safe_load_all(response.read()) if resource]
-        for resource in upstream:
+with tempfile.TemporaryDirectory() as temporary_directory:
+    temporary_kubernetes = Path(temporary_directory) / "kubernetes"
+    shutil.copytree(Path("kubernetes"), temporary_kubernetes, symlinks=True)
+    for path in sorted(Path("kubernetes/infrastructure").rglob("kustomization.yaml")):
+        declaration = yaml.safe_load(path.read_text())
+        addresses = [resource for resource in declaration.get("resources", []) if resource.startswith("https://")]
+        if not addresses:
+            continue
+        temporary_kustomization = temporary_kubernetes / path.relative_to("kubernetes")
+        local_resources = {}
+        expected = {}
+        for address in addresses:
+            extracted = []
+            for manager in managers:
+                for pattern in manager["matchStrings"]:
+                    match = re.search(pattern.replace("(?<", "(?P<"), address)
+                    if match:
+                        groups = match.groupdict()
+                        repository = groups.get("depName", manager.get("depNameTemplate", ""))
+                        for key, value in groups.items():
+                            repository = repository.replace("{" * 2 + key + "}" * 2, value)
+                        extracted.append((repository, groups["currentValue"]))
+            assert len(extracted) == 1, "release URL is not unambiguously discoverable: " + address
+            repository, version = extracted[0]
+            versions.setdefault(repository, set()).add(version)
+            content = read_url(address, 60)
+            local_resource = f".upstream-{len(local_resources)}.yaml"
+            local_resources[address] = local_resource
+            (temporary_kustomization.parent / local_resource).write_bytes(content)
+            upstream = [resource for resource in yaml.safe_load_all(content) if resource]
+            for resource in upstream:
+                identity = (resource["apiVersion"], resource["kind"], resource["metadata"].get("namespace", ""), resource["metadata"]["name"])
+                assert identity not in expected, "duplicate upstream resource: " + str(identity)
+                expected[identity] = resource
+            print("PASS: discoverable upstream bundle", repository, version, address)
+        temporary_declaration = yaml.safe_load(temporary_kustomization.read_text())
+        temporary_declaration["resources"] = [
+            local_resources.get(resource, resource)
+            for resource in temporary_declaration.get("resources", [])
+        ]
+        temporary_kustomization.write_text(yaml.safe_dump(temporary_declaration, sort_keys=False))
+        result = subprocess.run(
+            ["kubectl", "kustomize", "--load-restrictor", "LoadRestrictionsNone", str(temporary_kustomization.parent)],
+            capture_output=True, text=True,
+        )
+        if result.stderr:
+            print(result.stderr)
+        result.check_returncode()
+        rendered = [resource for resource in yaml.safe_load_all(result.stdout) if resource]
+        actual = {(resource["apiVersion"], resource["kind"], resource["metadata"].get("namespace", ""), resource["metadata"]["name"]) for resource in rendered}
+        missing = expected.keys() - actual
+        if path.parent.name == "tekton-triggers":
+            missing.discard(("v1", "ConfigMap", "tekton-pipelines", "config-triggers-core-interceptors"))
+        assert not missing, "upstream bundle resources omitted: " + str(missing)
+        for resource in rendered:
             identity = (resource["apiVersion"], resource["kind"], resource["metadata"].get("namespace", ""), resource["metadata"]["name"])
-            assert identity not in expected, "duplicate upstream resource: " + str(identity)
-            expected[identity] = resource
-        print("PASS: discoverable upstream bundle", repository, version, address)
+            if resource["kind"] == "Deployment" and identity in expected:
+                bundled = expected[identity]["spec"]["template"]["spec"]
+                deployed = resource["spec"]["template"]["spec"]
+                for section in ("containers", "initContainers"):
+                    assert {container["name"]: container["image"] for container in deployed.get(section, [])} == {container["name"]: container["image"] for container in bundled.get(section, [])}, "independent image override: " + str(identity)
+            if resource["kind"] == "CustomResourceDefinition":
+                for version in resource["spec"]["versions"]:
+                    if version["served"]:
+                        schemas[(resource["spec"]["group"] + "/" + version["name"], resource["spec"]["names"]["kind"])] = version["schema"]["openAPIV3Schema"]
+            print("PASS: rendered", *identity)
+        if path.parent.name == "cert-manager":
+            controller = next(resource for resource in rendered if resource["kind"] == "Deployment" and resource["metadata"]["name"] == "cert-manager")
+            assert "--enable-gateway-api" in controller["spec"]["template"]["spec"]["containers"][0]["args"]
+        if path.parent.name == "shipwright":
+            for resource in rendered:
+                if resource["kind"] == "CustomResourceDefinition":
+                    assert resource["metadata"]["annotations"]["cert-manager.io/inject-ca-from"] == "shipwright-build/shipwright-build-webhook-cert"
+                if resource["kind"] == "Service" and resource["metadata"]["name"] == "shipwright-triggers":
+                    assert resource["spec"]["ports"][0]["port"] == 8080
+                    assert resource["spec"]["ports"][0]["targetPort"] == "webhook"
+                if resource["kind"] == "Deployment" and resource["metadata"]["name"] == "shipwright-triggers":
+                    assert resource["spec"]["template"]["spec"]["containers"][0]["ports"][0]["containerPort"] == 8080
     result = subprocess.run(
-        ["kubectl", "kustomize", "--load-restrictor", "LoadRestrictionsNone", str(path.parent)],
+        [
+            "kubectl", "kustomize",
+            str(temporary_kubernetes / "clusters/saikat-kubernetes-cluster"),
+        ],
         capture_output=True, text=True,
     )
     if result.stderr:
         print(result.stderr)
     result.check_returncode()
-    rendered = [resource for resource in yaml.safe_load_all(result.stdout) if resource]
-    actual = {(resource["apiVersion"], resource["kind"], resource["metadata"].get("namespace", ""), resource["metadata"]["name"]) for resource in rendered}
-    missing = expected.keys() - actual
-    if path.parent.name == "tekton-triggers":
-        missing.discard(("v1", "ConfigMap", "tekton-pipelines", "config-triggers-core-interceptors"))
-    assert not missing, "upstream bundle resources omitted: " + str(missing)
-    for resource in rendered:
-        identity = (resource["apiVersion"], resource["kind"], resource["metadata"].get("namespace", ""), resource["metadata"]["name"])
-        if resource["kind"] == "Deployment" and identity in expected:
-            bundled = expected[identity]["spec"]["template"]["spec"]
-            deployed = resource["spec"]["template"]["spec"]
-            for section in ("containers", "initContainers"):
-                assert {container["name"]: container["image"] for container in deployed.get(section, [])} == {container["name"]: container["image"] for container in bundled.get(section, [])}, "independent image override: " + str(identity)
-        if resource["kind"] == "CustomResourceDefinition":
-            for version in resource["spec"]["versions"]:
-                if version["served"]:
-                    schemas[(resource["spec"]["group"] + "/" + version["name"], resource["spec"]["names"]["kind"])] = version["schema"]["openAPIV3Schema"]
-        print("PASS: rendered", *identity)
-    if path.parent.name == "cert-manager":
-        controller = next(resource for resource in rendered if resource["kind"] == "Deployment" and resource["metadata"]["name"] == "cert-manager")
-        assert "--enable-gateway-api" in controller["spec"]["template"]["spec"]["containers"][0]["args"]
-    if path.parent.name == "shipwright":
-        for resource in rendered:
-            if resource["kind"] == "CustomResourceDefinition":
-                assert resource["metadata"]["annotations"]["cert-manager.io/inject-ca-from"] == "shipwright-build/shipwright-build-webhook-cert"
-            if resource["kind"] == "Service" and resource["metadata"]["name"] == "shipwright-triggers":
-                assert resource["spec"]["ports"][0]["port"] == 8080
-                assert resource["spec"]["ports"][0]["targetPort"] == "webhook"
-            if resource["kind"] == "Deployment" and resource["metadata"]["name"] == "shipwright-triggers":
-                assert resource["spec"]["template"]["spec"]["containers"][0]["ports"][0]["containerPort"] == 8080
-
+    for resource in yaml.safe_load_all(result.stdout):
+        if resource:
+            print("PASS: cluster entrypoint", resource["kind"], resource["metadata"]["name"])
 for repository, declared in versions.items():
     assert len(declared) == 1, "mixed release references: " + repository + " " + str(declared)
     print("PASS: coherent release", repository, *declared)
@@ -138,13 +203,6 @@ for path in sorted(Path("kubernetes").rglob("*.yaml")):
             continue
         jsonschema.Draft7Validator(schemas[identity]).validate(resource)
         print("PASS: upstream CRD contract", path, *identity)
-result = subprocess.run(["kubectl", "kustomize", "kubernetes/clusters/saikat-kubernetes-cluster"], capture_output=True, text=True)
-if result.stderr:
-    print(result.stderr)
-result.check_returncode()
-for resource in yaml.safe_load_all(result.stdout):
-    if resource:
-        print("PASS: cluster entrypoint", resource["kind"], resource["metadata"]["name"])
 '''
 
 [check-api-versions]
