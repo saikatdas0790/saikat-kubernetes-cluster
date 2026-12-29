@@ -42,3 +42,8 @@ fi
 codesign --verify --strict --verbose=2 "$APP_DIR"
 echo "Installed $APP_DIR"
 '''
+
+[agent-please-macos-release]
+description = "Build, notarize, and package the direct-download macOS app"
+dir = "apps/agent-please"
+run = "mise run --skip-tools agent-please-macos-release"
