@@ -1,6 +1,6 @@
 [agent-please-windows-build]
 description = "Build the Agent Please Windows Reactor app"
-dir = "apps/agent-please/windows"
+dir = "apps/agent-please/windows-desktop"
 run = '''
 #!/usr/bin/env bash
 set -euo pipefail
@@ -13,7 +13,7 @@ cargo build
 
 [agent-please-windows-run]
 description = "Run the Agent Please Windows Reactor app locally"
-dir = "apps/agent-please/windows"
+dir = "apps/agent-please/windows-desktop"
 run = '''
 #!/usr/bin/env bash
 set -euo pipefail
@@ -26,12 +26,12 @@ AGENT_PLEASE_WEB_BASE_URL=http://localhost:5173 AGENT_PLEASE_API_BASE_URL=http:/
 
 [agent-please-windows-test]
 description = "Run Agent Please Windows portable state machine and persistence tests"
-dir = "apps/agent-please/windows"
+dir = "apps/agent-please/windows-desktop"
 run = "cargo test"
 
 [agent-please-windows-checks]
 description = "Check Agent Please Windows portable code and build the Reactor UI on Windows"
-dir = "apps/agent-please/windows"
+dir = "apps/agent-please/windows-desktop"
 run = '''
 #!/usr/bin/env bash
 set -euo pipefail

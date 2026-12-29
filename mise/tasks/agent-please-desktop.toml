@@ -21,7 +21,7 @@ mise exec -- npx --yes @openapitools/openapi-generator-cli generate \
   cargo fmt
   cargo clippy --fix --allow-dirty --allow-no-vcs --all-targets -- -D warnings
 )
-for application in linux windows; do
+for application in linux-desktop windows-desktop; do
   destination="$product_root/$application/src/models"
   rm -rf "$destination"
   mkdir -p "$destination"
@@ -39,4 +39,61 @@ for application in linux windows; do
     File.write(path, contents.sub(/impl BillingPurchase \{.*?\n\}\n/m, ""))
   ' "$destination"
 done
+'''
+
+[agent-please-daemon-build]
+description = "Build all Agent Please daemon crates"
+dir = "apps/agent-please"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+for directory in daemon-shared macos-daemon linux-daemon windows-daemon; do
+  (cd "$directory" && cargo build)
+done
+'''
+
+[agent-please-daemon-test]
+description = "Run Agent Please daemon tests"
+dir = "apps/agent-please"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+for directory in daemon-shared macos-daemon linux-daemon windows-daemon; do
+  (cd "$directory" && cargo test)
+done
+'''
+
+[agent-please-daemon-checks]
+description = "Check formatting, lints, tests, and builds for Agent Please daemons"
+dir = "apps/agent-please"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+for directory in daemon-shared macos-daemon linux-daemon windows-daemon; do
+  (cd "$directory" && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test && cargo build)
+done
+'''
+
+[agent-please-daemon-run]
+description = "Run the Agent Please daemon for the current OS"
+dir = "apps/agent-please"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+case "$(uname -s)" in
+  Darwin)
+    cd macos-daemon
+    ;;
+  Linux)
+    cd linux-daemon
+    ;;
+  MINGW*|MSYS*|CYGWIN*)
+    cd windows-daemon
+    ;;
+  *)
+    echo "Unsupported daemon host: $(uname -s)" >&2
+    exit 1
+    ;;
+esac
+exec cargo run
 '''

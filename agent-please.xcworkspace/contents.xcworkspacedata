@@ -5,6 +5,6 @@
       location = "container:apps/agent-please/ios/agent-please-ios.xcodeproj">
    </FileRef>
    <FileRef
-      location = "group:apps/agent-please/macos/agent-please-macos.xcodeproj">
+      location = "group:apps/agent-please/macos-desktop/agent-please-macos.xcodeproj">
    </FileRef>
 </Workspace>

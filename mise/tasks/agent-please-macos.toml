@@ -1,32 +1,32 @@
 [agent-please-macos-build]
 description = "Build the Agent Please macOS app"
 extends = "agent-please-native-build"
-dir = "apps/agent-please/macos"
+dir = "apps/agent-please/macos-desktop"
 run = "xcodebuild -project agent-please-macos.xcodeproj -scheme agent-please-macos -configuration Debug -derivedDataPath .build/xcode -destination \"platform=macOS\" build CODE_SIGNING_ALLOWED=NO"
 
 [agent-please-macos-test]
 description = "Run Agent Please macOS state machine tests"
 extends = "agent-please-native-build"
-dir = "apps/agent-please/macos"
+dir = "apps/agent-please/macos-desktop"
 run = "swift test"
 
 [agent-please-macos-checks]
 description = "Build the macOS app and run its Swift tests"
 extends = "agent-please-native-build"
-dir = "apps/agent-please/macos"
+dir = "apps/agent-please/macos-desktop"
 run = "swift test && xcodebuild -project agent-please-macos.xcodeproj -scheme agent-please-macos -configuration Debug -derivedDataPath .build/xcode -destination \"platform=macOS\" build CODE_SIGNING_ALLOWED=NO"
 
 [agent-please-macos-run]
 description = "Build and launch Agent Please macOS"
 extends = "agent-please-native-build"
-dir = "apps/agent-please/macos"
+dir = "apps/agent-please/macos-desktop"
 daemons = ["agent-please-web-dev", "agent-please-durable-object"]
 run = "xcodebuild -project agent-please-macos.xcodeproj -scheme agent-please-macos -configuration Debug -derivedDataPath .build/xcode -destination \"platform=macOS\" build CODE_SIGNING_ALLOWED=NO && open .build/xcode/Build/Products/Debug/agent-please-macos.app"
 
 [agent-please-macos-package]
 description = "Build a release Agent Please macOS app in ~/Applications"
 extends = "agent-please-native-build"
-dir = "apps/agent-please/macos"
+dir = "apps/agent-please/macos-desktop"
 run = '''
 #!/usr/bin/env bash
 set -euo pipefail
@@ -47,3 +47,8 @@ echo "Installed $APP_DIR"
 description = "Build, notarize, and package the direct-download macOS app"
 dir = "apps/agent-please"
 run = "mise run --skip-tools agent-please-macos-release"
+
+[agent-please-macos-signing-restore]
+description = "Restore and import the Agent Please Developer ID identity"
+dir = "apps/agent-please"
+run = "mise run --skip-tools agent-please-macos-signing-restore"

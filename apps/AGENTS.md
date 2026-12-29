@@ -10,9 +10,9 @@ Application code lives in `apps/<application>/` or a product umbrella such as `a
 | [`agent-please/web`](agent-please/web/) | `agentp.lease` |
 | [`agent-please/ios`](agent-please/ios/) | Native iOS shell |
 | [`agent-please/android`](agent-please/android/) | Native Android shell |
-| [`agent-please/macos`](agent-please/macos/) | Native Swift/SwiftUI macOS app |
-| [`agent-please/windows`](agent-please/windows/) | Native Rust/WinUI Reactor app |
-| [`agent-please/linux`](agent-please/linux/) | Native Rust egui/eframe app |
+| [`agent-please/macos-desktop`](agent-please/macos-desktop/) | Native Swift/SwiftUI macOS app |
+| [`agent-please/windows-desktop`](agent-please/windows-desktop/) | Native Rust/WinUI Reactor app |
+| [`agent-please/linux-desktop`](agent-please/linux-desktop/) | Native Rust egui/eframe app |
 | [`agent-please/brand`](agent-please/brand/) | Shared brand and design assets |
 | `my-website` | `saikat.dev` |
 | [`atmz-website`](atmz-website/) | `atmz.ai` |

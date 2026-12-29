@@ -12,3 +12,8 @@ run = "mise run --skip-tools agent-please-android-production-draft"
 description = "Create an Agent Please App Store submission draft"
 dir = "apps/agent-please"
 run = "mise run --skip-tools agent-please-ios-production-draft"
+
+[agent-please-signing-key-restore]
+description = "Restore the shared SOPS age private key for release signing"
+dir = "apps/agent-please"
+run = "mise run --skip-tools agent-please-signing-key-restore"
