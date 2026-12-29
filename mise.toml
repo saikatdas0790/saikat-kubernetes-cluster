@@ -46,8 +46,14 @@ uv = "latest"
 "apt:build-essential" = "latest"
 "apt:clang" = "latest"
 "apt:cmake" = "latest"
+"apt:libasound2-dev" = "latest"
 "apt:libclang-dev" = "latest"
 "apt:libssl-dev" = "latest"
+"apt:libv4l-dev" = "latest"
+"apt:libxcb1-dev" = "latest"
+"apt:libxcb-randr0-dev" = "latest"
+"apt:libxcb-shm0-dev" = "latest"
+"apt:libxcb-xfixes0-dev" = "latest"
 "apt:musl-tools" = "latest"
 "apt:pkg-config" = "latest"
 # ! Podman release archives contain only the remote client; Linux needs the native engine.
@@ -166,6 +172,7 @@ VERTEX_SERVICE_ACCOUNT_JSON = false
 [task_config]
 includes = [
   "mise/tasks/agent-please-android.toml",
+  "mise/tasks/agent-please-desktop.toml",
   "mise/tasks/agent-please-durable-object.toml",
   "mise/tasks/agent-please-ios.toml",
   "mise/tasks/agent-please-linux.toml",

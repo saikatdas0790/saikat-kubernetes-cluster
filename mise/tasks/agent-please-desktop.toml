@@ -1,0 +1,42 @@
+[agent-please-rust-openapi-generate]
+description = "Generate Rust desktop API models from the Agent Please OpenAPI contract"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+repository_root="$(git rev-parse --show-toplevel)"
+if [[ -f "$repository_root/apps/agent-please/durable-object/openapi.yaml" ]]; then
+  product_root="$repository_root/apps/agent-please"
+else
+  product_root="$repository_root"
+fi
+generator_directory="$(mktemp -d)"
+trap 'rm -rf "$generator_directory"' EXIT
+mise exec -- npx --yes @openapitools/openapi-generator-cli generate \
+  --input-spec "$product_root/durable-object/openapi.yaml" \
+  --generator-name rust \
+  --output "$generator_directory" \
+  --additional-properties=packageName=agent_please_api,library=reqwest,supportAsync=true,hideGenerationTimestamp=true
+(
+  cd "$generator_directory"
+  cargo fmt
+  cargo clippy --fix --allow-dirty --allow-no-vcs --all-targets -- -D warnings
+)
+for application in linux windows; do
+  destination="$product_root/$application/src/models"
+  rm -rf "$destination"
+  mkdir -p "$destination"
+  cp -R "$generator_directory/src/models/." "$destination/"
+  ruby -e '
+    Dir[File.join(ARGV.fetch(0), "*.rs")].each do |path|
+      contents = File.read(path)
+      next if contents.include?("models::")
+      File.write(path, contents.sub("use crate::models;\n", ""))
+    end
+  ' "$destination"
+  ruby -e '
+    path = File.join(ARGV.fetch(0), "billing_purchase.rs")
+    contents = File.read(path)
+    File.write(path, contents.sub(/impl BillingPurchase \{.*?\n\}\n/m, ""))
+  ' "$destination"
+done
+'''
