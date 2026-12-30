@@ -104,8 +104,7 @@ dir = "apps/agent-please/macos-daemon"
 run = '''
 #!/usr/bin/env bash
 set -euo pipefail
-: "${AGENT_PLEASE_USER_ID:?Set the signed-in user id}"
-: "${AGENT_PLEASE_AUTH_TOKEN:?Set the signed-in API token}"
+export AGENT_PLEASE_DAEMON_CHANNEL=debug
 : "${AGENT_PLEASE_TARGET_DEVICE_ID:?Set the target device id from debug-status}"
 export AGENT_PLEASE_API_BASE_URL="${AGENT_PLEASE_API_BASE_URL:-http://localhost:8787}"
 export AGENT_PLEASE_GOAL="${AGENT_PLEASE_GOAL:-Open TextEdit and type: Hello from Agent Please}"
