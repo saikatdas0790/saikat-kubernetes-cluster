@@ -17,3 +17,8 @@ run = "mise run --skip-tools agent-please-ios-production-draft"
 description = "Restore the shared SOPS age private key for release signing"
 dir = "apps/agent-please"
 run = "mise run --skip-tools agent-please-signing-key-restore"
+
+[agent-please-daemon-release]
+description = "Tag and publish the Agent Please daemon release"
+dir = "apps/agent-please"
+run = "mise run --skip-tools agent-please-daemon-release"

@@ -13,6 +13,9 @@ Application code lives in `apps/<application>/` or a product umbrella such as `a
 | [`agent-please/macos-desktop`](agent-please/macos-desktop/) | Native Swift/SwiftUI macOS app |
 | [`agent-please/windows-desktop`](agent-please/windows-desktop/) | Native Rust/WinUI Reactor app |
 | [`agent-please/linux-desktop`](agent-please/linux-desktop/) | Native Rust egui/eframe app |
+| [`agent-please/macos-daemon`](agent-please/macos-daemon/) | Independent macOS per-user agent daemon |
+| [`agent-please/linux-daemon`](agent-please/linux-daemon/) | Independent Linux per-user agent daemon |
+| [`agent-please/windows-daemon`](agent-please/windows-daemon/) | Independent Windows per-user agent daemon |
 | [`agent-please/brand`](agent-please/brand/) | Shared brand and design assets |
 | `my-website` | `saikat.dev` |
 | [`atmz-website`](atmz-website/) | `atmz.ai` |

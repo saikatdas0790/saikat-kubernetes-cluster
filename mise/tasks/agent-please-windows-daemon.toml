@@ -1,0 +1,118 @@
+[agent-please-windows-daemon-build]
+description = "Build the Agent Please Windows daemon"
+dir = "apps/agent-please/windows-daemon"
+run = "cargo build"
+
+[agent-please-windows-daemon-test]
+description = "Test the Agent Please Windows daemon and shared crates"
+dir = "apps/agent-please/windows-daemon"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+cargo test
+cargo test --manifest-path ../daemon-shared/Cargo.toml
+'''
+
+[agent-please-windows-daemon-checks]
+description = "Check formatting, lints, tests, and build for the Windows daemon"
+dir = "apps/agent-please/windows-daemon"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+cargo build
+(
+  cd ../daemon-shared
+  cargo fmt --check
+  cargo clippy --all-targets -- -D warnings
+  cargo test
+  cargo build
+)
+'''
+
+[agent-please-windows-daemon-run]
+description = "Run the Agent Please Windows daemon"
+dir = "apps/agent-please/windows-daemon"
+run = "cargo run"
+
+[agent-please-windows-daemon-debug-install]
+description = "Install the debug Windows daemon"
+depends = ["agent-please-windows-daemon-build"]
+dir = "apps/agent-please/windows-daemon"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+export AGENT_PLEASE_DAEMON_CHANNEL=debug
+export AGENT_PLEASE_DATA_DIR="$PWD/../.daemon-debug/windows"
+export AGENT_PLEASE_API_BASE_URL="${AGENT_PLEASE_DEBUG_API_BASE_URL:-http://localhost:8787}"
+export AGENT_PLEASE_WEB_BASE_URL="${AGENT_PLEASE_DEBUG_WEB_BASE_URL:-http://localhost:8082}"
+mkdir -p "$AGENT_PLEASE_DATA_DIR"
+"$PWD/target/debug/agent-please-windows-daemon.exe" login
+"$PWD/target/debug/agent-please-windows-daemon.exe" approve-remote-access
+"$PWD/target/debug/agent-please-windows-daemon.exe" install
+'''
+
+[agent-please-windows-daemon-debug-uninstall]
+description = "Uninstall the debug Windows daemon"
+dir = "apps/agent-please/windows-daemon"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+export AGENT_PLEASE_DAEMON_CHANNEL=debug
+export AGENT_PLEASE_DATA_DIR="$PWD/../.daemon-debug/windows"
+"$PWD/target/debug/agent-please-windows-daemon.exe" uninstall
+'''
+
+[agent-please-windows-daemon-debug-status]
+description = "Show debug Windows daemon status"
+dir = "apps/agent-please/windows-daemon"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+export AGENT_PLEASE_DAEMON_CHANNEL=debug
+export AGENT_PLEASE_DATA_DIR="$PWD/../.daemon-debug/windows"
+schtasks.exe /Query /TN AgentPleaseDaemonDebug
+printf 'device id: '
+cat "$AGENT_PLEASE_DATA_DIR/device-id"
+'''
+
+[agent-please-windows-daemon-debug-logs]
+description = "Tail debug Windows daemon logs"
+dir = "apps/agent-please/windows-daemon"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+log_directory="$PWD/../.daemon-debug/windows/logs"
+powershell.exe -NoProfile -Command "Get-Content -Wait '$log_directory/daemon.log','$log_directory/daemon.error.log'"
+'''
+
+[agent-please-windows-daemon-release-build]
+description = "Build an unsigned production Windows daemon"
+dir = "apps/agent-please/windows-daemon"
+run = "cargo build --release"
+
+[agent-please-windows-daemon-install]
+description = "Install the Windows daemon from the latest GitHub release"
+dir = "apps/agent-please/windows-daemon"
+run = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./install.ps1"
+
+[agent-please-windows-daemon-uninstall]
+description = "Uninstall the Windows daemon"
+dir = "apps/agent-please/windows-daemon"
+run = '"${AGENT_PLEASE_INSTALL_DIR:-$LOCALAPPDATA/AgentPlease/bin}/agent-please-daemon.exe" uninstall'
+
+[agent-please-windows-daemon-debug-controller]
+description = "Send a test task to a debug Windows daemon"
+dir = "apps/agent-please/windows-daemon"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+: "${AGENT_PLEASE_USER_ID:?Set the signed-in user id}"
+: "${AGENT_PLEASE_AUTH_TOKEN:?Set the signed-in API token}"
+: "${AGENT_PLEASE_TARGET_DEVICE_ID:?Set the target device id from debug-status}"
+export AGENT_PLEASE_API_BASE_URL="${AGENT_PLEASE_API_BASE_URL:-http://localhost:8787}"
+export AGENT_PLEASE_GOAL="${AGENT_PLEASE_GOAL:-Open Notepad and type: Hello from Agent Please}"
+exec cargo run --bin controller
+'''

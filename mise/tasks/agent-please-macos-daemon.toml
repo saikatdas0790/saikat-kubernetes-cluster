@@ -1,0 +1,113 @@
+[agent-please-macos-daemon-build]
+description = "Build the Agent Please macOS daemon"
+dir = "apps/agent-please/macos-daemon"
+run = "cargo build"
+
+[agent-please-macos-daemon-test]
+description = "Test the Agent Please macOS daemon and shared crates"
+dir = "apps/agent-please/macos-daemon"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+cargo test
+cargo test --manifest-path ../daemon-shared/Cargo.toml
+'''
+
+[agent-please-macos-daemon-checks]
+description = "Check formatting, lints, tests, and build for the macOS daemon"
+dir = "apps/agent-please/macos-daemon"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+cargo build
+(
+  cd ../daemon-shared
+  cargo fmt --check
+  cargo clippy --all-targets -- -D warnings
+  cargo test
+  cargo build
+)
+'''
+
+[agent-please-macos-daemon-run]
+description = "Run the Agent Please macOS daemon"
+dir = "apps/agent-please/macos-daemon"
+run = "cargo run"
+
+[agent-please-macos-daemon-debug-install]
+description = "Install the debug macOS daemon"
+depends = ["agent-please-macos-daemon-build"]
+dir = "apps/agent-please/macos-daemon"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+export AGENT_PLEASE_DAEMON_CHANNEL=debug
+export AGENT_PLEASE_DATA_DIR="$PWD/../.daemon-debug/macos"
+export AGENT_PLEASE_API_BASE_URL="${AGENT_PLEASE_DEBUG_API_BASE_URL:-http://localhost:8787}"
+export AGENT_PLEASE_WEB_BASE_URL="${AGENT_PLEASE_DEBUG_WEB_BASE_URL:-http://localhost:8082}"
+mkdir -p "$AGENT_PLEASE_DATA_DIR"
+"$PWD/target/debug/agent-please-macos-daemon" login
+"$PWD/target/debug/agent-please-macos-daemon" approve-remote-access
+"$PWD/target/debug/agent-please-macos-daemon" install
+'''
+
+[agent-please-macos-daemon-debug-uninstall]
+description = "Uninstall the debug macOS daemon"
+dir = "apps/agent-please/macos-daemon"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+export AGENT_PLEASE_DAEMON_CHANNEL=debug
+export AGENT_PLEASE_DATA_DIR="$PWD/../.daemon-debug/macos"
+"$PWD/target/debug/agent-please-macos-daemon" uninstall
+'''
+
+[agent-please-macos-daemon-debug-status]
+description = "Show debug macOS daemon status"
+dir = "apps/agent-please/macos-daemon"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+export AGENT_PLEASE_DAEMON_CHANNEL=debug
+export AGENT_PLEASE_DATA_DIR="$PWD/../.daemon-debug/macos"
+launchctl print "gui/$(id -u)/com.atmzaiinformationtechnologyltd.agentplease.daemon.debug"
+printf 'device id: '
+cat "$AGENT_PLEASE_DATA_DIR/device-id"
+'''
+
+[agent-please-macos-daemon-debug-logs]
+description = "Tail debug macOS daemon logs"
+dir = "apps/agent-please/macos-daemon"
+run = "tail -F \"$PWD/../.daemon-debug/macos/logs/daemon.log\" \"$PWD/../.daemon-debug/macos/logs/daemon.error.log\""
+
+[agent-please-macos-daemon-release-build]
+description = "Build an unsigned production macOS daemon"
+dir = "apps/agent-please/macos-daemon"
+run = "cargo build --release"
+
+[agent-please-macos-daemon-install]
+description = "Install the macOS daemon from the latest GitHub release"
+dir = "apps/agent-please/macos-daemon"
+run = "sh ./install.sh"
+
+[agent-please-macos-daemon-uninstall]
+description = "Uninstall the macOS daemon"
+dir = "apps/agent-please/macos-daemon"
+run = '"$HOME/.local/bin/agent-please-daemon" uninstall'
+
+[agent-please-macos-daemon-debug-controller]
+description = "Send a test task to a debug macOS daemon"
+dir = "apps/agent-please/macos-daemon"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+: "${AGENT_PLEASE_USER_ID:?Set the signed-in user id}"
+: "${AGENT_PLEASE_AUTH_TOKEN:?Set the signed-in API token}"
+: "${AGENT_PLEASE_TARGET_DEVICE_ID:?Set the target device id from debug-status}"
+export AGENT_PLEASE_API_BASE_URL="${AGENT_PLEASE_API_BASE_URL:-http://localhost:8787}"
+export AGENT_PLEASE_GOAL="${AGENT_PLEASE_GOAL:-Open TextEdit and type: Hello from Agent Please}"
+exec cargo run --bin controller
+'''

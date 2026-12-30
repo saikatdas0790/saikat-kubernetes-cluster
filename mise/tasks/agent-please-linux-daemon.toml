@@ -1,0 +1,117 @@
+[agent-please-linux-daemon-build]
+description = "Build the Agent Please Linux daemon"
+dir = "apps/agent-please/linux-daemon"
+run = "cargo build"
+
+[agent-please-linux-daemon-test]
+description = "Test the Agent Please Linux daemon and shared crates"
+dir = "apps/agent-please/linux-daemon"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+cargo test
+cargo test --manifest-path ../daemon-shared/Cargo.toml
+'''
+
+[agent-please-linux-daemon-checks]
+description = "Check formatting, lints, tests, and build for the Linux daemon"
+dir = "apps/agent-please/linux-daemon"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+cargo build
+(
+  cd ../daemon-shared
+  cargo fmt --check
+  cargo clippy --all-targets -- -D warnings
+  cargo test
+  cargo build
+)
+'''
+
+[agent-please-linux-daemon-run]
+description = "Run the Agent Please Linux daemon"
+dir = "apps/agent-please/linux-daemon"
+run = "cargo run"
+
+[agent-please-linux-daemon-debug-install]
+description = "Install the debug Linux daemon"
+depends = ["agent-please-linux-daemon-build"]
+dir = "apps/agent-please/linux-daemon"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+export AGENT_PLEASE_DAEMON_CHANNEL=debug
+export AGENT_PLEASE_DATA_DIR="$PWD/../.daemon-debug/linux"
+export AGENT_PLEASE_API_BASE_URL="${AGENT_PLEASE_DEBUG_API_BASE_URL:-http://localhost:8787}"
+export AGENT_PLEASE_WEB_BASE_URL="${AGENT_PLEASE_DEBUG_WEB_BASE_URL:-http://localhost:8082}"
+mkdir -p "$AGENT_PLEASE_DATA_DIR"
+"$PWD/target/debug/agent-please-linux-daemon" login
+"$PWD/target/debug/agent-please-linux-daemon" approve-remote-access
+sudo -A --preserve-env=AGENT_PLEASE_DAEMON_CHANNEL,AGENT_PLEASE_DATA_DIR,AGENT_PLEASE_API_BASE_URL,AGENT_PLEASE_WEB_BASE_URL "$PWD/target/debug/agent-please-linux-daemon" install
+'''
+
+[agent-please-linux-daemon-debug-uninstall]
+description = "Uninstall the debug Linux daemon"
+dir = "apps/agent-please/linux-daemon"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+export AGENT_PLEASE_DAEMON_CHANNEL=debug
+export AGENT_PLEASE_DATA_DIR="$PWD/../.daemon-debug/linux"
+sudo -A --preserve-env=AGENT_PLEASE_DAEMON_CHANNEL,AGENT_PLEASE_DATA_DIR,AGENT_PLEASE_API_BASE_URL,AGENT_PLEASE_WEB_BASE_URL "$PWD/target/debug/agent-please-linux-daemon" uninstall
+'''
+
+[agent-please-linux-daemon-debug-status]
+description = "Show debug Linux daemon status"
+dir = "apps/agent-please/linux-daemon"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+export AGENT_PLEASE_DAEMON_CHANNEL=debug
+export AGENT_PLEASE_DATA_DIR="$PWD/../.daemon-debug/linux"
+systemctl status agent-please-daemon-debug.service
+printf 'device id: '
+cat "$AGENT_PLEASE_DATA_DIR/device-id"
+'''
+
+[agent-please-linux-daemon-debug-logs]
+description = "Tail debug Linux daemon logs"
+dir = "apps/agent-please/linux-daemon"
+run = "journalctl -u agent-please-daemon-debug.service -f"
+
+[agent-please-linux-daemon-release-build]
+description = "Build an unsigned production Linux daemon"
+dir = "apps/agent-please/linux-daemon"
+run = "cargo build --release"
+
+[agent-please-linux-daemon-install]
+description = "Install the Linux daemon from the latest GitHub release"
+dir = "apps/agent-please/linux-daemon"
+run = "sh ./install.sh"
+
+[agent-please-linux-daemon-uninstall]
+description = "Uninstall the Linux daemon"
+dir = "apps/agent-please/linux-daemon"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+sudo -A --preserve-env=AGENT_PLEASE_DAEMON_CHANNEL "${AGENT_PLEASE_INSTALL_DIR:-$HOME/.local/bin}/agent-please-daemon" uninstall
+'''
+
+[agent-please-linux-daemon-debug-controller]
+description = "Send a test task to a debug Linux daemon"
+dir = "apps/agent-please/linux-daemon"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+: "${AGENT_PLEASE_USER_ID:?Set the signed-in user id}"
+: "${AGENT_PLEASE_AUTH_TOKEN:?Set the signed-in API token}"
+: "${AGENT_PLEASE_TARGET_DEVICE_ID:?Set the target device id from debug-status}"
+export AGENT_PLEASE_API_BASE_URL="${AGENT_PLEASE_API_BASE_URL:-http://localhost:8787}"
+export AGENT_PLEASE_GOAL="${AGENT_PLEASE_GOAL:-Open a text editor and type: Hello from Agent Please}"
+exec cargo run --bin controller
+'''
