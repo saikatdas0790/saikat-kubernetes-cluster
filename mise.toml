@@ -287,13 +287,14 @@ run = "exec node build"
 dir = "apps/agent-please/web"
 ready_http = "http://localhost:8082/healthz"
 stop_signal = "SIGINT"
-env = { HOST = "127.0.0.1", PORT = "8082", ORIGIN = "http://localhost:8082" }
+env = { HOST = "127.0.0.1", PORT = "8082", ORIGIN = "http://localhost:8082", AGENT_PLEASE_PUBLIC_API_URL = "http://localhost:8787" }
 
 [daemons.agent-please-web-dev]
 run = "exec npm run dev -- --host 127.0.0.1 --port 5173"
 dir = "apps/agent-please/web"
 ready_http = "http://127.0.0.1:5173/login"
 stop_signal = "SIGINT"
+env = { AGENT_PLEASE_PUBLIC_API_URL = "http://localhost:8787" }
 
 [daemons.agent-please-web-container]
 run = '''
