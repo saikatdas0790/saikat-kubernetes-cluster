@@ -23,6 +23,8 @@ cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 cargo test
 cargo build
+bash -n scripts/package-installer.sh
+swift test --package-path installer
 (
   cd ../daemon-shared
   cargo fmt --check
@@ -87,6 +89,16 @@ run = "tail -F \"$PWD/../.daemon-debug/macos/logs/daemon.log\" \"$PWD/../.daemon
 description = "Build an unsigned production macOS daemon"
 dir = "apps/agent-please/macos-daemon"
 run = "cargo build --release"
+
+[agent-please-macos-daemon-installer-test]
+description = "Test the macOS daemon installer state machine"
+dir = "apps/agent-please/macos-daemon/installer"
+run = "swift test"
+
+[agent-please-macos-daemon-package]
+description = "Build, sign, notarize, and package the macOS daemon installer"
+dir = "apps/agent-please/macos-daemon"
+run = "bash scripts/package-installer.sh"
 
 [agent-please-macos-daemon-install]
 description = "Install the macOS daemon from the latest GitHub release"
