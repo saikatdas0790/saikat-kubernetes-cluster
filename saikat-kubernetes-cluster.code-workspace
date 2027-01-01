@@ -21,5 +21,29 @@
 		"better-todo-tree.tree.scanMode": "workspace",
 		"better-todo-tree.tree.showBadges": true,
 		"better-todo-tree.tree.showCountsInTree": true
+	},
+	"launch": {
+		"configurations": [
+			{
+				"type": "swift",
+				"request": "launch",
+				"args": [],
+				"cwd": "${workspaceFolder:saikat-kubernetes-cluster}/apps/agent-please/macos-daemon/installer",
+				"name": "Debug AgentPleaseDaemonInstaller (saikat-kubernetes-cluster/apps/agent-please/macos-daemon/installer)",
+				"target": "AgentPleaseDaemonInstaller",
+				"configuration": "debug",
+				"preLaunchTask": "swift: Build Debug AgentPleaseDaemonInstaller (saikat-kubernetes-cluster/apps/agent-please/macos-daemon/installer)"
+			},
+			{
+				"type": "swift",
+				"request": "launch",
+				"args": [],
+				"cwd": "${workspaceFolder:saikat-kubernetes-cluster}/apps/agent-please/macos-daemon/installer",
+				"name": "Release AgentPleaseDaemonInstaller (saikat-kubernetes-cluster/apps/agent-please/macos-daemon/installer)",
+				"target": "AgentPleaseDaemonInstaller",
+				"configuration": "release",
+				"preLaunchTask": "swift: Build Release AgentPleaseDaemonInstaller (saikat-kubernetes-cluster/apps/agent-please/macos-daemon/installer)"
+			}
+		]
 	}
 }
