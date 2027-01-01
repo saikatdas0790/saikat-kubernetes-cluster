@@ -93,6 +93,11 @@ description = "Install the Linux daemon from the latest GitHub release"
 dir = "apps/agent-please/linux-daemon"
 run = "sh ./install.sh"
 
+[agent-please-linux-daemon-release]
+description = "Tag and publish the daemon release including Linux artifacts"
+dir = "apps/agent-please"
+run = "mise run --skip-tools agent-please-daemon-release"
+
 [agent-please-linux-daemon-uninstall]
 description = "Uninstall the Linux daemon"
 dir = "apps/agent-please/linux-daemon"
