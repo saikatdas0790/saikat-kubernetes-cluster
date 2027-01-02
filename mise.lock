@@ -377,44 +377,45 @@ checksum = "sha256:3a86e25cddbf8d669289f91130c59ba6b0d4a0f4726a5a1d85f26ea508069
 url = "https://nodejs.org/dist/v26.14.0/node-v26.14.0-win-x64.zip"
 
 [[tools.pitchfork]]
-version = "2.37.0"
+version = "2.42.0"
 backend = "aqua:jdx/pitchfork"
 unsupported_platforms = ["macos-x64"]
 
 [tools.pitchfork."platforms.linux-arm64"]
-checksum = "sha256:485ba152a23827e294b71823f82c569671106c88f922cf36a120cef62b8d3213"
-checksum_source = "mise-versions"
-url = "https://github.com/jdx/pitchfork/releases/download/v2.37.0/pitchfork-aarch64-unknown-linux-gnu.tar.gz"
-url_api = "https://api.github.com/repos/jdx/pitchfork/releases/assets/814850810"
+checksum = "sha256:9b99d76bf1a6fc79751602cd8aef139ee2047f2bbb4e56f03879cb166321a590"
+url = "https://github.com/jdx/pitchfork/releases/download/v2.42.0/pitchfork-aarch64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/jdx/pitchfork/releases/assets/963152288"
+provenance = "github-attestations"
 
 [tools.pitchfork."platforms.linux-arm64-musl"]
-checksum = "sha256:485ba152a23827e294b71823f82c569671106c88f922cf36a120cef62b8d3213"
-checksum_source = "mise-versions"
-url = "https://github.com/jdx/pitchfork/releases/download/v2.37.0/pitchfork-aarch64-unknown-linux-gnu.tar.gz"
-url_api = "https://api.github.com/repos/jdx/pitchfork/releases/assets/814850810"
+checksum = "sha256:9b99d76bf1a6fc79751602cd8aef139ee2047f2bbb4e56f03879cb166321a590"
+url = "https://github.com/jdx/pitchfork/releases/download/v2.42.0/pitchfork-aarch64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/jdx/pitchfork/releases/assets/963152288"
+provenance = "github-attestations"
 
 [tools.pitchfork."platforms.linux-x64"]
-checksum = "sha256:23d37cd1d64ec790ff0f4eb76891016337964b09cede5640980af558ab33d455"
-checksum_source = "mise-versions"
-url = "https://github.com/jdx/pitchfork/releases/download/v2.37.0/pitchfork-x86_64-unknown-linux-gnu.tar.gz"
-url_api = "https://api.github.com/repos/jdx/pitchfork/releases/assets/814849237"
+checksum = "sha256:f635de82d4f6a411b563a048511b0a8c2c654407d465761f6654b58d36acf373"
+url = "https://github.com/jdx/pitchfork/releases/download/v2.42.0/pitchfork-x86_64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/jdx/pitchfork/releases/assets/963151509"
+provenance = "github-attestations"
 
 [tools.pitchfork."platforms.linux-x64-musl"]
-checksum = "sha256:23d37cd1d64ec790ff0f4eb76891016337964b09cede5640980af558ab33d455"
-checksum_source = "mise-versions"
-url = "https://github.com/jdx/pitchfork/releases/download/v2.37.0/pitchfork-x86_64-unknown-linux-gnu.tar.gz"
-url_api = "https://api.github.com/repos/jdx/pitchfork/releases/assets/814849237"
+checksum = "sha256:f635de82d4f6a411b563a048511b0a8c2c654407d465761f6654b58d36acf373"
+url = "https://github.com/jdx/pitchfork/releases/download/v2.42.0/pitchfork-x86_64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/jdx/pitchfork/releases/assets/963151509"
+provenance = "github-attestations"
 
 [tools.pitchfork."platforms.macos-arm64"]
-checksum = "sha256:5bc92ada4d1e6c2055b73929ddf1eb8f2cbef9ff6d303555ca244be5310bfa41"
-url = "https://github.com/jdx/pitchfork/releases/download/v2.37.0/pitchfork-aarch64-apple-darwin.tar.gz"
-url_api = "https://api.github.com/repos/jdx/pitchfork/releases/assets/814870422"
+checksum = "sha256:de9de3cfe190a94c2ee7e3c3cf6acede2cf61cfaff0ebe2b509be4e646ff318a"
+url = "https://github.com/jdx/pitchfork/releases/download/v2.42.0/pitchfork-aarch64-apple-darwin.tar.gz"
+url_api = "https://api.github.com/repos/jdx/pitchfork/releases/assets/963187064"
+provenance = "github-attestations"
 
 [tools.pitchfork."platforms.windows-x64"]
-checksum = "sha256:f5c4dc322593d8b345023a0c2605eb38ecfbacbd1eac4b7caff82def882065e0"
-checksum_source = "mise-versions"
-url = "https://github.com/jdx/pitchfork/releases/download/v2.37.0/pitchfork-x86_64-pc-windows-msvc.zip"
-url_api = "https://api.github.com/repos/jdx/pitchfork/releases/assets/814873791"
+checksum = "sha256:44ac038832aecdb5290751f9e898f29e9bbb9de5bfed8ff7465b5a0e8a13e33c"
+url = "https://github.com/jdx/pitchfork/releases/download/v2.42.0/pitchfork-x86_64-pc-windows-msvc.zip"
+url_api = "https://api.github.com/repos/jdx/pitchfork/releases/assets/963266443"
+provenance = "github-attestations"
 
 [[tools."pypi:vastai"]]
 version = "1.14.0"
