@@ -12,7 +12,7 @@ kind: Kustomization
 #   kubectl wait --for=condition=available -n cert-manager deployment/cert-manager-webhook --timeout=120s
 #   kubectl apply -k kubernetes/infrastructure/cert-manager-issuers
 resources:
-  - https://github.com/cert-manager/cert-manager/releases/download/v1.21.3/cert-manager.yaml
+  - https://github.com/cert-manager/cert-manager/releases/download/v1.22.0/cert-manager.yaml
 
 patches:
   - target:
